@@ -7027,6 +7027,10 @@ local h=math.max(2,math.min(aA+g,au-at-2))
 
 local i=math.clamp((h-2)/(au-at-4),0,1)
 
+ad(aq.Layer,0.12,{
+ImageTransparency=1-i,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+
 local l,m,p=am:GetGlassFrame(i)
 aq.Frame.Bar.Highlight.Glass.Image=l
 aq.Frame.Bar.Highlight.Glass.ImageRectSize=m
@@ -7099,7 +7103,8 @@ end
 return ap,am
 end
 
-return aa end function a.G()
+return aa end
+ function a.G()
 
 local aa={}
 
@@ -13657,15 +13662,9 @@ function ao.OnChange(ap,aq)
 ao.OnChangeFunc=aq
 end
 
-local tabTweens={}
-local tabAnimToken=0
-
 function ao.SelectTab(ap,aq)
-if not ao.Tabs[aq] or ao.Tabs[aq].Locked then return end
-if ao.SelectedTab==aq then return end
-if Window and Window.Destroyed then return end
-
-local prevIndex=ao.SelectedTab
+if not ao.Tabs[aq] then return end
+if not ao.Tabs[aq].Locked then
 ao.SelectedTab=aq
 
 for ar,as in next,ao.Tabs do
@@ -13723,63 +13722,24 @@ end)
 end
 ao.Tabs[aq].Selected=true
 
-for _,container in next,ao.Containers do
-if tabTweens[container]then
-pcall(function()
-tabTweens[container]:Cancel()
-end)
-tabTweens[container]=nil
+task.spawn(function()
+for ar,as in next,ao.Containers do
+as.AnchorPoint=Vector2.new(0,0.05)
+as.Visible=false
 end
-container.AnchorPoint=Vector2.new(0,0)
-container.Position=UDim2.new(0,0,0,0)
-container.Visible=false
-end
-
-local targetContainer=ao.Containers[aq]
-if targetContainer then
-local mainBar=Window and Window.UIElements and Window.UIElements.MainBar
-tabAnimToken=tabAnimToken+1
-local myToken=tabAnimToken
-
-if prevIndex==nil then
-targetContainer.Position=UDim2.new(0,0,0,0)
-targetContainer.Visible=true
-if mainBar then
-mainBar.ClipsDescendants=false
-end
-else
-local startY=(aq>prevIndex)and -0.05 or 0.05
-
-if mainBar then
-mainBar.ClipsDescendants=true
-end
-
-targetContainer.Position=UDim2.new(0,0,startY,0)
-targetContainer.Visible=true
-
-local tw=ak.Tween(
-targetContainer,
-0.24,
-{Position=UDim2.new(0,0,0,0)},
-Enum.EasingStyle.Quint,
-Enum.EasingDirection.Out
-)
-tabTweens[targetContainer]=tw
-
-tw.Completed:Connect(function()
-if tabTweens[targetContainer]==tw then
-tabTweens[targetContainer]=nil
-end
-if tabAnimToken==myToken and mainBar and mainBar.Parent then
-mainBar.ClipsDescendants=false
+if ao.Containers[aq] then
+ao.Containers[aq].Visible=true
+local ar=game:GetService"TweenService"
+local as=TweenInfo.new(0.15,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
+local at=ar:Create(ao.Containers[aq],as,{
+AnchorPoint=Vector2.new(0,0),
+})
+at:Play()
 end
 end)
-
-tw:Play()
-end
-end
 
 ao.OnChangeFunc(aq)
+end
 end
 
 return ao end function a.ab()
