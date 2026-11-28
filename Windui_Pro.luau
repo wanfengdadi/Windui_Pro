@@ -825,13 +825,277 @@ end
 return A
 end
 
-function r.SetTheme(u)
-local v=r.Theme
-r.Theme=u
-r.UpdateTheme(nil,false)
+r.ThemeTransition={
+	Duration=0.55,
+	Easing=Enum.EasingStyle.Quint,
+	Direction=Enum.EasingDirection.Out,
+	Sweep=true,
+	SweepDuration=0.85,
+	SweepTransparency=0.86,
+	SweepColor=nil,
+}
 
-for x,z in next,r.ThemeChangeCallbacks do
-r.SafeCallback(z,u,v)
+function r.SampleColorSequence(u,v)
+	local w=u.Keypoints
+	if v<=w[1].Time then
+		return w[1].Value
+	end
+	for x=2,#w do
+		local y,z=w[x-1],w[x]
+		if v<=z.Time then
+			local A=z.Time-y.Time
+			return y.Value:Lerp(z.Value,A>0 and(v-y.Time)/A or 0)
+		end
+	end
+	return w[#w].Value
+end
+
+function r.SampleNumberSequence(u,v)
+	local w=u.Keypoints
+	if v<=w[1].Time then
+		return w[1].Value
+	end
+	for x=2,#w do
+		local y,z=w[x-1],w[x]
+		if v<=z.Time then
+			local A=z.Time-y.Time
+			return y.Value+(z.Value-y.Value)*(A>0 and(v-y.Time)/A or 0)
+		end
+	end
+	return w[#w].Value
+end
+
+function r.GetSequenceKeyTimes(u,v)
+	local w={0,1}
+	for _,y in ipairs(u.Keypoints)do
+		table.insert(w,y.Time)
+	end
+	for _,y in ipairs(v.Keypoints)do
+		table.insert(w,y.Time)
+	end
+	table.sort(w)
+	local x={}
+	local y=-1
+	for _,A in ipairs(w)do
+		A=math.floor(A*10000+0.5)/10000
+		if A>=0 and A<=1 and A~=y then
+			table.insert(x,A)
+			y=A
+		end
+	end
+	if x[1]~=0 then
+		table.insert(x,1,0)
+	end
+	if x[#x]~=1 then
+		x[#x+1]=1
+	end
+	return x
+end
+
+function r.BlendColorSequence(u,v,x)
+	if x>=1 then
+		return v
+	end
+	if x<=0 then
+		return u
+	end
+	local w=r.GetSequenceKeyTimes(u,v)
+	local y={}
+	for _,A in ipairs(w)do
+		table.insert(y,ColorSequenceKeypoint.new(A,r.SampleColorSequence(u,A):Lerp(r.SampleColorSequence(v,A),x)))
+	end
+	return ColorSequence.new(y)
+end
+
+function r.BlendNumberSequence(u,v,x)
+	if x>=1 then
+		return v
+	end
+	if x<=0 then
+		return u
+	end
+	local w=r.GetSequenceKeyTimes(u,v)
+	local y={}
+	for _,A in ipairs(w)do
+		local B=r.SampleNumberSequence(u,A)
+		table.insert(y,NumberSequenceKeypoint.new(A,B+(r.SampleNumberSequence(v,A)-B)*x))
+	end
+	return NumberSequence.new(y)
+end
+
+function r.TweenGradient(u,v,x,z,A,B,C)
+	if not u or not u.Parent then
+		return
+	end
+	local D=u.Color or ColorSequence.new(Color3.new(1,1,1))
+	local F=u.Transparency or NumberSequence.new(0)
+	if typeof(v)=="Color3"then
+		v=ColorSequence.new(v)
+	end
+	if typeof(x)=="number"then
+		x=NumberSequence.new(x)
+	end
+	r.GradientTokens=r.GradientTokens or setmetatable({},{__mode="k"})
+	r.GradientTokens[u]=(r.GradientTokens[u] or 0)+1
+	local K=r.GradientTokens[u]
+	local G=u:FindFirstChild"WindUIThemeGradientTween"
+	if G then
+		G:Destroy()
+	end
+	G=Instance.new"NumberValue"
+	G.Name="WindUIThemeGradientTween"
+	G.Value=0
+	G.Parent=u
+	local lastUpdate=0
+	local H
+	H=G:GetPropertyChangedSignal"Value":Connect(function()
+		if r.GradientTokens[u]~=K then
+			return
+		end
+		local progress=G.Value
+		local now=os.clock()
+		if progress<1 and now-lastUpdate<0.03 then
+			return
+		end
+		lastUpdate=now
+		u.Color=r.BlendColorSequence(D,v,progress)
+		u.Transparency=r.BlendNumberSequence(F,x,progress)
+	end)
+	local I=f:Create(G,TweenInfo.new(z or 0.5,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out),{Value=1})
+	I.Completed:Connect(function()
+		if r.GradientTokens[u]~=K then
+			return
+		end
+		if H then
+			H:Disconnect()
+		end
+		u.Color=v
+		u.Transparency=x
+		if G and G.Parent then
+			G:Destroy()
+		end
+		if C then
+			C()
+		end
+	end)
+	I:Play()
+	return I
+end
+
+function r.PlayThemeSweep(u,v,x)
+	local y=p and p.Window
+	if not y or not y.UIElements or not y.UIElements.Main then
+		return
+	end
+	local z=y.UIElements.Main
+	v=math.clamp(tonumber(v)or 0.85,0.05,10)
+	x=math.clamp(tonumber(x)or 0.86,0,1)
+	local A=u
+	if typeof(A)~="Color3"then
+		local E=r.GetThemeProperty("Accent",r.Theme)
+		if typeof(E)=="table"and E.Color then
+			A=r.GetAverageColor(E)
+		elseif typeof(E)=="Color3"then
+			A=E
+		end
+		if typeof(A)=="Color3"then
+			local G=r.GetPerceivedBrightness(A)
+			if G<0.25 or G>0.85 then
+				local F=r.GetThemeProperty("Primary",r.Theme)
+				if typeof(F)=="Color3"then
+					A=F
+				end
+			end
+		end
+	end
+	if typeof(A)~="Color3"then
+		A=Color3.new(1,1,1)
+	end
+	local B=z:FindFirstChild"WindUIThemeSweep"
+	if B then
+		B:Destroy()
+	end
+	B=r.New("Frame",{
+		Name="WindUIThemeSweep",
+		Size=UDim2.new(1,0,1,0),
+		BackgroundColor3=Color3.new(1,1,1),
+		BackgroundTransparency=0,
+		BorderSizePixel=0,
+		ZIndex=99998,
+		Active=false,
+		Selectable=false,
+	})
+	r.New("UICorner",{
+		CornerRadius=UDim.new(0,y.UICorner or 16),
+		Parent=B,
+	})
+	local C=Instance.new"UIGradient"
+	C.Rotation=18
+	C.Color=ColorSequence.new(A,A)
+	C.Transparency=NumberSequence.new{
+		NumberSequenceKeypoint.new(0,1),
+		NumberSequenceKeypoint.new(0.3,0.98),
+		NumberSequenceKeypoint.new(0.5,x or 0.86),
+		NumberSequenceKeypoint.new(0.7,0.98),
+		NumberSequenceKeypoint.new(1,1),
+	}
+	C.Offset=Vector2.new(-1.6,-1.6)
+	C.Parent=B
+	B.Parent=z
+	local D=r.Tween(C,v or 0.85,{
+		Offset=Vector2.new(1.6,1.6),
+	},Enum.EasingStyle.Quad,Enum.EasingDirection.Out)
+	D.Completed:Connect(function()
+		if B and B.Parent then
+			B:Destroy()
+		end
+	end)
+	D:Play()
+end
+
+function r.SetTheme(u,v)
+if not u then
+return
+end
+
+local x=r.Theme
+r.Theme=u
+
+local z=r.ThemeTransition or{}
+local A=z.Duration or 0.55
+local B=z.Easing or Enum.EasingStyle.Quint
+local C=z.Direction or Enum.EasingDirection.Out
+
+if typeof(v)=="number"then
+A=v
+v=nil
+end
+
+if typeof(v)=="table"then
+A=v.Duration or A
+B=v.Easing or B
+C=v.Direction or C
+end
+
+A=math.clamp(tonumber(A)or 0.55,0,10)
+
+r.UpdateTheme(nil,false,true,A,B,C)
+
+local D=z.Sweep~=false
+if typeof(v)=="table"and v.Sweep==false then
+D=false
+end
+
+if D then
+r.PlayThemeSweep(
+(typeof(v)=="table"and v.SweepColor)or z.SweepColor,
+(typeof(v)=="table"and v.SweepDuration)or z.SweepDuration,
+(typeof(v)=="table"and v.SweepTransparency)or z.SweepTransparency
+)
+end
+
+for E,F in next,r.ThemeChangeCallbacks do
+r.SafeCallback(F,u,x)
 end
 end
 
@@ -974,11 +1238,24 @@ local H=r.GetThemeProperty(G,r.Theme)
 if H~=nil then
 if typeof(H)=="Color3"then
 local J=C.Object:FindFirstChild"LibraryGradient"
+local K=J~=nil and x
+
 if J then
 r.AnimatedGradients[J]=nil
+
+if K then
+r.TweenGradient(J,H,NumberSequence.new(0),z or 0.2,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out,function()
+if J and J.Parent then
 J:Destroy()
 end
+end)
+C.Object[F]=H
+else
+J:Destroy()
+end
+end
 
+if not K then
 if x then
 r.Tween(
 C.Object,
@@ -992,7 +1269,9 @@ r.Tween(C.Object,0.08,{[F]=H}):Play()
 else
 C.Object[F]=H
 end
+end
 elseif typeof(H)=="table"and H.Color and H.Transparency then
+local N=C.Object[F]
 C.Object[F]=Color3.new(1,1,1)
 
 local J=C.Object:FindFirstChild"LibraryGradient"
@@ -1000,10 +1279,16 @@ if not J then
 J=Instance.new"UIGradient"
 J.Name="LibraryGradient"
 J.Parent=C.Object
+J.Color=typeof(N)=="Color3"and ColorSequence.new(N)or ColorSequence.new(Color3.new(1,1,1))
+J.Transparency=NumberSequence.new(0)
 end
 
+if x then
+r.TweenGradient(J,H.Color,H.Transparency,z or 0.2,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out)
+else
 J.Color=H.Color
 J.Transparency=H.Transparency
+end
 
 for L,M in pairs(H)do
 if L~="Color"and L~="Transparency"and J[L]~=nil then
@@ -1050,7 +1335,9 @@ ApplyTheme(C)
 end
 else
 for C,F in pairs(r.Objects)do
+if F.Object and F.Object.Parent then
 ApplyTheme(F)
+end
 end
 end
 end
@@ -12235,21 +12522,32 @@ return af end function a.bb()
 
 		local function updateTabTheme()
 			local light = isLight()
+			local bgColor, bgTransparency, outlineColor, outlineTransparency, indicatorColor, indicatorTransparency
+
 			if light then
-				tabBarBg.ImageColor3 = Color3.fromHex("#EBECEF")
-				tabBarBg.ImageTransparency = 0
-				tabBarOutline.ImageColor3 = Color3.fromHex("#D4D4D8")
-				tabBarOutline.ImageTransparency = 0.6
-				indicator.ImageColor3 = Color3.fromHex("#FFFFFF")
-				indicator.ImageTransparency = 0
+				bgColor, bgTransparency = Color3.fromHex("#EBECEF"), 0
+				outlineColor, outlineTransparency = Color3.fromHex("#D4D4D8"), 0.6
+				indicatorColor, indicatorTransparency = Color3.fromHex("#FFFFFF"), 0
 			else
-				tabBarBg.ImageColor3 = Color3.fromHex("#141416")
-				tabBarBg.ImageTransparency = 0.5
-				tabBarOutline.ImageColor3 = Color3.fromHex("#FFFFFF")
-				tabBarOutline.ImageTransparency = 0.94
-				indicator.ImageColor3 = Color3.fromHex("#2A2A2E")
-				indicator.ImageTransparency = 0
+				bgColor, bgTransparency = Color3.fromHex("#141416"), 0.5
+				outlineColor, outlineTransparency = Color3.fromHex("#FFFFFF"), 0.94
+				indicatorColor, indicatorTransparency = Color3.fromHex("#2A2A2E"), 0
 			end
+
+			ad(tabBarBg, 0.28, {
+				ImageColor3 = bgColor,
+				ImageTransparency = bgTransparency,
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+			ad(tabBarOutline, 0.28, {
+				ImageColor3 = outlineColor,
+				ImageTransparency = outlineTransparency,
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+			ad(indicator, 0.28, {
+				ImageColor3 = indicatorColor,
+				ImageTransparency = indicatorTransparency,
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
 			local activeCol = light and Color3.fromHex("#09090B") or Color3.fromHex("#FFFFFF")
 			local inactiveCol = light and Color3.fromHex("#71717A") or Color3.fromHex("#A1A1AA")
@@ -12260,14 +12558,18 @@ return af end function a.bb()
 				local trans = isCurrent and 0 or 0.45
 
 				if subTab.UIElements.TitleLabel then
-					subTab.UIElements.TitleLabel.TextColor3 = col
-					subTab.UIElements.TitleLabel.TextTransparency = trans
+					ad(subTab.UIElements.TitleLabel, 0.22, {
+						TextColor3 = col,
+						TextTransparency = trans,
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 				end
 				if subTab.UIElements.IconObj then
 					local img = subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel", true)
 					if img then
-						img.ImageColor3 = col
-						img.ImageTransparency = trans
+						ad(img, 0.22, {
+							ImageColor3 = col,
+							ImageTransparency = trans,
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 					end
 				end
 			end
@@ -17293,10 +17595,10 @@ aa.Themes[aA.Name]=aA
 return aA
 end
 
-function aa.SetTheme(az,aA)
+function aa.SetTheme(az,aA,aB)
 if aa.Themes[aA]then
 aa.Theme=aa.Themes[aA]
-as.SetTheme(aa.Themes[aA])
+as.SetTheme(aa.Themes[aA],aB)
 
 if aa.OnThemeChangeFunction then
 aa.OnThemeChangeFunction(aA)
@@ -17305,6 +17607,18 @@ end
 return aa.Themes[aA]
 end
 return nil
+end
+
+function aa.SetThemeTransition(az,aA)
+if typeof(aA)~="table"then
+return as.ThemeTransition
+end
+
+for b,c in next,aA do
+as.ThemeTransition[b]=c
+end
+
+return as.ThemeTransition
 end
 
 function aa.GetThemes(az)
@@ -17535,4 +17849,4 @@ end
 return h
 end
 
-return aa 
+return aa
