@@ -7372,37 +7372,7 @@ local ah={}
 
 local ai=false
 
-local GlassSpritesheet={
-Id="rbxassetid://77297718671545",
-MirroredId="rbxassetid://92258969882244",
-Size=Vector2.new(102,128),
-Total=80,
-Cols=10,
-}
-
-local function GetGlassFrame(ratio)
-local sheet=GlassSpritesheet
-local index
-
-if ratio<=0.4 then
-index=math.floor((ratio/0.4)*(sheet.Total-1))
-elseif ratio<0.6 then
-index=sheet.Total-1
-else
-index=math.floor(((ratio-0.6)/0.4)*(sheet.Total-1))
-end
-
-index=math.clamp(index,0,sheet.Total-1)
-
-local mirrored=ratio>=0.6
-if mirrored then
-index=(sheet.Total-1)-index
-end
-
-local image=mirrored and sheet.MirroredId or sheet.Id
-
-return image,sheet.Size,Vector2.new((index%sheet.Cols)*sheet.Size.X,math.floor(index/sheet.Cols)*sheet.Size.Y)
-end
+local LineHeight=8
 
 function ah.New(aj,ak)
 local al={
@@ -7547,28 +7517,65 @@ ImageColor3=Color3.new(1,1,1),
 Name="Highlight",
 ImageTransparency=0.5,
 }),
-af("ImageLabel",{
-Size=UDim2.new(1,0,1,0),
+af("Frame",{
+Size=UDim2.new(1,-4,1,0),
+AnchorPoint=Vector2.new(0.5,0.5),
+Position=UDim2.new(0.5,0,0.5,0),
 BackgroundTransparency=1,
-Name="Glass",
-ImageColor3=Color3.new(1,1,1),
-ImageTransparency=1,
+ClipsDescendants=true,
+Name="Lens",
 ZIndex=2,
 },{
-af("UICorner",{
-CornerRadius=UDim.new(1,0),
+ae.NewRoundFrame(99,"Squircle",{
+Size=UDim2.new(0,0,0,LineHeight),
+AnchorPoint=Vector2.new(0,0.5),
+Position=UDim2.new(0,0,0.5,0),
+ImageTransparency=1,
+Name="Track",
+ZIndex=1,
+ThemeTag={
+ImageColor3="Text",
+},
+}),
+ae.NewRoundFrame(99,"Squircle",{
+Size=UDim2.new(0,0,0,LineHeight),
+AnchorPoint=Vector2.new(0,0.5),
+Position=UDim2.new(0,0,0.5,0),
+ImageTransparency=1,
+Name="Fill",
+ZIndex=2,
+ThemeTag={
+ImageColor3="Slider",
+},
 }),
 }),
 }),
 }),
 })
 
-local function UpdateGlass(ratio)
-local glass=al.UIElements.SliderIcon.Frame.Thumb.Glass
-local image,size,offset=GetGlassFrame(ratio)
-glass.Image=image
-glass.ImageRectSize=size
-glass.ImageRectOffset=offset
+local function UpdateLens(ratio)
+local lens=al.UIElements.SliderIcon.Frame.Thumb.Lens
+local trackWidth=al.UIElements.SliderIcon.AbsoluteSize.X
+local lensWidth=lens.AbsoluteSize.X
+local fillPixels=ratio*trackWidth
+local center=lensWidth/2
+local left=math.max(0,center-fillPixels)
+local right=math.min(lensWidth,center+(trackWidth-fillPixels))
+
+lens.Track.Position=UDim2.new(0,left,0.5,0)
+lens.Track.Size=UDim2.new(0,math.max(0,right-left),0,LineHeight)
+lens.Fill.Position=UDim2.new(0,left,0.5,0)
+lens.Fill.Size=UDim2.new(0,math.max(0,center-left),0,LineHeight)
+end
+
+local function SetLensVisible(visible,duration)
+local lens=al.UIElements.SliderIcon.Frame.Thumb.Lens
+ag(lens.Track,duration,{
+ImageTransparency=visible and 0.8 or 1,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ag(lens.Fill,duration,{
+ImageTransparency=visible and 0.1 or 1,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end
 
 al.UIElements.SliderContainer=af("Frame",{
@@ -7665,7 +7672,7 @@ aA=math.clamp(aA,al.Value.Min or 0,al.Value.Max or 100)
 local ratio=math.clamp((aA-(al.Value.Min or 0))/((al.Value.Max or 100)-(al.Value.Min or 0)),0,1)
 ag(al.UIElements.SliderIcon.Frame,0.05,{Size=UDim2.new(ratio,0,1,0)}):Play()
 
-UpdateGlass(g)
+UpdateLens(ratio)
 
 if aA~=aq then
 al.UIElements.SliderContainer.TextBox.Text=FormatValue(aA)
@@ -7694,9 +7701,7 @@ ay.ScrollingEnabled=true
 
 ak.WindUI.CurrentInput=nil
 
-ag(al.UIElements.SliderIcon.Frame.Thumb.Glass,0.2,{
-ImageTransparency=1,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.InOut):Play()
+SetLensVisible(false,0.2)
 
 if ak.Window.NewElements then
 ag(al.UIElements.SliderIcon.Frame.Thumb,0.2,{
@@ -7788,9 +7793,7 @@ ak.WindUI.CurrentInput=az
 
 al:Set(ap,aA)
 
-ag(al.UIElements.SliderIcon.Frame.Thumb.Glass,0.24,{
-ImageTransparency=0.2,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+SetLensVisible(true,0.24)
 
 if ak.Window.NewElements then
 ag(al.UIElements.SliderIcon.Frame.Thumb,0.24,{
