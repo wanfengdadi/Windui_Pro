@@ -7372,6 +7372,38 @@ local ah={}
 
 local ai=false
 
+local GlassSpritesheet={
+Id="rbxassetid://77297718671545",
+MirroredId="rbxassetid://92258969882244",
+Size=Vector2.new(102,128),
+Total=80,
+Cols=10,
+}
+
+local function GetGlassFrame(ratio)
+local sheet=GlassSpritesheet
+local index
+
+if ratio<=0.4 then
+index=math.floor((ratio/0.4)*(sheet.Total-1))
+elseif ratio<0.6 then
+index=sheet.Total-1
+else
+index=math.floor(((ratio-0.6)/0.4)*(sheet.Total-1))
+end
+
+index=math.clamp(index,0,sheet.Total-1)
+
+local mirrored=ratio>=0.6
+if mirrored then
+index=(sheet.Total-1)-index
+end
+
+local image=mirrored and sheet.MirroredId or sheet.Id
+
+return image,sheet.Size,Vector2.new((index%sheet.Cols)*sheet.Size.X,math.floor(index/sheet.Cols)*sheet.Size.Y)
+end
+
 function ah.New(aj,ak)
 local al={
 __type="Slider",
@@ -7515,9 +7547,29 @@ ImageColor3=Color3.new(1,1,1),
 Name="Highlight",
 ImageTransparency=0.5,
 }),
+af("ImageLabel",{
+Size=UDim2.new(1,0,1,0),
+BackgroundTransparency=1,
+Name="Glass",
+ImageColor3=Color3.new(1,1,1),
+ImageTransparency=1,
+ZIndex=2,
+},{
+af("UICorner",{
+CornerRadius=UDim.new(1,0),
+}),
+}),
 }),
 }),
 })
+
+local function UpdateGlass(ratio)
+local glass=al.UIElements.SliderIcon.Frame.Thumb.Glass
+local image,size,offset=GetGlassFrame(ratio)
+glass.Image=image
+glass.ImageRectSize=size
+glass.ImageRectOffset=offset
+end
 
 al.UIElements.SliderContainer=af("Frame",{
 Size=UDim2.new(al.Title==nil and 1 or 0,al.Title==nil and 0 or al.Width,0,0),
@@ -7613,6 +7665,8 @@ aA=math.clamp(aA,al.Value.Min or 0,al.Value.Max or 100)
 local ratio=math.clamp((aA-(al.Value.Min or 0))/((al.Value.Max or 100)-(al.Value.Min or 0)),0,1)
 ag(al.UIElements.SliderIcon.Frame,0.05,{Size=UDim2.new(ratio,0,1,0)}):Play()
 
+UpdateGlass(g)
+
 if aA~=aq then
 al.UIElements.SliderContainer.TextBox.Text=FormatValue(aA)
 if ax then
@@ -7639,6 +7693,10 @@ ai=false
 ay.ScrollingEnabled=true
 
 ak.WindUI.CurrentInput=nil
+
+ag(al.UIElements.SliderIcon.Frame.Thumb.Glass,0.2,{
+ImageTransparency=1,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.InOut):Play()
 
 if ak.Window.NewElements then
 ag(al.UIElements.SliderIcon.Frame.Thumb,0.2,{
@@ -7730,6 +7788,9 @@ ak.WindUI.CurrentInput=az
 
 al:Set(ap,aA)
 
+ag(al.UIElements.SliderIcon.Frame.Thumb.Glass,0.24,{
+ImageTransparency=0.2,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 
 if ak.Window.NewElements then
 ag(al.UIElements.SliderIcon.Frame.Thumb,0.24,{
@@ -7752,7 +7813,8 @@ end)
 return al.__type,al
 end
 
-return ah end function a.J()
+return ah end
+ function a.J()
 
 local aa=a.load'd'
 local ac=aa.New
