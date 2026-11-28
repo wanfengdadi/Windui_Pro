@@ -828,7 +828,11 @@ end
 function r.SetTheme(u)
 local v=r.Theme
 r.Theme=u
+if v~=nil then
+r.UpdateTheme(nil,true,true,0.35,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+else
 r.UpdateTheme(nil,false)
+end
 
 for x,z in next,r.ThemeChangeCallbacks do
 r.SafeCallback(z,u,v)
@@ -4971,9 +4975,15 @@ return ah
 end
 
 ab:OnThemeChange(function(am,an)
-aj.TextColor3=ab.GetTextColorForHSB(ab.GetThemeProperty(ah.Color,ab.Theme))
+if typeof(ah.Color)=="string"then
+local themeCol=ab.GetThemeProperty(ah.Color,ab.Theme)
+if typeof(themeCol)=="Color3"then
+local textCol=ab.GetTextColorForHSB(themeCol)
+ad(aj,0.35,{TextColor3=textCol},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 if ai then
-ai.ImageLabel.ImageColor3=ab.GetTextColorForHSB(ab.GetThemeProperty(ah.Color,ab.Theme))
+ad(ai.ImageLabel,0.35,{ImageColor3=textCol},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end
 end
 end)
 
@@ -12233,22 +12243,26 @@ return af end function a.bb()
 			return 1
 		end
 
-		local function updateTabTheme()
+		local function updateTabTheme(animate)
 			local light = isLight()
-			if light then
-				tabBarBg.ImageColor3 = Color3.fromHex("#EBECEF")
-				tabBarBg.ImageTransparency = 0
-				tabBarOutline.ImageColor3 = Color3.fromHex("#D4D4D8")
-				tabBarOutline.ImageTransparency = 0.6
-				indicator.ImageColor3 = Color3.fromHex("#FFFFFF")
-				indicator.ImageTransparency = 0
+			local bgCol = light and Color3.fromHex("#EBECEF") or Color3.fromHex("#141416")
+			local bgTrans = light and 0 or 0.5
+			local outCol = light and Color3.fromHex("#D4D4D8") or Color3.fromHex("#FFFFFF")
+			local outTrans = light and 0.6 or 0.94
+			local indCol = light and Color3.fromHex("#FFFFFF") or Color3.fromHex("#2A2A2E")
+			local indTrans = 0
+
+			if animate then
+				ad(tabBarBg, 0.35, { ImageColor3 = bgCol, ImageTransparency = bgTrans }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				ad(tabBarOutline, 0.35, { ImageColor3 = outCol, ImageTransparency = outTrans }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				ad(indicator, 0.35, { ImageColor3 = indCol, ImageTransparency = indTrans }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 			else
-				tabBarBg.ImageColor3 = Color3.fromHex("#141416")
-				tabBarBg.ImageTransparency = 0.5
-				tabBarOutline.ImageColor3 = Color3.fromHex("#FFFFFF")
-				tabBarOutline.ImageTransparency = 0.94
-				indicator.ImageColor3 = Color3.fromHex("#2A2A2E")
-				indicator.ImageTransparency = 0
+				tabBarBg.ImageColor3 = bgCol
+				tabBarBg.ImageTransparency = bgTrans
+				tabBarOutline.ImageColor3 = outCol
+				tabBarOutline.ImageTransparency = outTrans
+				indicator.ImageColor3 = indCol
+				indicator.ImageTransparency = indTrans
 			end
 
 			local activeCol = light and Color3.fromHex("#09090B") or Color3.fromHex("#FFFFFF")
@@ -12260,14 +12274,22 @@ return af end function a.bb()
 				local trans = isCurrent and 0 or 0.45
 
 				if subTab.UIElements.TitleLabel then
-					subTab.UIElements.TitleLabel.TextColor3 = col
-					subTab.UIElements.TitleLabel.TextTransparency = trans
+					if animate then
+						ad(subTab.UIElements.TitleLabel, 0.35, { TextColor3 = col, TextTransparency = trans }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					else
+						subTab.UIElements.TitleLabel.TextColor3 = col
+						subTab.UIElements.TitleLabel.TextTransparency = trans
+					end
 				end
 				if subTab.UIElements.IconObj then
 					local img = subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel", true)
 					if img then
-						img.ImageColor3 = col
-						img.ImageTransparency = trans
+						if animate then
+							ad(img, 0.35, { ImageColor3 = col, ImageTransparency = trans }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+						else
+							img.ImageColor3 = col
+							img.ImageTransparency = trans
+						end
 					end
 				end
 			end
@@ -13000,7 +13022,9 @@ return af end function a.bb()
 
 		aa.AddSignal(tabBarBg:GetPropertyChangedSignal("AbsoluteSize"), updateButtonSizes)
 		aa.AddSignal(mainFrame:GetPropertyChangedSignal("AbsoluteSize"), syncParentCanvas)
-		aa:OnThemeChange(updateTabTheme)
+		aa:OnThemeChange(function()
+			updateTabTheme(true)
+		end)
 
 		tabbox.AddTab = tabbox.Tab
 
