@@ -12093,666 +12093,910 @@ return card.__type,card
 end
 
 return af end function a.bb()
-local aa=a.load'd'
-local ab=aa.New
-local ac=aa.NewRoundFrame
-local ad=aa.Tween
-
-local uis=game:GetService"UserInputService"
-
-local af={}
-
-function af.New(ag,ah)
-ah=ah or{}
-local radius=ah.Radius or(ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UICorner)or 16
-local padding=ah.Padding or(ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UIPadding)or 12
-
-local tabbox={
-__type="Tabbox",
-Tabs={},
-ActiveTab=nil,
-UIElements={},
-}
-
-local function isLight()
-local t=aa.GetThemeProperty("Text",aa.Theme)
-if typeof(t)=="Color3"then
-return aa.GetPerceivedBrightness(t)<0.5
-end
-return false
-end
-
-local mainFrame=ac(radius,"Squircle",{
-Size=UDim2.new(1,0,0,0),
-AutomaticSize="Y",
-Parent=ah.Parent,
-ThemeTag={
-ImageColor3=(ah.Window.NewElements and"ElementBackground"or"Text"),
-ImageTransparency=(ah.Window.NewElements and"ElementBackgroundTransparency"or nil),
-},
-ImageTransparency=not ah.Window.NewElements and 0.93 or nil,
-},{
-ab("UIPadding",{
-PaddingTop=UDim.new(0,padding),
-PaddingLeft=UDim.new(0,padding),
-PaddingRight=UDim.new(0,padding),
-PaddingBottom=UDim.new(0,padding),
-}),
-ab("UIListLayout",{
-FillDirection="Vertical",
-Padding=UDim.new(0,8),
-SortOrder="LayoutOrder",
-}),
-})
-
-local tabBarBg=ac(math.max(radius-4,8),"Squircle",{
-Size=UDim2.new(1,0,0,36),
-Parent=mainFrame,
-LayoutOrder=1,
-ClipsDescendants=true,
-Active=true,
-})
-
-local tabBarOutline=ac(math.max(radius-4,8),"SquircleOutline",{
-Size=UDim2.new(1,0,1,0),
-Parent=tabBarBg,
-})
-
-local indScale=ab("UIScale",{Scale=1})
-
-local indicator=ac(math.max(radius-8,6),"Squircle",{
-Size=UDim2.new(0,40,1,-6),
-AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.new(0.5,0,0.5,0),
-ZIndex=1,
-Visible=false,
-Parent=tabBarBg,
-},{
-indScale,
-})
-
-local tabButtonsList=ab("Frame",{
-Size=UDim2.new(1,0,1,0),
-BackgroundTransparency=1,
-ZIndex=2,
-Parent=tabBarBg,
-},{
-ab("UIListLayout",{
-FillDirection="Horizontal",
-HorizontalAlignment="Center",
-VerticalAlignment="Center",
-Padding=UDim.new(0,0),
-}),
-ab("UIPadding",{
-PaddingLeft=UDim.new(0,3),
-PaddingRight=UDim.new(0,3),
-}),
-})
-
-local contentHost=ab("Frame",{
-Size=UDim2.new(1,0,0,0),
-BackgroundTransparency=1,
-ClipsDescendants=true,
-Parent=mainFrame,
-LayoutOrder=2,
-})
-
-tabbox.ElementFrame=mainFrame
-tabbox.UIElements.Main=mainFrame
-tabbox.UIElements.TabBar=tabButtonsList
-tabbox.UIElements.Indicator=indicator
-tabbox.UIElements.ContentHost=contentHost
-
-local function updateTabTheme()
-local light=isLight()
-if light then
-tabBarBg.ImageColor3=Color3.fromHex"#EBECEF"
-tabBarBg.ImageTransparency=0
-tabBarOutline.ImageColor3=Color3.fromHex"#D4D4D8"
-tabBarOutline.ImageTransparency=0.6
-indicator.ImageColor3=Color3.fromHex"#FFFFFF"
-indicator.ImageTransparency=0
-else
-tabBarBg.ImageColor3=Color3.fromHex"#141416"
-tabBarBg.ImageTransparency=0.5
-tabBarOutline.ImageColor3=Color3.fromHex"#FFFFFF"
-tabBarOutline.ImageTransparency=0.94
-indicator.ImageColor3=Color3.fromHex"#2A2A2E"
-indicator.ImageTransparency=0
-end
-
-local activeCol=light and Color3.fromHex"#09090B"or Color3.fromHex"#FFFFFF"
-local inactiveCol=light and Color3.fromHex"#71717A"or Color3.fromHex"#A1A1AA"
-
-for _,subTab in ipairs(tabbox.Tabs)do
-local isCurrent=(subTab==tabbox.ActiveTab)
-local col=isCurrent and activeCol or inactiveCol
-local trans=isCurrent and 0 or 0.45
-
-if subTab.UIElements.TitleLabel then
-subTab.UIElements.TitleLabel.TextColor3=col
-subTab.UIElements.TitleLabel.TextTransparency=trans
-end
-if subTab.UIElements.IconObj then
-local img=subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel",true)
-if img then
-img.ImageColor3=col
-img.ImageTransparency=trans
-end
-end
-end
-end
-
-local function syncParentCanvas(targetTab)
-task.defer(function()
-if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
-local cf=ah.Tab.UIElements.ContainerFrame
-local layout=cf:FindFirstChildOfClass("UIListLayout")
-if layout then
-local totalH=layout.AbsoluteContentSize.Y
-cf.CanvasSize=UDim2.new(0,0,0,math.max(totalH+40,cf.AbsoluteWindowSize.Y+10))
-end
-cf.ScrollingEnabled=true
-end
-end)
-end
-
-local function snapIndicator(targetBtn,instant)
-if not targetBtn or not tabBarBg then return end
-local bgW=tabBarBg.AbsoluteSize.X
-if bgW<=0 then return end
-
-local btnLeft=targetBtn.AbsolutePosition.X-tabBarBg.AbsolutePosition.X
-local btnW=targetBtn.AbsoluteSize.X
-
-local indW=math.clamp(btnW-6,20,bgW-8)
-local widthScale=indW/bgW
-
-local halfW=(indW/2)/bgW
-local minCenter=halfW+(3/bgW)
-local maxCenter=1-halfW-(3/bgW)
-if minCenter>maxCenter then
-minCenter,maxCenter=0.5,0.5
-end
-
-local rawCenter=(btnLeft+(btnW/2))/bgW
-local centerScale=math.clamp(rawCenter,minCenter,maxCenter)
-
-indicator.Visible=true
-local targetPos=UDim2.new(centerScale,0,0.5,0)
-local targetSize=UDim2.new(widthScale,0,1,-6)
-
-if instant then
-indicator.Position=targetPos
-indicator.Size=targetSize
-else
-ad(indicator,0.22,{
-Position=targetPos,
-Size=targetSize,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end
-
-local function getInterpolatedWidth(progress,bgW,bgX)
-local tabs=tabbox.Tabs
-local N=#tabs
-if N<=1 then
-local w=tabs[1].UIElements.Button.AbsoluteSize.X
-return math.clamp(w-6,20,bgW-8)/bgW
-end
-
-local centers={}
-local widths={}
-for i,t in ipairs(tabs)do
-local btn=t.UIElements.Button
-local btnLeft=btn.AbsolutePosition.X-bgX
-local btnW=btn.AbsoluteSize.X
-local indW=math.clamp(btnW-6,20,bgW-8)
-centers[i]=(btnLeft+(btnW/2))/bgW
-widths[i]=indW/bgW
-end
-
-if progress<=centers[1]then
-return widths[1]
-end
-if progress>=centers[N]then
-return widths[N]
-end
-
-for i=1,N-1 do
-if progress>=centers[i]and progress<=centers[i+1]then
-local span=centers[i+1]-centers[i]
-local alpha=(span>0)and math.clamp((progress-centers[i])/span,0,1)or 0
-return widths[i]+(widths[i+1]-widths[i])*alpha
-end
-end
-
-return widths[1]
-end
-
-local function updateButtonSizes()
-local totalBgW=tabBarBg.AbsoluteSize.X
-if totalBgW<=0 then return end
-local N=#tabbox.Tabs
-if N==0 then return end
-
-local weights={}
-local totalWeight=0
-for i,t in ipairs(tabbox.Tabs)do
-local lbl=t.UIElements.TitleLabel
-local icon=t.UIElements.IconObj
-local textW=(lbl and lbl.TextBounds.X>0 and lbl.TextBounds.X)or(string.len(t.Title)*8)
-local iconW=icon and 20 or 0
-local w=math.max(textW+iconW+18,48)
-weights[i]=w
-totalWeight=totalWeight+w
-end
-
-for i,t in ipairs(tabbox.Tabs)do
-local ratio=weights[i]/totalWeight
-t.UIElements.Button.Size=UDim2.new(ratio,0,1,0)
-end
-
-if tabbox.ActiveTab then
-task.defer(function()
-snapIndicator(tabbox.ActiveTab.UIElements.Button,true)
-end)
-end
-end
-
-local function getTabContentHeight(targetTab)
-if not targetTab or not targetTab.UIElements or not targetTab.UIElements.PageFrame then return 0 end
-local pf=targetTab.UIElements.PageFrame
-local layout=pf:FindFirstChildOfClass("UIListLayout")
-if layout and layout.AbsoluteContentSize.Y>0 then
-return layout.AbsoluteContentSize.Y
-end
-local h=0
-for _,child in ipairs(pf:GetChildren())do
-if child:IsA("GuiObject")and child.Visible then
-h=h+child.AbsoluteSize.Y+6
-end
-end
-return math.max(h,30)
-end
-
-local isDragging=false
-local activeInput=nil
-local startTouchX=0
-local dragMoved=false
-
-function tabbox.SelectTab(self,targetTab,instant,forceSnap)
-local isSame=(tabbox.ActiveTab==targetTab)
-if isSame and not forceSnap then return end
-
-local prevTab=tabbox.ActiveTab
-tabbox.ActiveTab=targetTab
-
-task.defer(function()
-snapIndicator(targetTab.UIElements.Button,instant)
-end)
-
-local light=isLight()
-local activeCol=light and Color3.fromHex"#09090B"or Color3.fromHex"#FFFFFF"
-local inactiveCol=light and Color3.fromHex"#71717A"or Color3.fromHex"#A1A1AA"
-
-for _,subTab in ipairs(tabbox.Tabs)do
-local isCurrent=(subTab==targetTab)
-local col=isCurrent and activeCol or inactiveCol
-local trans=isCurrent and 0 or 0.45
-
-ad(subTab.UIElements.TitleLabel,0.22,{
-TextColor3=col,
-TextTransparency=trans,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-
-if subTab.UIElements.IconObj then
-local img=subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel",true)
-if img then
-ad(img,0.22,{
-ImageColor3=col,
-ImageTransparency=trans,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end
-end
-
-if isSame then return end
-
-local dir=1
-if prevTab and prevTab.Index then
-dir=(targetTab.Index>prevTab.Index)and 1 or-1
-end
-
-if prevTab and prevTab.UIElements and prevTab.UIElements.PageFrame then
-prevTab.UIElements.PageFrame.Visible=false
-end
-
-local newPage=targetTab.UIElements.PageFrame
-newPage.Visible=true
-
-task.defer(function()
-local targetH=getTabContentHeight(targetTab)
-if instant then
-contentHost.Size=UDim2.new(1,0,0,targetH)
-newPage.Position=UDim2.new(0,0,0,0)
-else
-newPage.Position=UDim2.new(dir*0.04,0,0,0)
-ad(newPage,0.22,{Position=UDim2.new(0,0,0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-ad(contentHost,0.28,{
-Size=UDim2.new(1,0,0,targetH),
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-syncParentCanvas(targetTab)
-end)
-end
-
-local function previewHighlight(targetIndex)
-local light=isLight()
-local activeCol=light and Color3.fromHex"#09090B"or Color3.fromHex"#FFFFFF"
-local inactiveCol=light and Color3.fromHex"#71717A"or Color3.fromHex"#A1A1AA"
-
-for idx,subTab in ipairs(tabbox.Tabs)do
-local isHover=(idx==targetIndex)
-local col=isHover and activeCol or inactiveCol
-local trans=isHover and 0 or 0.45
-
-ad(subTab.UIElements.TitleLabel,0.18,{
-TextColor3=col,
-TextTransparency=trans,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-
-if subTab.UIElements.IconObj then
-local img=subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel",true)
-if img then
-ad(img,0.18,{
-ImageColor3=col,
-ImageTransparency=trans,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end
-end
-end
-
-local function onDragStart(input)
-isDragging=true
-activeInput=input
-dragMoved=false
-startTouchX=input.Position.X
-if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
-ah.Tab.UIElements.ContainerFrame.ScrollingEnabled=false
-end
-ad(indScale,0.2,{Scale=1.08},Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
-end
-
-local function onDragUpdate(input)
-if not isDragging or #tabbox.Tabs<=1 then return end
-local bgW=tabBarBg.AbsoluteSize.X
-if bgW<=0 then return end
-local bgX=tabBarBg.AbsolutePosition.X
-
-local rawProgress=(input.Position.X-bgX)/bgW
-
-if math.abs(input.Position.X-startTouchX)>6 then
-dragMoved=true
-end
-
-local dynamicWidth=getInterpolatedWidth(rawProgress,bgW,bgX)
-local halfW=(dynamicWidth/2)
-local minCenter=halfW+(3/bgW)
-local maxCenter=1-halfW-(3/bgW)
-if minCenter>maxCenter then
-minCenter,maxCenter=0.5,0.5
-end
-
-local clampedCenter=math.clamp(rawProgress,minCenter,maxCenter)
-
-ad(indicator,0.06,{
-Position=UDim2.new(clampedCenter,0,0.5,0),
-Size=UDim2.new(dynamicWidth,0,1,-6),
-},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
-
-local closestTab=tabbox.Tabs[1]
-local minDiff=math.huge
-for _,t in ipairs(tabbox.Tabs)do
-local btn=t.UIElements.Button
-local btnCenterScale=((btn.AbsolutePosition.X-bgX)+(btn.AbsoluteSize.X/2))/bgW
-local diff=math.abs(clampedCenter-btnCenterScale)
-if diff<minDiff then
-minDiff=diff
-closestTab=t
-end
-end
-previewHighlight(closestTab.Index)
-end
-
-local function onDragEnd(input)
-if not isDragging then return end
-isDragging=false
-activeInput=nil
-
-if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
-ah.Tab.UIElements.ContainerFrame.ScrollingEnabled=true
-end
-
-ad(indScale,0.22,{Scale=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-
-if dragMoved then
-local bgW=tabBarBg.AbsoluteSize.X
-local bgX=tabBarBg.AbsolutePosition.X
-local rawProgress=(input.Position.X-bgX)/math.max(bgW,1)
-
-local closestTab=tabbox.Tabs[1]
-local minDiff=math.huge
-for _,t in ipairs(tabbox.Tabs)do
-local btn=t.UIElements.Button
-local btnCenterScale=((btn.AbsolutePosition.X-bgX)+(btn.AbsoluteSize.X/2))/bgW
-local diff=math.abs(rawProgress-btnCenterScale)
-if diff<minDiff then
-minDiff=diff
-closestTab=t
-end
-end
-if closestTab then
-tabbox:SelectTab(closestTab,false,true)
-end
-else
-if tabbox.ActiveTab then
-snapIndicator(tabbox.ActiveTab.UIElements.Button,false)
-end
-end
-end
-
-aa.AddSignal(tabBarBg.InputBegan,function(input)
-if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-onDragStart(input)
-end
-end)
-
-aa.AddSignal(uis.InputChanged,function(input)
-if isDragging and(input==activeInput or input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch)then
-onDragUpdate(input)
-end
-end)
-
-aa.AddSignal(uis.InputEnded,function(input)
-if isDragging and(input==activeInput or input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch)then
-onDragEnd(input)
-end
-end)
-
-function tabbox.Tab(self,subCfg)
-subCfg=subCfg or{}
-local subTitle=subCfg.Title or("Tab "..(#tabbox.Tabs+1))
-local subIcon=subCfg.Icon
-
-local subTab={
-Title=subTitle,
-Icon=subIcon,
-Index=#tabbox.Tabs+1,
-Elements={},
-UIElements={},
-}
-
-local btn=ab("TextButton",{
-Size=UDim2.new(0,0,1,0),
-BackgroundTransparency=1,
-Text="",
-Active=true,
-ZIndex=3,
-ClipsDescendants=true,
-Parent=tabButtonsList,
-},{
-ab("UIListLayout",{
-FillDirection="Horizontal",
-HorizontalAlignment="Center",
-VerticalAlignment="Center",
-Padding=UDim.new(0,5),
-}),
-ab("UIPadding",{
-PaddingLeft=UDim.new(0,6),
-PaddingRight=UDim.new(0,6),
-}),
-})
-
-local light=isLight()
-local initialCol=light and Color3.fromHex"#71717A"or Color3.fromHex"#A1A1AA"
-
-local iconObj
-if subIcon then
-iconObj=aa.Image(
-subIcon,
-subIcon..":"..subTitle,
-0,
-ah.Window.Folder,
-"Tabbox",
-false
-)
-iconObj.Size=UDim2.new(0,14,0,14)
-iconObj.Parent=btn
-local img=iconObj:FindFirstChildOfClass("ImageLabel",true)
-if img then
-img.ImageColor3=initialCol
-img.ImageTransparency=0.45
-end
-subTab.UIElements.IconObj=iconObj
-end
-
-local lbl=ab("TextLabel",{
-Text=subTitle,
-TextSize=13,
-FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
-TextColor3=initialCol,
-TextTransparency=0.45,
-BackgroundTransparency=1,
-AutomaticSize=Enum.AutomaticSize.XY,
-TextWrapped=false,
-TextTruncate=Enum.TextTruncate.None,
-Parent=btn,
-})
-
-aa.AddSignal(lbl:GetPropertyChangedSignal("TextBounds"),function()
-updateButtonSizes()
-end)
-
-aa.AddSignal(btn.MouseEnter,function()
-if subTab~=tabbox.ActiveTab then
-ad(lbl,0.2,{TextTransparency=0.15},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-if iconObj then
-local img=iconObj:FindFirstChildOfClass("ImageLabel",true)
-if img then ad(img,0.2,{ImageTransparency=0.15},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play() end
-end
-end
-end)
-
-aa.AddSignal(btn.MouseLeave,function()
-if subTab~=tabbox.ActiveTab then
-ad(lbl,0.2,{TextTransparency=0.45},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-if iconObj then
-local img=iconObj:FindFirstChildOfClass("ImageLabel",true)
-if img then ad(img,0.2,{ImageTransparency=0.45},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play() end
-end
-end
-end)
-
-aa.AddSignal(btn.MouseButton1Click,function()
-if not dragMoved then
-tabbox:SelectTab(subTab,false,true)
-end
-end)
-
-aa.AddSignal(btn.InputBegan,function(input)
-if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-onDragStart(input)
-end
-end)
-
-local pageFrame=ab("Frame",{
-Size=UDim2.new(1,0,0,0),
-Position=UDim2.new(0,0,0,0),
-AutomaticSize="Y",
-BackgroundTransparency=1,
-Parent=contentHost,
-Visible=false,
-},{
-ab("UIListLayout",{
-FillDirection="Vertical",
-Padding=UDim.new(0,ah.Tab and ah.Tab.Gap or 6),
-SortOrder="LayoutOrder",
-}),
-})
-
-subTab.UIElements.Button=btn
-subTab.UIElements.TitleLabel=lbl
-subTab.UIElements.PageFrame=pageFrame
-subTab.UIElements.ContainerFrame=pageFrame
-
-local elementsModule=ah.ElementsModule
-elementsModule.Load(
-subTab,
-pageFrame,
-elementsModule.Elements,
-ah.Window,
-ah.WindUI,
-nil,
-elementsModule,
-ah.UIScale,
-ah.Tab
-)
-
-local listLayout=pageFrame:FindFirstChildOfClass("UIListLayout")
-if listLayout then
-aa.AddSignal(listLayout:GetPropertyChangedSignal("AbsoluteContentSize"),function()
-if tabbox.ActiveTab==subTab then
-local targetH=listLayout.AbsoluteContentSize.Y
-if targetH>0 then
-ad(contentHost,0.22,{Size=UDim2.new(1,0,0,targetH)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-syncParentCanvas(subTab)
-end
-end)
-end
-
-table.insert(tabbox.Tabs,subTab)
-
-updateButtonSizes()
-updateTabTheme()
-
-local curActive=tabbox.ActiveTab or subTab
-tabbox:SelectTab(curActive,true,true)
-
-return subTab
-end
-
-aa.AddSignal(tabBarBg:GetPropertyChangedSignal"AbsoluteSize",updateButtonSizes)
-aa:OnThemeChange(updateTabTheme)
-
-tabbox.AddTab=tabbox.Tab
-
-return tabbox.__type,tabbox
-end
-
-return af end function a._()
+	local aa = a.load 'd'
+	local ab = aa.New
+	local ac = aa.NewRoundFrame
+	local ad = aa.Tween
+
+	local uis = game:GetService("UserInputService")
+
+	local af = {}
+
+	function af.New(ag, ah)
+		ah = ah or {}
+		local radius = ah.Radius or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UICorner) or 16
+		local padding = ah.Padding or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UIPadding) or 12
+		local useNewElements = ah.Window and ah.Window.NewElements
+
+		local tabbox = {
+			__type = "Tabbox",
+			Tabs = {},
+			ActiveTab = nil,
+			UIElements = {},
+		}
+
+		local function isLight()
+			local t = aa.GetThemeProperty("Text", aa.Theme)
+			if typeof(t) == "Color3" then
+				return aa.GetPerceivedBrightness(t) < 0.5
+			end
+			return false
+		end
+
+		local mainFrame = ac(radius, "Squircle", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = "Y",
+			Parent = ah.Parent,
+			ThemeTag = {
+				ImageColor3 = (useNewElements and "ElementBackground" or "Text"),
+				ImageTransparency = (useNewElements and "ElementBackgroundTransparency" or nil),
+			},
+			ImageTransparency = (not useNewElements) and 0.93 or nil,
+		}, {
+			ab("UIPadding", {
+				PaddingTop = UDim.new(0, padding),
+				PaddingLeft = UDim.new(0, padding),
+				PaddingRight = UDim.new(0, padding),
+				PaddingBottom = UDim.new(0, padding),
+			}),
+			ab("UIListLayout", {
+				FillDirection = "Vertical",
+				Padding = UDim.new(0, 6),
+				SortOrder = "LayoutOrder",
+			}),
+		})
+
+		local tabBarBg = ac(math.max(radius - 4, 8), "Squircle", {
+			Size = UDim2.new(1, 0, 0, 36),
+			Parent = mainFrame,
+			LayoutOrder = 1,
+			ClipsDescendants = true,
+			Active = true,
+		})
+
+		local tabBarOutline = ac(math.max(radius - 4, 8), "SquircleOutline", {
+			Size = UDim2.new(1, 0, 1, 0),
+			ZIndex = 4,
+			Active = false,
+			Parent = tabBarBg,
+		})
+
+		local indScale = ab("UIScale", { Scale = 1 })
+
+		local indicator = ac(math.max(radius - 8, 6), "Squircle", {
+			Size = UDim2.new(0, 40, 1, -6),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+			ZIndex = 1,
+			Visible = false,
+			Parent = tabBarBg,
+		}, {
+			indScale,
+		})
+
+		local tabButtonsList = ab("Frame", {
+			Size = UDim2.new(1, 0, 1, 0),
+			BackgroundTransparency = 1,
+			ZIndex = 2,
+			Parent = tabBarBg,
+		}, {
+			ab("UIListLayout", {
+				FillDirection = "Horizontal",
+				HorizontalAlignment = "Center",
+				VerticalAlignment = "Center",
+				Padding = UDim.new(0, 0),
+				SortOrder = "LayoutOrder",
+			}),
+			ab("UIPadding", {
+				PaddingLeft = UDim.new(0, 3),
+				PaddingRight = UDim.new(0, 3),
+			}),
+		})
+
+		-- 改用手动高度控制，用于实现背景拉长/拉短动画
+		local contentHost = ab("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.None,
+			BackgroundTransparency = 1,
+			ClipsDescendants = false,
+			Parent = mainFrame,
+			LayoutOrder = 2,
+		})
+
+		tabbox.ElementFrame = mainFrame
+		tabbox.UIElements.Main = mainFrame
+		tabbox.UIElements.TabBar = tabButtonsList
+		tabbox.UIElements.Indicator = indicator
+		tabbox.UIElements.ContentHost = contentHost
+
+		local function getUIScale()
+			if tabBarBg and tabBarBg.AbsoluteSize.Y > 0 then
+				return tabBarBg.AbsoluteSize.Y / 36
+			end
+			if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
+				return math.max(ah.UIScale.Scale, 0.01)
+			elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
+				return ah.UIScale
+			end
+			return 1
+		end
+
+		local function updateTabTheme()
+			local light = isLight()
+			if light then
+				tabBarBg.ImageColor3 = Color3.fromHex("#EBECEF")
+				tabBarBg.ImageTransparency = 0
+				tabBarOutline.ImageColor3 = Color3.fromHex("#D4D4D8")
+				tabBarOutline.ImageTransparency = 0.6
+				indicator.ImageColor3 = Color3.fromHex("#FFFFFF")
+				indicator.ImageTransparency = 0
+			else
+				tabBarBg.ImageColor3 = Color3.fromHex("#141416")
+				tabBarBg.ImageTransparency = 0.5
+				tabBarOutline.ImageColor3 = Color3.fromHex("#FFFFFF")
+				tabBarOutline.ImageTransparency = 0.94
+				indicator.ImageColor3 = Color3.fromHex("#2A2A2E")
+				indicator.ImageTransparency = 0
+			end
+
+			local activeCol = light and Color3.fromHex("#09090B") or Color3.fromHex("#FFFFFF")
+			local inactiveCol = light and Color3.fromHex("#71717A") or Color3.fromHex("#A1A1AA")
+
+			for _, subTab in ipairs(tabbox.Tabs) do
+				local isCurrent = (subTab == tabbox.ActiveTab)
+				local col = isCurrent and activeCol or inactiveCol
+				local trans = isCurrent and 0 or 0.45
+
+				if subTab.UIElements.TitleLabel then
+					subTab.UIElements.TitleLabel.TextColor3 = col
+					subTab.UIElements.TitleLabel.TextTransparency = trans
+				end
+				if subTab.UIElements.IconObj then
+					local img = subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel", true)
+					if img then
+						img.ImageColor3 = col
+						img.ImageTransparency = trans
+					end
+				end
+			end
+		end
+
+		local function syncParentCanvas()
+			if not ah.Tab or not ah.Tab.UIElements or not ah.Tab.UIElements.ContainerFrame then
+				return
+			end
+			local cf = ah.Tab.UIElements.ContainerFrame
+			if cf.AutomaticCanvasSize ~= Enum.AutomaticSize.None then
+				return
+			end
+			local scale = getUIScale()
+			local cfLayout = cf:FindFirstChildOfClass("UIListLayout")
+			if cfLayout then
+				local contentH = cfLayout.AbsoluteContentSize.Y / scale
+				local minH = (cf.AbsoluteWindowSize.Y / scale) + 10
+				cf.CanvasSize = UDim2.new(0, 0, 0, math.max(contentH + 40, minH))
+			end
+		end
+
+		local function hasVisibleChildren(pf)
+			for _, child in ipairs(pf:GetChildren()) do
+				if child:IsA("GuiObject") and child.Visible then
+					return true
+				end
+			end
+			return false
+		end
+
+		local function getPageHeight(pf)
+			if not pf then
+				return 0
+			end
+			local scale = getUIScale()
+			local layout = pf:FindFirstChildOfClass("UIListLayout")
+			local h = layout and (layout.AbsoluteContentSize.Y / scale) or 0
+			if h <= 0 and hasVisibleChildren(pf) then
+				local gap = (ah.Tab and ah.Tab.Gap) or 6
+				local count = 0
+				for _, child in ipairs(pf:GetChildren()) do
+					if child:IsA("GuiObject") and child.Visible then
+						h = h + (child.AbsoluteSize.Y / scale)
+						count = count + 1
+					end
+				end
+				if count > 1 then
+					h = h + gap * (count - 1)
+				end
+			end
+			return math.max(h, 0)
+		end
+
+		local heightTween = nil
+		local heightAnimToken = 0
+		local pageTweens = {}
+
+		local function updateContentHeight(targetTab, instant)
+			if not targetTab or not targetTab.UIElements or not targetTab.UIElements.PageFrame then
+				return
+			end
+			if tabbox.ActiveTab ~= targetTab then
+				return
+			end
+
+			local pf = targetTab.UIElements.PageFrame
+			local targetH = getPageHeight(pf)
+
+			-- 如果页面刚设为可见，子节点还未完成布局，等一帧再动画，避免高度先缩到 0 再拉长
+			if targetH <= 0 and hasVisibleChildren(pf) then
+				task.defer(function()
+					if tabbox.ActiveTab == targetTab then
+						updateContentHeight(targetTab, instant)
+					end
+				end)
+				return
+			end
+
+			local currentH = contentHost.Size.Y.Offset
+			if math.abs(currentH - targetH) < 0.5 then
+				contentHost.Size = UDim2.new(1, 0, 0, targetH)
+				return
+			end
+
+			if heightTween and heightTween.Cancel then
+				heightTween:Cancel()
+				heightTween = nil
+			end
+
+			heightAnimToken = heightAnimToken + 1
+			local myToken = heightAnimToken
+
+			if instant or tabBarBg.AbsoluteSize.X <= 0 then
+				contentHost.ClipsDescendants = false
+				contentHost.Size = UDim2.new(1, 0, 0, targetH)
+				task.defer(syncParentCanvas)
+			else
+				contentHost.ClipsDescendants = true
+				local tw = ad(contentHost, 0.28, {
+					Size = UDim2.new(1, 0, 0, targetH),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				heightTween = tw
+
+				if tw and tw.Completed then
+					tw.Completed:Connect(function()
+						if heightAnimToken == myToken then
+							contentHost.ClipsDescendants = false
+							heightTween = nil
+							syncParentCanvas()
+						end
+					end)
+				else
+					task.delay(0.28, function()
+						if heightAnimToken == myToken then
+							contentHost.ClipsDescendants = false
+							heightTween = nil
+							syncParentCanvas()
+						end
+					end)
+				end
+				tw:Play()
+			end
+		end
+
+		local indTween = nil
+		local isAnimatingIndicator = false
+		local lastSnappedRelX = nil
+		local lastSnappedW = nil
+
+		local function snapIndicator(targetBtn, instant)
+			if not targetBtn or not tabBarBg then
+				return
+			end
+			local bgW = tabBarBg.AbsoluteSize.X
+			local btnW = targetBtn.AbsoluteSize.X
+			if bgW <= 0 or btnW <= 0 then
+				return
+			end
+
+			local scale = getUIScale()
+			local padPx = 3 * scale
+			local btnLeft = targetBtn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
+
+			local indW = math.clamp(btnW - (6 * scale), 20 * scale, math.max(bgW - (8 * scale), 10))
+			local widthScale = indW / bgW
+
+			local halfW = (indW / 2) / bgW
+			local minCenter = halfW + (padPx / bgW)
+			local maxCenter = 1 - halfW - (padPx / bgW)
+			if minCenter > maxCenter then
+				minCenter, maxCenter = 0.5, 0.5
+			end
+
+			local rawCenter = (btnLeft + (btnW / 2)) / bgW
+			local centerScale = math.clamp(rawCenter, minCenter, maxCenter)
+
+			lastSnappedRelX = btnLeft
+			lastSnappedW = btnW
+			indicator.Visible = true
+
+			local targetPos = UDim2.new(centerScale, 0, 0.5, 0)
+			local targetSize = UDim2.new(widthScale, 0, 1, -6)
+
+			if indTween and indTween.Cancel then
+				indTween:Cancel()
+				indTween = nil
+			end
+
+			if instant then
+				isAnimatingIndicator = false
+				indicator.Position = targetPos
+				indicator.Size = targetSize
+			else
+				isAnimatingIndicator = true
+				local tw = ad(indicator, 0.22, {
+					Position = targetPos,
+					Size = targetSize,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				indTween = tw
+				if tw and tw.Completed then
+					tw.Completed:Connect(function()
+						if indTween == tw then
+							isAnimatingIndicator = false
+							indTween = nil
+						end
+					end)
+				else
+					task.delay(0.22, function()
+						if indTween == tw then
+							isAnimatingIndicator = false
+							indTween = nil
+						end
+					end)
+				end
+				tw:Play()
+			end
+		end
+
+		local function getInterpolatedWidth(progress, bgW, bgX)
+			local tabs = tabbox.Tabs
+			local N = #tabs
+			local scale = getUIScale()
+			if N <= 1 then
+				local w = tabs[1].UIElements.Button.AbsoluteSize.X
+				return math.clamp(w - (6 * scale), 20 * scale, math.max(bgW - (8 * scale), 10)) / bgW
+			end
+
+			local centers = {}
+			local widths = {}
+			for i, t in ipairs(tabs) do
+				local btn = t.UIElements.Button
+				local btnLeft = btn.AbsolutePosition.X - bgX
+				local btnW = btn.AbsoluteSize.X
+				local indW = math.clamp(btnW - (6 * scale), 20 * scale, math.max(bgW - (8 * scale), 10))
+				centers[i] = (btnLeft + (btnW / 2)) / bgW
+				widths[i] = indW / bgW
+			end
+
+			if progress <= centers[1] then
+				return widths[1]
+			end
+			if progress >= centers[N] then
+				return widths[N]
+			end
+
+			for i = 1, N - 1 do
+				if progress >= centers[i] and progress <= centers[i + 1] then
+					local span = centers[i + 1] - centers[i]
+					local alpha = (span > 0) and math.clamp((progress - centers[i]) / span, 0, 1) or 0
+					return widths[i] + (widths[i + 1] - widths[i]) * alpha
+				end
+			end
+
+			return widths[1]
+		end
+
+		local function updateButtonSizes()
+			local N = #tabbox.Tabs
+			if N == 0 then
+				return
+			end
+
+			local scale = getUIScale()
+			local weights = {}
+			local totalWeight = 0
+			for i, t in ipairs(tabbox.Tabs) do
+				local lbl = t.UIElements.TitleLabel
+				local icon = t.UIElements.IconObj
+				local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
+				local textW = (lbl and lbl.TextBounds.X > 0 and (lbl.TextBounds.X / scale)) or (fallbackLen * 10)
+				local iconW = icon and 19 or 0
+				local w = math.max(textW + iconW + 18, 28)
+				weights[i] = w
+				totalWeight = totalWeight + w
+			end
+
+			if totalWeight <= 0 then
+				totalWeight = N
+			end
+
+			for i, t in ipairs(tabbox.Tabs) do
+				local ratio = weights[i] / totalWeight
+				t.UIElements.Button.Size = UDim2.new(ratio, 0, 1, 0)
+			end
+
+			if tabbox.ActiveTab then
+				task.defer(function()
+					if tabbox.ActiveTab then
+						snapIndicator(tabbox.ActiveTab.UIElements.Button, true)
+					end
+				end)
+			end
+		end
+
+		local isDragging = false
+		local activeInput = nil
+		local startTouchX = 0
+		local dragMoved = false
+
+		function tabbox.SelectTab(self, targetTab, instant, forceSnap)
+			if not targetTab then
+				return
+			end
+			local isSame = (tabbox.ActiveTab == targetTab)
+			if isSame and not forceSnap then
+				return
+			end
+
+			local prevTab = tabbox.ActiveTab
+			tabbox.ActiveTab = targetTab
+
+			snapIndicator(targetTab.UIElements.Button, instant)
+			task.defer(function()
+				if tabbox.ActiveTab == targetTab and not isDragging then
+					local btn = targetTab.UIElements.Button
+					local relX = btn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
+					if (not indicator.Visible) or (lastSnappedRelX and math.abs(relX - lastSnappedRelX) > 1) then
+						snapIndicator(btn, true)
+					end
+				end
+			end)
+
+			local light = isLight()
+			local activeCol = light and Color3.fromHex("#09090B") or Color3.fromHex("#FFFFFF")
+			local inactiveCol = light and Color3.fromHex("#71717A") or Color3.fromHex("#A1A1AA")
+
+			for _, subTab in ipairs(tabbox.Tabs) do
+				local isCurrent = (subTab == targetTab)
+				local col = isCurrent and activeCol or inactiveCol
+				local trans = isCurrent and 0 or 0.45
+
+				ad(subTab.UIElements.TitleLabel, 0.22, {
+					TextColor3 = col,
+					TextTransparency = trans,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+				if subTab.UIElements.IconObj then
+					local img = subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel", true)
+					if img then
+						ad(img, 0.22, {
+							ImageColor3 = col,
+							ImageTransparency = trans,
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					end
+				end
+			end
+
+			if isSame then
+				updateContentHeight(targetTab, instant)
+				return
+			end
+
+			local dir = 1
+			if prevTab and prevTab.Index then
+				dir = (targetTab.Index > prevTab.Index) and 1 or -1
+			end
+
+			if prevTab and prevTab.UIElements and prevTab.UIElements.PageFrame then
+				local prevPage = prevTab.UIElements.PageFrame
+				if pageTweens[prevPage] and pageTweens[prevPage].Cancel then
+					pageTweens[prevPage]:Cancel()
+					pageTweens[prevPage] = nil
+				end
+				prevPage.Visible = false
+				prevPage.Position = UDim2.new(0, 0, 0, 0)
+			end
+
+			local newPage = targetTab.UIElements.PageFrame
+			if pageTweens[newPage] and pageTweens[newPage].Cancel then
+				pageTweens[newPage]:Cancel()
+				pageTweens[newPage] = nil
+			end
+			newPage.Visible = true
+
+			if instant then
+				newPage.Position = UDim2.new(0, 0, 0, 0)
+			else
+				newPage.Position = UDim2.new(dir * 0.04, 0, 0, 0)
+				local pTw = ad(newPage, 0.24, {
+					Position = UDim2.new(0, 0, 0, 0),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				pageTweens[newPage] = pTw
+				pTw:Play()
+			end
+
+			updateContentHeight(targetTab, instant)
+			task.defer(syncParentCanvas)
+		end
+
+		local function previewHighlight(targetIndex)
+			local light = isLight()
+			local activeCol = light and Color3.fromHex("#09090B") or Color3.fromHex("#FFFFFF")
+			local inactiveCol = light and Color3.fromHex("#71717A") or Color3.fromHex("#A1A1AA")
+
+			for idx, subTab in ipairs(tabbox.Tabs) do
+				local isHover = (idx == targetIndex)
+				local col = isHover and activeCol or inactiveCol
+				local trans = isHover and 0 or 0.45
+
+				ad(subTab.UIElements.TitleLabel, 0.18, {
+					TextColor3 = col,
+					TextTransparency = trans,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+				if subTab.UIElements.IconObj then
+					local img = subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel", true)
+					if img then
+						ad(img, 0.18, {
+							ImageColor3 = col,
+							ImageTransparency = trans,
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					end
+				end
+			end
+		end
+
+		local function getTabAtScreenX(screenX)
+			if #tabbox.Tabs == 0 then
+				return nil
+			end
+			local bgW = tabBarBg.AbsoluteSize.X
+			local bgX = tabBarBg.AbsolutePosition.X
+			if bgW <= 0 then
+				return tabbox.Tabs[1]
+			end
+
+			for _, t in ipairs(tabbox.Tabs) do
+				local btn = t.UIElements.Button
+				local left = btn.AbsolutePosition.X
+				local right = left + btn.AbsoluteSize.X
+				if screenX >= left and screenX <= right then
+					return t
+				end
+			end
+
+			local rawProgress = (screenX - bgX) / bgW
+			local closestTab = tabbox.Tabs[1]
+			local minDiff = math.huge
+			for _, t in ipairs(tabbox.Tabs) do
+				local btn = t.UIElements.Button
+				local btnCenterScale = ((btn.AbsolutePosition.X - bgX) + (btn.AbsoluteSize.X / 2)) / bgW
+				local diff = math.abs(rawProgress - btnCenterScale)
+				if diff < minDiff then
+					minDiff = diff
+					closestTab = t
+				end
+			end
+			return closestTab
+		end
+
+		local function onDragStart(input)
+			if isDragging then
+				return
+			end
+			isDragging = true
+			activeInput = input
+			dragMoved = false
+			startTouchX = input.Position.X
+			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
+				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = false
+			end
+			ad(indScale, 0.2, { Scale = 1.08 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+		end
+
+		local function onDragUpdate(input)
+			if not isDragging or #tabbox.Tabs <= 1 then
+				return
+			end
+			local bgW = tabBarBg.AbsoluteSize.X
+			if bgW <= 0 then
+				return
+			end
+			local bgX = tabBarBg.AbsolutePosition.X
+			local scale = getUIScale()
+
+			local rawProgress = (input.Position.X - bgX) / bgW
+
+			if math.abs(input.Position.X - startTouchX) > 6 then
+				dragMoved = true
+			end
+
+			if not dragMoved then
+				return
+			end
+
+			local dynamicWidth = getInterpolatedWidth(rawProgress, bgW, bgX)
+			local halfW = dynamicWidth / 2
+			local padPx = 3 * scale
+			local minCenter = halfW + (padPx / bgW)
+			local maxCenter = 1 - halfW - (padPx / bgW)
+			if minCenter > maxCenter then
+				minCenter, maxCenter = 0.5, 0.5
+			end
+
+			local clampedCenter = math.clamp(rawProgress, minCenter, maxCenter)
+
+			ad(indicator, 0.06, {
+				Position = UDim2.new(clampedCenter, 0, 0.5, 0),
+				Size = UDim2.new(dynamicWidth, 0, 1, -6),
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+
+			local closestTab = tabbox.Tabs[1]
+			local minDiff = math.huge
+			for _, t in ipairs(tabbox.Tabs) do
+				local btn = t.UIElements.Button
+				local btnCenterScale = ((btn.AbsolutePosition.X - bgX) + (btn.AbsoluteSize.X / 2)) / bgW
+				local diff = math.abs(clampedCenter - btnCenterScale)
+				if diff < minDiff then
+					minDiff = diff
+					closestTab = t
+				end
+			end
+			previewHighlight(closestTab.Index)
+		end
+
+		local function onDragEnd(input)
+			if not isDragging then
+				return
+			end
+			isDragging = false
+			activeInput = nil
+
+			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
+				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = true
+			end
+
+			ad(indScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+			-- 无论点击还是滑动松手，都直接按坐标选中对应选项卡，避免 Touch/MouseButton1Click 丢失导致 ESP 切不过去
+			local targetTab = getTabAtScreenX(input.Position.X)
+			if targetTab then
+				tabbox:SelectTab(targetTab, false, true)
+			elseif tabbox.ActiveTab then
+				snapIndicator(tabbox.ActiveTab.UIElements.Button, false)
+			end
+		end
+
+		aa.AddSignal(tabBarBg.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				onDragStart(input)
+			end
+		end)
+
+		aa.AddSignal(uis.InputChanged, function(input)
+			if not isDragging or not mainFrame.Parent then
+				return
+			end
+			if input == activeInput
+				or (input.UserInputType == Enum.UserInputType.MouseMovement and activeInput and activeInput.UserInputType == Enum.UserInputType.MouseButton1)
+			then
+				onDragUpdate(input)
+			end
+		end)
+
+		aa.AddSignal(uis.InputEnded, function(input)
+			if not isDragging then
+				return
+			end
+			if input == activeInput
+				or input.UserInputType == Enum.UserInputType.MouseButton1
+				or input.UserInputType == Enum.UserInputType.Touch
+			then
+				onDragEnd(input)
+			end
+		end)
+
+		function tabbox.Tab(self, subCfg)
+			subCfg = subCfg or {}
+			local subTitle = subCfg.Title or ("Tab " .. (#tabbox.Tabs + 1))
+			local subIcon = subCfg.Icon
+			local tabIndex = #tabbox.Tabs + 1
+
+			local subTab = {
+				Title = subTitle,
+				Icon = subIcon,
+				Index = tabIndex,
+				Gap = ah.Tab and ah.Tab.Gap or 6,
+				Elements = {},
+				UIElements = {},
+			}
+
+			local btn = ab("TextButton", {
+				Size = UDim2.new(0, 0, 1, 0),
+				LayoutOrder = tabIndex,
+				BackgroundTransparency = 1,
+				Text = "",
+				Active = true,
+				ZIndex = 3,
+				Parent = tabButtonsList,
+			}, {
+				ab("UIListLayout", {
+					FillDirection = "Horizontal",
+					HorizontalAlignment = "Center",
+					VerticalAlignment = "Center",
+					Padding = UDim.new(0, 5),
+					SortOrder = "LayoutOrder",
+				}),
+				ab("UIPadding", {
+					PaddingLeft = UDim.new(0, 6),
+					PaddingRight = UDim.new(0, 6),
+				}),
+			})
+
+			local light = isLight()
+			local initialCol = light and Color3.fromHex("#71717A") or Color3.fromHex("#A1A1AA")
+
+			local iconObj
+			if subIcon then
+				iconObj = aa.Image(
+					subIcon,
+					subIcon .. ":" .. subTitle,
+					0,
+					ah.Window and ah.Window.Folder,
+					"Tabbox",
+					false
+				)
+				iconObj.Size = UDim2.new(0, 14, 0, 14)
+				iconObj.LayoutOrder = 1
+				iconObj.Parent = btn
+				local img = iconObj:FindFirstChildOfClass("ImageLabel", true)
+				if img then
+					img.ImageColor3 = initialCol
+					img.ImageTransparency = 0.45
+				end
+				subTab.UIElements.IconObj = iconObj
+			end
+
+			local lbl = ab("TextLabel", {
+				Text = subTitle,
+				TextSize = 13,
+				LayoutOrder = 2,
+				FontFace = Font.new(aa.Font, Enum.FontWeight.SemiBold),
+				TextColor3 = initialCol,
+				TextTransparency = 0.45,
+				BackgroundTransparency = 1,
+				AutomaticSize = Enum.AutomaticSize.XY,
+				TextWrapped = false,
+				TextTruncate = Enum.TextTruncate.None,
+				Parent = btn,
+			})
+
+			aa.AddSignal(lbl:GetPropertyChangedSignal("TextBounds"), updateButtonSizes)
+
+			aa.AddSignal(btn.MouseEnter, function()
+				if subTab ~= tabbox.ActiveTab then
+					ad(lbl, 0.2, { TextTransparency = 0.15 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					if iconObj then
+						local img = iconObj:FindFirstChildOfClass("ImageLabel", true)
+						if img then
+							ad(img, 0.2, { ImageTransparency = 0.15 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+						end
+					end
+				end
+			end)
+
+			aa.AddSignal(btn.MouseLeave, function()
+				if subTab ~= tabbox.ActiveTab then
+					ad(lbl, 0.2, { TextTransparency = 0.45 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					if iconObj then
+						local img = iconObj:FindFirstChildOfClass("ImageLabel", true)
+						if img then
+							ad(img, 0.2, { ImageTransparency = 0.45 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+						end
+					end
+				end
+			end)
+
+			aa.AddSignal(btn.MouseButton1Click, function()
+				if not dragMoved and tabbox.ActiveTab ~= subTab then
+					tabbox:SelectTab(subTab, false, true)
+				end
+			end)
+
+			aa.AddSignal(btn.InputBegan, function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					onDragStart(input)
+				end
+			end)
+
+			-- 按钮布局完成或尺寸改变时，自动修正高亮滑块位置
+			local function onBtnLayoutChanged()
+				if tabbox.ActiveTab == subTab and not isDragging and not isAnimatingIndicator then
+					local relX = btn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
+					local w = btn.AbsoluteSize.X
+					if w > 0 and (not indicator.Visible or lastSnappedRelX == nil or math.abs(relX - lastSnappedRelX) > 0.5 or math.abs(w - (lastSnappedW or 0)) > 0.5) then
+						snapIndicator(btn, true)
+					end
+				end
+			end
+
+			aa.AddSignal(btn:GetPropertyChangedSignal("AbsoluteSize"), onBtnLayoutChanged)
+			aa.AddSignal(btn:GetPropertyChangedSignal("AbsolutePosition"), onBtnLayoutChanged)
+
+			local pageFrame = ab("Frame", {
+				Size = UDim2.new(1, 0, 0, 0),
+				Position = UDim2.new(0, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				Parent = contentHost,
+				Visible = false,
+			}, {
+				ab("UIListLayout", {
+					FillDirection = "Vertical",
+					Padding = UDim.new(0, ah.Tab and ah.Tab.Gap or 6),
+					SortOrder = "LayoutOrder",
+				}),
+			})
+
+			subTab.UIElements.Button = btn
+			subTab.UIElements.TitleLabel = lbl
+			subTab.UIElements.PageFrame = pageFrame
+			subTab.UIElements.ContainerFrame = pageFrame
+
+			local elementsModule = ah.ElementsModule
+			elementsModule.Load(
+				subTab,
+				pageFrame,
+				elementsModule.Elements,
+				ah.Window,
+				ah.WindUI,
+				nil,
+				elementsModule,
+				ah.UIScale,
+				ah.Tab
+			)
+
+			local listLayout = pageFrame:FindFirstChildOfClass("UIListLayout")
+			if listLayout then
+				aa.AddSignal(listLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
+					if tabbox.ActiveTab == subTab then
+						-- 初次渲染前直接贴合，已渲染后平滑拉长/拉短
+						local isInitialBuild = (contentHost.AbsoluteSize.Y <= 0 or tabBarBg.AbsoluteSize.X <= 0)
+						updateContentHeight(subTab, isInitialBuild)
+						task.defer(syncParentCanvas)
+					end
+				end)
+			end
+
+			table.insert(tabbox.Tabs, subTab)
+
+			updateButtonSizes()
+			updateTabTheme()
+
+			local curActive = tabbox.ActiveTab or subTab
+			tabbox:SelectTab(curActive, true, true)
+
+			return subTab
+		end
+
+		aa.AddSignal(tabBarBg:GetPropertyChangedSignal("AbsoluteSize"), updateButtonSizes)
+		aa.AddSignal(mainFrame:GetPropertyChangedSignal("AbsoluteSize"), syncParentCanvas)
+		aa:OnThemeChange(updateTabTheme)
+
+		tabbox.AddTab = tabbox.Tab
+
+		return tabbox.__type, tabbox
+	end
+
+	return af
+end function a._()
 
 return{
 Elements={
