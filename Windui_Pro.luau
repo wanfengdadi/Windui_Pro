@@ -6231,6 +6231,15 @@ Padding=UDim.new(0,8),
 }),
 },nil,true)
 
+local GlassBorder,GlassBorderShape=ac(ah.UICorner,"SquircleGlass",{
+Size=UDim2.new(1,0,1,0),
+ImageColor3=Color3.new(1,1,1),
+ImageTransparency=0.5,
+Name="GlassBorder",
+Active=false,
+Parent=au,
+},nil,nil,true)
+
 local d,f=ac(ah.UICorner,"Squircle",{
 Size=UDim2.new(1,0,0,0),
 AutomaticSize="Y",
@@ -6268,6 +6277,7 @@ if am then
 
 ad(aB,0.12,{ImageTransparency=0.9}):Play()
 ad(aA,0.12,{ImageTransparency=0.8}):Play()
+ad(GlassBorder,0.12,{ImageTransparency=0.3}):Play()
 aa.AddSignal(d.MouseMoved,function(g,h)
 aB.HoverGradient.Offset=
 Vector2.new(((g-d.AbsolutePosition.X)/d.AbsoluteSize.X)-0.5,0)
@@ -6281,6 +6291,7 @@ if am then
 
 ad(aB,0.12,{ImageTransparency=1}):Play()
 ad(aA,0.12,{ImageTransparency=1}):Play()
+ad(GlassBorder,0.12,{ImageTransparency=0.5}):Play()
 end
 end)
 end
@@ -6516,6 +6527,12 @@ az:SetType(h)
 
 b:SetType(h)
 
+if GlassBorderShape then
+pcall(function()
+GlassBorderShape:SetType(h)
+end)
+end
+
 end
 end
 end
@@ -6525,7 +6542,8 @@ end
 
 
 return ah
-end end function a.D()
+end end
+ function a.D()
 
 local aa=a.load'd'
 local ab=aa.New
@@ -7372,8 +7390,6 @@ local ah={}
 
 local ai=false
 
-local LineHeight=5
-
 function ah.New(aj,ak)
 local al={
 __type="Slider",
@@ -7517,72 +7533,9 @@ ImageColor3=Color3.new(1,1,1),
 Name="Highlight",
 ImageTransparency=0.5,
 }),
-af("Frame",{
-Size=UDim2.new(1,-4,1,0),
-AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.new(0.5,0,0.5,0),
-BackgroundTransparency=1,
-ClipsDescendants=true,
-Name="Lens",
-ZIndex=2,
-},{
-ae.NewRoundFrame(99,"Squircle",{
-Size=UDim2.new(0,0,0,LineHeight),
-AnchorPoint=Vector2.new(0,0.5),
-Position=UDim2.new(0.5,0,0.5,0),
-ImageTransparency=1,
-Name="Track",
-ZIndex=1,
-ThemeTag={
-ImageColor3="Text",
-},
-}),
-ae.NewRoundFrame(99,"Squircle",{
-Size=UDim2.new(0,0,0,LineHeight),
-AnchorPoint=Vector2.new(1,0.5),
-Position=UDim2.new(0.5,0,0.5,0),
-ImageTransparency=1,
-Visible=false,
-Name="Fill",
-ZIndex=2,
-ThemeTag={
-ImageColor3="Slider",
-},
-}),
-}),
 }),
 }),
 })
-
-local function UpdateLens()
-local lens=al.UIElements.SliderIcon.Frame.Thumb.Lens
-local trackWidth=al.UIElements.SliderIcon.AbsoluteSize.X
-local fillPixels=al.UIElements.SliderIcon.Frame.AbsoluteSize.X
-
-lens.Fill.Size=UDim2.new(0,fillPixels,0,LineHeight)
-lens.Fill.Visible=fillPixels>=1
-lens.Track.Position=UDim2.new(0.5,-fillPixels,0.5,0)
-lens.Track.Size=UDim2.new(0,trackWidth,0,LineHeight)
-end
-
-local function SetFillVisible(ratio)
-al.UIElements.SliderIcon.Frame.ImageTransparency=ratio<=0 and 1 or 0.1
-end
-
-local function SetLensVisible(visible,duration)
-local lens=al.UIElements.SliderIcon.Frame.Thumb.Lens
-ag(lens.Track,duration,{
-ImageTransparency=visible and 0.75 or 1,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-ag(lens.Fill,duration,{
-ImageTransparency=visible and 0 or 1,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-ag(lens.Parent.Highlight,duration,{
-ImageTransparency=visible and 0.3 or 0.5,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-
-SetFillVisible(ar)
 
 al.UIElements.SliderContainer=af("Frame",{
 Size=UDim2.new(al.Title==nil and 1 or 0,al.Title==nil and 0 or al.Width,0,0),
@@ -7677,9 +7630,6 @@ aA=math.clamp(aA,al.Value.Min or 0,al.Value.Max or 100)
 
 local ratio=math.clamp((aA-(al.Value.Min or 0))/((al.Value.Max or 100)-(al.Value.Min or 0)),0,1)
 ag(al.UIElements.SliderIcon.Frame,0.05,{Size=UDim2.new(ratio,0,1,0)}):Play()
-SetFillVisible(ratio)
-
-UpdateLens()
 
 if aA~=aq then
 al.UIElements.SliderContainer.TextBox.Text=FormatValue(aA)
@@ -7708,8 +7658,6 @@ ay.ScrollingEnabled=true
 
 ak.WindUI.CurrentInput=nil
 
-SetLensVisible(false,0.2)
-
 if ak.Window.NewElements then
 ag(al.UIElements.SliderIcon.Frame.Thumb,0.2,{
 ImageTransparency=0,
@@ -7732,7 +7680,6 @@ local b=math.clamp((aA-(al.Value.Min or 0))/((al.Value.Max or 100)-(al.Value.Min
 aA=CalculateValue(al.Value.Min+b*(al.Value.Max-al.Value.Min))
 
 ag(al.UIElements.SliderIcon.Frame,0.05,{Size=UDim2.new(b,0,1,0)}):Play()
-SetFillVisible(b)
 if aA~=aq then
 al.UIElements.SliderContainer.TextBox.Text=FormatValue(aA)
 if ax then
@@ -7757,7 +7704,6 @@ else
 local b=
 math.clamp((aB-(al.Value.Min or 0))/(aA-(al.Value.Min or 0)),0,1)
 ag(al.UIElements.SliderIcon.Frame,0.1,{Size=UDim2.new(b,0,1,0)}):Play()
-SetFillVisible(b)
 end
 end
 
@@ -7770,7 +7716,6 @@ al:Set(aA)
 else
 local b=math.clamp((aB-aA)/((al.Value.Max or 100)-aA),0,1)
 ag(al.UIElements.SliderIcon.Frame,0.1,{Size=UDim2.new(b,0,1,0)}):Play()
-SetFillVisible(b)
 end
 end
 
@@ -7803,11 +7748,10 @@ ak.WindUI.CurrentInput=az
 
 al:Set(ap,aA)
 
-SetLensVisible(true,0.24)
 
 if ak.Window.NewElements then
 ag(al.UIElements.SliderIcon.Frame.Thumb,0.24,{
-ImageTransparency=0.96,
+ImageTransparency=0.85,
 Size=UDim2.new(
 0,
 (ak.Window.NewElements and(al.ThumbSize*2)or al.ThumbSize)+8,
@@ -7826,8 +7770,7 @@ end)
 return al.__type,al
 end
 
-return ah end
- function a.J()
+return ah end function a.J()
 
 local aa=a.load'd'
 local ac=aa.New
