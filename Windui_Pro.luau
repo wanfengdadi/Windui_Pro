@@ -6231,14 +6231,24 @@ Padding=UDim.new(0,8),
 }),
 },nil,true)
 
-local GlassBorder,GlassBorderShape=ac(ah.UICorner,"SquircleGlass",{
+local GlassBorder=ac(ah.UICorner,"Squircle-Outline",{
 Size=UDim2.new(1,0,1,0),
 ImageColor3=Color3.new(1,1,1),
-ImageTransparency=0.5,
+ImageTransparency=0.35,
 Name="GlassBorder",
 Active=false,
 Parent=au,
-},nil,nil,true)
+},{
+ab("UIGradient",{
+Rotation=45,
+Transparency=NumberSequence.new{
+NumberSequenceKeypoint.new(0,0.1),
+NumberSequenceKeypoint.new(0.35,0.8),
+NumberSequenceKeypoint.new(0.65,0.8),
+NumberSequenceKeypoint.new(1,0.1),
+},
+}),
+},nil,true)
 
 local d,f=ac(ah.UICorner,"Squircle",{
 Size=UDim2.new(1,0,0,0),
@@ -6277,7 +6287,7 @@ if am then
 
 ad(aB,0.12,{ImageTransparency=0.9}):Play()
 ad(aA,0.12,{ImageTransparency=0.8}):Play()
-ad(GlassBorder,0.12,{ImageTransparency=0.3}):Play()
+ad(GlassBorder,0.12,{ImageTransparency=0.15}):Play()
 aa.AddSignal(d.MouseMoved,function(g,h)
 aB.HoverGradient.Offset=
 Vector2.new(((g-d.AbsolutePosition.X)/d.AbsoluteSize.X)-0.5,0)
@@ -6291,7 +6301,7 @@ if am then
 
 ad(aB,0.12,{ImageTransparency=1}):Play()
 ad(aA,0.12,{ImageTransparency=1}):Play()
-ad(GlassBorder,0.12,{ImageTransparency=0.5}):Play()
+ad(GlassBorder,0.12,{ImageTransparency=0.35}):Play()
 end
 end)
 end
@@ -6526,12 +6536,6 @@ aw:SetType(h)
 az:SetType(h)
 
 b:SetType(h)
-
-if GlassBorderShape then
-pcall(function()
-GlassBorderShape:SetType(h)
-end)
-end
 
 end
 end
