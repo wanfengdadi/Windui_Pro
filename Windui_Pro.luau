@@ -7529,7 +7529,7 @@ ZIndex=2,
 ae.NewRoundFrame(99,"Squircle",{
 Size=UDim2.new(0,0,0,LineHeight),
 AnchorPoint=Vector2.new(0,0.5),
-Position=UDim2.new(0,0,0.5,0),
+Position=UDim2.new(0.5,0,0.5,0),
 ImageTransparency=1,
 Name="Track",
 ZIndex=1,
@@ -7539,9 +7539,10 @@ ImageColor3="Text",
 }),
 ae.NewRoundFrame(99,"Squircle",{
 Size=UDim2.new(0,0,0,LineHeight),
-AnchorPoint=Vector2.new(0,0.5),
-Position=UDim2.new(0,0,0.5,0),
+AnchorPoint=Vector2.new(1,0.5),
+Position=UDim2.new(0.5,0,0.5,0),
 ImageTransparency=1,
+Visible=false,
 Name="Fill",
 ZIndex=2,
 ThemeTag={
@@ -7553,19 +7554,19 @@ ImageColor3="Slider",
 }),
 })
 
-local function UpdateLens(ratio)
+local function UpdateLens()
 local lens=al.UIElements.SliderIcon.Frame.Thumb.Lens
 local trackWidth=al.UIElements.SliderIcon.AbsoluteSize.X
-local lensWidth=lens.AbsoluteSize.X
-local fillPixels=ratio*trackWidth
-local center=lensWidth/2
-local left=math.max(0,center-fillPixels)
-local right=math.min(lensWidth,center+(trackWidth-fillPixels))
+local fillPixels=al.UIElements.SliderIcon.Frame.AbsoluteSize.X
 
-lens.Track.Position=UDim2.new(0,left,0.5,0)
-lens.Track.Size=UDim2.new(0,math.max(0,right-left),0,LineHeight)
-lens.Fill.Position=UDim2.new(0,left,0.5,0)
-lens.Fill.Size=UDim2.new(0,math.max(0,center-left),0,LineHeight)
+lens.Fill.Size=UDim2.new(0,fillPixels,0,LineHeight)
+lens.Fill.Visible=fillPixels>=1
+lens.Track.Position=UDim2.new(0.5,-fillPixels,0.5,0)
+lens.Track.Size=UDim2.new(0,trackWidth,0,LineHeight)
+end
+
+local function SetFillVisible(ratio)
+al.UIElements.SliderIcon.Frame.ImageTransparency=ratio<=0 and 1 or 0.1
 end
 
 local function SetLensVisible(visible,duration)
@@ -7580,6 +7581,8 @@ ag(lens.Parent.Highlight,duration,{
 ImageTransparency=visible and 0.3 or 0.5,
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end
+
+SetFillVisible(ar)
 
 al.UIElements.SliderContainer=af("Frame",{
 Size=UDim2.new(al.Title==nil and 1 or 0,al.Title==nil and 0 or al.Width,0,0),
@@ -7674,8 +7677,9 @@ aA=math.clamp(aA,al.Value.Min or 0,al.Value.Max or 100)
 
 local ratio=math.clamp((aA-(al.Value.Min or 0))/((al.Value.Max or 100)-(al.Value.Min or 0)),0,1)
 ag(al.UIElements.SliderIcon.Frame,0.05,{Size=UDim2.new(ratio,0,1,0)}):Play()
+SetFillVisible(ratio)
 
-UpdateLens(ratio)
+UpdateLens()
 
 if aA~=aq then
 al.UIElements.SliderContainer.TextBox.Text=FormatValue(aA)
@@ -7728,6 +7732,7 @@ local b=math.clamp((aA-(al.Value.Min or 0))/((al.Value.Max or 100)-(al.Value.Min
 aA=CalculateValue(al.Value.Min+b*(al.Value.Max-al.Value.Min))
 
 ag(al.UIElements.SliderIcon.Frame,0.05,{Size=UDim2.new(b,0,1,0)}):Play()
+SetFillVisible(b)
 if aA~=aq then
 al.UIElements.SliderContainer.TextBox.Text=FormatValue(aA)
 if ax then
@@ -7752,6 +7757,7 @@ else
 local b=
 math.clamp((aB-(al.Value.Min or 0))/(aA-(al.Value.Min or 0)),0,1)
 ag(al.UIElements.SliderIcon.Frame,0.1,{Size=UDim2.new(b,0,1,0)}):Play()
+SetFillVisible(b)
 end
 end
 
@@ -7764,6 +7770,7 @@ al:Set(aA)
 else
 local b=math.clamp((aB-aA)/((al.Value.Max or 100)-aA),0,1)
 ag(al.UIElements.SliderIcon.Frame,0.1,{Size=UDim2.new(b,0,1,0)}):Play()
+SetFillVisible(b)
 end
 end
 
