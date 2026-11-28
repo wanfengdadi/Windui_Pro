@@ -6981,6 +6981,8 @@ local az=aw.Position.Y
 local aA=aq.Frame.Position.X.Offset
 local aB=false
 local b=false
+local offColor=aq.ImageColor3
+local onColor=aq.Layer.ImageColor3
 
 ad(
 aq.Frame.Bar.UIScale,
@@ -7029,6 +7031,11 @@ local i=math.clamp((h-2)/(au-at-4),0,1)
 
 ad(aq.Layer,0.12,{
 ImageTransparency=1-i,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+
+ad(aq.Frame.Bar.Highlight.Glass,0.12,{
+ImageColor3=offColor:Lerp(onColor,i),
+ImageTransparency=0.85*(1-i),
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 
 local l,m,p=am:GetGlassFrame(i)
