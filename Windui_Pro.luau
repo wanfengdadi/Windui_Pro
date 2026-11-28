@@ -16873,31 +16873,225 @@ end
 end
 end
 
+do
+local RunService=game:GetService"RunService"
+local TweenService=game:GetService"TweenService"
 
+local GradientSteps=8
 
+local function ToColor(value)
+if typeof(value)=="string"then
+local success,color=pcall(Color3.fromHex,value)
+if success then
+return color
+end
+end
+return value
+end
 
+local function BuildSequence(colors)
+if typeof(colors)=="ColorSequence"then
+return colors
+end
+if typeof(colors)~="table"then
+return ColorSequence.new(ToColor(colors))
+end
 
+local count=#colors
+if count==1 then
+return ColorSequence.new(ToColor(colors[1]))
+end
 
+local keypoints={}
+for index,color in ipairs(colors)do
+keypoints[index]=ColorSequenceKeypoint.new((index-1)/(count-1),ToColor(color))
+end
+return ColorSequence.new(keypoints)
+end
 
+local function EvaluateSequence(sequence,t)
+local keypoints=sequence.Keypoints
+if t<=keypoints[1].Time then
+return keypoints[1].Value
+end
+for index=2,#keypoints do
+local previous=keypoints[index-1]
+local current=keypoints[index]
+if t<=current.Time then
+local span=current.Time-previous.Time
+local alpha=span>0 and(t-previous.Time)/span or 1
+return previous.Value:Lerp(current.Value,alpha)
+end
+end
+return keypoints[#keypoints].Value
+end
 
+local function GetGradient(create)
+local frame=aw.UIElements.BackgroundGradient
 
+if not frame and create then
+frame=an.NewRoundFrame(aw.UICorner,"Squircle",{
+Size=UDim2.new(1,0,1,0),
+Parent=aw.UIElements.Main.Background,
+ImageTransparency=1,
+})
+aw.UIElements.BackgroundGradient=frame
 
+ap(frame,0.25,{
+ImageTransparency=aw.Transparent and(av.WindUI.TransparencyValue or 0)or 0,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
 
+if not frame then
+return nil
+end
 
+local gradient=frame:FindFirstChildOfClass"UIGradient"
+if not gradient then
+gradient=Instance.new"UIGradient"
+gradient.Parent=frame
+end
+return gradient
+end
 
+function aw.SetBackgroundColor(A,B,C)
+local color,duration
+if A==aw then
+color,duration=B,C
+else
+color,duration=A,B
+end
+duration=tonumber(duration)or 0.25
 
+local background=aw.UIElements.Main.Background
 
+if color==nil then
+color="WindowBackground"
+end
 
+if typeof(color)=="string"and not string.find(color,"^#")then
+an.SetThemeTag(background,{ImageColor3=color},duration)
+else
+color=ToColor(color)
+if typeof(color)~="Color3"then
+return
+end
+an.Objects[background]=nil
+ap(background,duration,{ImageColor3=color},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end
 
+function aw.SetPanelColor(A,B,C,D)
+local color,transparency,duration
+if A==aw then
+color,transparency,duration=B,C,D
+else
+color,transparency,duration=A,B,C
+end
+duration=tonumber(duration)or 0.25
 
+local panel=aw.UIElements.MainBar.Background
+local properties={}
 
+color=ToColor(color)
+if typeof(color)=="Color3"then
+properties.ImageColor3=color
+av.PanelColor=color
+end
 
+if tonumber(transparency)then
+av.PanelTransparency=math.clamp(transparency,0,1)
+properties.ImageTransparency=math.clamp(av.PanelTransparency+0.20,0,1)
+end
 
+if next(properties)then
+ap(panel,duration,properties,Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end
 
+function aw.SetBackgroundGradient(A,B,C,D)
+local colors,rotation,duration
+if A==aw then
+colors,rotation,duration=B,C,D
+else
+colors,rotation,duration=A,B,C
+end
+duration=tonumber(duration)or 0.5
 
+if colors==nil then
+return
+end
 
+local gradient=GetGradient(true)
+local fromSequence=gradient.Color
+local toSequence=BuildSequence(colors)
 
+aw.GradientToken=(aw.GradientToken or 0)+1
+local token=aw.GradientToken
 
+if tonumber(rotation)then
+ap(gradient,duration,{Rotation=rotation},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+
+local startTime=os.clock()
+local connection
+connection=RunService.RenderStepped:Connect(function()
+if token~=aw.GradientToken or not gradient.Parent then
+connection:Disconnect()
+return
+end
+
+local progress=math.clamp((os.clock()-startTime)/duration,0,1)
+local alpha=TweenService:GetValue(progress,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+
+local keypoints={}
+for index=0,GradientSteps do
+local t=index/GradientSteps
+keypoints[index+1]=ColorSequenceKeypoint.new(
+t,
+EvaluateSequence(fromSequence,t):Lerp(EvaluateSequence(toSequence,t),alpha)
+)
+end
+gradient.Color=ColorSequence.new(keypoints)
+
+if progress>=1 then
+gradient.Color=toSequence
+connection:Disconnect()
+end
+end)
+end
+
+function aw.SetBackgroundGradientAnimation(A,B)
+local speed
+if A==aw then
+speed=B
+else
+speed=A
+end
+speed=tonumber(speed)or 0
+
+aw.GradientAnimationToken=(aw.GradientAnimationToken or 0)+1
+local token=aw.GradientAnimationToken
+
+if speed==0 then
+return
+end
+
+local gradient=GetGradient(false)
+if not gradient then
+return
+end
+
+local connection
+connection=RunService.RenderStepped:Connect(function(delta)
+if token~=aw.GradientAnimationToken or not gradient.Parent then
+connection:Disconnect()
+return
+end
+gradient.Rotation=(gradient.Rotation+speed*delta)%360
+end)
+end
+end
 
 return aw
 end end end
