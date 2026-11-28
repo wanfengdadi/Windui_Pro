@@ -1053,6 +1053,93 @@ function r.PlayThemeSweep(u,v,x)
 	D:Play()
 end
 
+function r.IsThemeObjectVisible(u)
+	local v=u
+	for x=1,12 do
+		if not v then
+			return false
+		end
+		if v:IsA"GuiObject"and v.Visible==false then
+			return false
+		end
+		if v:IsA"ScreenGui"then
+			return true
+		end
+		v=v.Parent
+	end
+	return true
+end
+
+function r.GetThemePropertyCached(u)
+	local v=r.ThemeValueCache
+	if not v then
+		return r.GetThemeProperty(u,r.Theme)
+	end
+
+	local x=v[u]
+	if x~=nil then
+		if x==false then
+			return nil
+		end
+		return x
+	end
+
+	x=r.GetThemeProperty(u,r.Theme)
+	v[u]=x==nil and false or x
+	return x
+end
+
+function r.AnimateTheme(z,A,B)
+	r.ThemeTransitionToken=(r.ThemeTransitionToken or 0)+1
+	r.ThemeValueCache={}
+	local C=r.ThemeTransitionToken
+
+	local D={}
+	local E={}
+	for F,G in pairs(r.Objects)do
+		if G.Object and G.Object.Parent then
+			if r.IsThemeObjectVisible(G.Object)then
+				table.insert(D,G)
+			else
+				table.insert(E,G)
+			end
+		end
+	end
+
+	local F=#D
+	for G=1,#E do
+		D[F+G]=E[G]
+	end
+
+	if#D==0 then
+		return
+	end
+
+	local G=os.clock()
+	local H=0
+	local I
+
+	I=d.RenderStepped:Connect(function()
+		if C~=r.ThemeTransitionToken then
+			I:Disconnect()
+			return
+		end
+
+		local J=os.clock()
+		while H<#D do
+			H=H+1
+			r.ApplyThemeEntry(D[H],false,H<=F,math.max((z or 0.55)-(J-G),0.05),A,B)
+			if os.clock()-J>=0.004 then
+				break
+			end
+		end
+
+		if H>=#D then
+			I:Disconnect()
+		end
+	end)
+end
+
 function r.SetTheme(u,v)
 if not u then
 return
@@ -1079,7 +1166,7 @@ end
 
 A=math.clamp(tonumber(A)or 0.55,0,10)
 
-r.UpdateTheme(nil,false,true,A,B,C)
+r.AnimateTheme(A,B,C)
 
 local D=z.Sweep~=false
 if typeof(v)=="table"and v.Sweep==false then
@@ -1231,115 +1318,103 @@ end
 end)
 end
 
+function r.ApplyThemeEntry(C,v,x,z,A,B)
+	for F,G in pairs(C.Properties or{})do
+		local H=r.GetThemePropertyCached(G)
+		if H~=nil then
+			if typeof(H)=="Color3"then
+				local J=C.Object:FindFirstChild"LibraryGradient"
+
+				if J then
+					r.AnimatedGradients[J]=nil
+
+					if x then
+						r.TweenGradient(J,H,NumberSequence.new(0),z or 0.2,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out,function()
+							if J and J.Parent then
+								J:Destroy()
+							end
+						end)
+						C.Object[F]=H
+					else
+						J:Destroy()
+						C.Object[F]=H
+					end
+				elseif C.Object[F]~=H then
+					if x then
+						r.Tween(C.Object,z or 0.2,{[F]=H},A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out):Play()
+					elseif v then
+						r.Tween(C.Object,0.08,{[F]=H}):Play()
+					else
+						C.Object[F]=H
+					end
+				end
+			elseif typeof(H)=="table"and H.Color and H.Transparency then
+				local N=C.Object[F]
+				C.Object[F]=Color3.new(1,1,1)
+
+				local J=C.Object:FindFirstChild"LibraryGradient"
+				if not J then
+					J=Instance.new"UIGradient"
+					J.Name="LibraryGradient"
+					J.Parent=C.Object
+					J.Color=typeof(N)=="Color3"and ColorSequence.new(N)or ColorSequence.new(Color3.new(1,1,1))
+					J.Transparency=NumberSequence.new(0)
+				end
+
+				if x then
+					r.TweenGradient(J,H.Color,H.Transparency,z or 0.2,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out)
+				else
+					J.Color=H.Color
+					J.Transparency=H.Transparency
+				end
+
+				for L,M in pairs(H)do
+					if L~="Color"and L~="Transparency"and J[L]~=nil then
+						J[L]=M
+					end
+				end
+
+				local isText=C.Object:IsA"TextLabel"or C.Object:IsA"TextBox"or F=="TextColor3"
+				if not isText then
+					r.AnimatedGradients[J]=true
+				else
+					r.AnimatedGradients[J]=nil
+					J.Offset=Vector2.new(0,0)
+				end
+			elseif typeof(H)=="number"then
+				if C.Object[F]~=H then
+					if x then
+						r.Tween(C.Object,z or 0.2,{[F]=H},A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out):Play()
+					elseif v then
+						r.Tween(C.Object,0.08,{[F]=H}):Play()
+					else
+						C.Object[F]=H
+					end
+				end
+			end
+		else
+			local J=C.Object:FindFirstChild"LibraryGradient"
+			if J then
+				r.AnimatedGradients[J]=nil
+				J:Destroy()
+			end
+		end
+	end
+end
+
 function r.UpdateTheme(u,v,x,z,A,B)
-local function ApplyTheme(C)
-for F,G in pairs(C.Properties or{})do
-local H=r.GetThemeProperty(G,r.Theme)
-if H~=nil then
-if typeof(H)=="Color3"then
-local J=C.Object:FindFirstChild"LibraryGradient"
-local K=J~=nil and x
-
-if J then
-r.AnimatedGradients[J]=nil
-
-if K then
-r.TweenGradient(J,H,NumberSequence.new(0),z or 0.2,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out,function()
-if J and J.Parent then
-J:Destroy()
-end
-end)
-C.Object[F]=H
-else
-J:Destroy()
-end
-end
-
-if not K then
-if x then
-r.Tween(
-C.Object,
-z or 0.2,
-{[F]=H},
-A or Enum.EasingStyle.Quint,
-B or Enum.EasingDirection.Out
-):Play()
-elseif v then
-r.Tween(C.Object,0.08,{[F]=H}):Play()
-else
-C.Object[F]=H
-end
-end
-elseif typeof(H)=="table"and H.Color and H.Transparency then
-local N=C.Object[F]
-C.Object[F]=Color3.new(1,1,1)
-
-local J=C.Object:FindFirstChild"LibraryGradient"
-if not J then
-J=Instance.new"UIGradient"
-J.Name="LibraryGradient"
-J.Parent=C.Object
-J.Color=typeof(N)=="Color3"and ColorSequence.new(N)or ColorSequence.new(Color3.new(1,1,1))
-J.Transparency=NumberSequence.new(0)
-end
-
-if x then
-r.TweenGradient(J,H.Color,H.Transparency,z or 0.2,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out)
-else
-J.Color=H.Color
-J.Transparency=H.Transparency
-end
-
-for L,M in pairs(H)do
-if L~="Color"and L~="Transparency"and J[L]~=nil then
-J[L]=M
-end
-end
-
-local isText=C.Object:IsA"TextLabel"or C.Object:IsA"TextBox"or F=="TextColor3"
-if not isText then
-r.AnimatedGradients[J]=true
-else
-r.AnimatedGradients[J]=nil
-J.Offset=Vector2.new(0,0)
-end
-elseif typeof(H)=="number"then
-if x then
-r.Tween(
-C.Object,
-z or 0.2,
-{[F]=H},
-A or Enum.EasingStyle.Quint,
-B or Enum.EasingDirection.Out
-):Play()
-elseif v then
-r.Tween(C.Object,0.08,{[F]=H}):Play()
-else
-C.Object[F]=H
-end
-end
-else
-local J=C.Object:FindFirstChild"LibraryGradient"
-if J then
-r.AnimatedGradients[J]=nil
-J:Destroy()
-end
-end
-end
-end
-
-if u then
-local C=r.Objects[u]
-if C then
-ApplyTheme(C)
-end
-else
-for C,F in pairs(r.Objects)do
-if F.Object and F.Object.Parent then
-ApplyTheme(F)
-end
-end
-end
+	if u then
+		local C=r.Objects[u]
+		if C then
+			r.ApplyThemeEntry(C,v,x,z,A,B)
+		end
+	else
+		for C,F in pairs(r.Objects)do
+			if F.Object and F.Object.Parent then
+				r.ApplyThemeEntry(F,v,x,z,A,B)
+			end
+		end
+	end
 end
 
 function r.SetThemeTag(u,v,x,z,A)
