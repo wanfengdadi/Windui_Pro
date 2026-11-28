@@ -7372,7 +7372,7 @@ local ah={}
 
 local ai=false
 
-local LineHeight=8
+local LineHeight=5
 
 function ah.New(aj,ak)
 local al={
@@ -7571,10 +7571,13 @@ end
 local function SetLensVisible(visible,duration)
 local lens=al.UIElements.SliderIcon.Frame.Thumb.Lens
 ag(lens.Track,duration,{
-ImageTransparency=visible and 0.8 or 1,
+ImageTransparency=visible and 0.75 or 1,
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 ag(lens.Fill,duration,{
-ImageTransparency=visible and 0.1 or 1,
+ImageTransparency=visible and 0 or 1,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ag(lens.Parent.Highlight,duration,{
+ImageTransparency=visible and 0.3 or 0.5,
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end
 
@@ -7797,7 +7800,7 @@ SetLensVisible(true,0.24)
 
 if ak.Window.NewElements then
 ag(al.UIElements.SliderIcon.Frame.Thumb,0.24,{
-ImageTransparency=0.85,
+ImageTransparency=0.96,
 Size=UDim2.new(
 0,
 (ak.Window.NewElements and(al.ThumbSize*2)or al.ThumbSize)+8,
