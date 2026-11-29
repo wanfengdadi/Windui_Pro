@@ -12881,6 +12881,12 @@ return af end function a.bb()
 
 			return widths[1]
 		end
+		
+				-- 只撑 tab 条：左右各吃掉卡片 padding，卡片和内容不动
+			local barBleed = padding * 2
+			if tabBarBg.Size.X.Offset ~= barBleed then
+				tabBarBg.Size = UDim2.new(1, barBleed, 0, 36)
+			end
 
 				local function updateButtonSizes()
 			local N = #tabbox.Tabs
