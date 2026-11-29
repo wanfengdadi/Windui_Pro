@@ -12955,37 +12955,37 @@ return af end function a.bb()
 		end)
 	end
 end
-local function dump(name, o)
-	if not o then
-		print(name, "nil")
-		return
-	end
-	print(string.format(
-		"%s | class=%s | absX=%.1f | absW=%.1f | pos=%s | size=%s | anchor=%s",
-		name, o.ClassName, o.AbsolutePosition.X, o.AbsoluteSize.X,
-		tostring(o.Position), tostring(o.Size),
-		o:IsA("GuiObject") and tostring(o.AnchorPoint) or "-"
-	))
-end
 
-task.wait(0.5)
-dump("tabBarBg", tabBarBg)
-dump("tabBarBg.Parent", tabBarBg.Parent)
-dump("tabButtonsList", tabButtonsList)
-dump("indicator", indicator)
-dump("indicator.Parent", indicator.Parent)
-dump("firstBtn", tabbox.Tabs[1].UIElements.Button)
-dump("lastBtn", tabbox.Tabs[#tabbox.Tabs].UIElements.Button)
-print("getUIScale() =", getUIScale())
-
-for _, host in ipairs({ tabBarBg, tabButtonsList, tabBarBg.Parent }) do
-	for _, c in ipairs(host:GetChildren()) do
-		if c:IsA("UIPadding") or c:IsA("UIListLayout") or c:IsA("UIScale") or c:IsA("UISizeConstraint") then
-			print(host.Name, "has", c.ClassName)
+-- 放在 updateButtonSizes() 函数「最后一行 end 之前」，只打印一次
+if not _G.__tabdbg then
+	_G.__tabdbg = true
+	task.delay(4, function()
+		local function d(n, o)
+			if o then
+				print(string.format("%s x=%.0f w=%.0f", n, o.AbsolutePosition.X, o.AbsoluteSize.X))
+			else
+				print(n, "nil")
+			end
 		end
-	end
-end
 
+		d("bg", tabBarBg)
+		d("bgParent", tabBarBg.Parent)
+		d("list", tabButtonsList)
+		d("ind", indicator)
+		d("indParent", indicator.Parent)
+		for i, t in ipairs(tabbox.Tabs) do
+			d("btn" .. i, t.UIElements.Button)
+		end
+		for _, h in ipairs({ tabBarBg.Parent, tabBarBg, tabButtonsList }) do
+			for _, c in ipairs(h:GetChildren()) do
+				if c:IsA("UIPadding") then
+					print(h.Name, "padL", c.PaddingLeft.Offset, "padR", c.PaddingRight.Offset)
+				end
+			end
+		end
+		print("scale", getUIScale())
+	end)
+end
 		local isDragging = false
 		local activeInput = nil
 		local startTouchX = 0
