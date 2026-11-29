@@ -14046,84 +14046,150 @@ function ao.OnChange(ap,aq)
 ao.OnChangeFunc=aq
 end
 
-function ao.SelectTab(ap,aq)
-if not ao.Tabs[aq] then return end
-if not ao.Tabs[aq].Locked then
-ao.SelectedTab=aq
+function ao.SelectTab(ap, aq)
+	if not ao.Tabs[aq] then
+		return
+	end
 
-for ar,as in next,ao.Tabs do
-if not as.Locked and as.UIElements.Main and as.UIElements.Main.Parent then
-pcall(function()
-ak.SetThemeTag(as.UIElements.Main,{
-ImageTransparency="TabBorderTransparency",
-},0.15)
-if as.Border then
-ak.SetThemeTag(as.UIElements.Main.Outline,{
-ImageTransparency="TabBorderTransparency",
-},0.15)
-end
-ak.SetThemeTag(as.UIElements.Main.Frame.TextLabel,{
-TextTransparency="TabTextTransparency",
-},0.15)
-if as.UIElements.Icon and not as.IconColor then
-ak.SetThemeTag(as.UIElements.Icon.ImageLabel,{
-ImageTransparency="TabIconTransparency",
-},0.15)
-end
-local textPad=as.UIElements.Main.Frame.TextLabel:FindFirstChildOfClass"UIPadding"
-if textPad then
-ak.Tween(textPad,0.2,{PaddingLeft=UDim.new(0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end)
-as.Selected=false
-end
-end
+	if not ao.Tabs[aq].Locked then
+		local previousTab = ao.SelectedTab
+		ao.SelectedTab = aq
 
-if ao.Tabs[aq].UIElements.Main and ao.Tabs[aq].UIElements.Main.Parent then
-pcall(function()
-ak.SetThemeTag(ao.Tabs[aq].UIElements.Main,{
-ImageColor3="TabBackgroundActive",
-ImageTransparency="TabBackgroundActiveTransparency",
-},0.15)
-if ao.Tabs[aq].Border then
-ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Outline,{
-ImageTransparency="TabBorderTransparencyActive",
-},0.15)
-end
-ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Frame.TextLabel,{
-TextTransparency="TabTextTransparencyActive",
-},0.15)
-if ao.Tabs[aq].UIElements.Icon and not ao.Tabs[aq].IconColor then
-ak.SetThemeTag(ao.Tabs[aq].UIElements.Icon.ImageLabel,{
-ImageTransparency="TabIconTransparencyActive",
-},0.15)
-end
-local activePad=ao.Tabs[aq].UIElements.Main.Frame.TextLabel:FindFirstChildOfClass"UIPadding"
-if activePad then
-ak.Tween(activePad,0.25,{PaddingLeft=UDim.new(0,6)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end)
-end
-ao.Tabs[aq].Selected=true
+		for ar, as in next, ao.Tabs do
+			if not as.Locked and as.UIElements.Main and as.UIElements.Main.Parent then
+				pcall(function()
+					ak.SetThemeTag(as.UIElements.Main, {
+						ImageTransparency = "TabBorderTransparency",
+					}, 0.15)
 
-task.spawn(function()
-for ar,as in next,ao.Containers do
-as.AnchorPoint=Vector2.new(0,0.05)
-as.Visible=false
-end
-if ao.Containers[aq] then
-ao.Containers[aq].Visible=true
-local ar=game:GetService"TweenService"
-local as=TweenInfo.new(0.15,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
-local at=ar:Create(ao.Containers[aq],as,{
-AnchorPoint=Vector2.new(0,0),
-})
-at:Play()
-end
-end)
+					if as.Border then
+						ak.SetThemeTag(as.UIElements.Main.Outline, {
+							ImageTransparency = "TabBorderTransparency",
+						}, 0.15)
+					end
 
-ao.OnChangeFunc(aq)
-end
+					ak.SetThemeTag(as.UIElements.Main.Frame.TextLabel, {
+						TextTransparency = "TabTextTransparency",
+					}, 0.15)
+
+					if as.UIElements.Icon and not as.IconColor then
+						ak.SetThemeTag(as.UIElements.Icon.ImageLabel, {
+							ImageTransparency = "TabIconTransparency",
+						}, 0.15)
+					end
+
+					local textPad = as.UIElements.Main.Frame.TextLabel:FindFirstChildOfClass("UIPadding")
+					if textPad then
+						ak.Tween(textPad, 0.2, {
+							PaddingLeft = UDim.new(0, 0),
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					end
+				end)
+
+				as.Selected = false
+			end
+		end
+
+		if ao.Tabs[aq].UIElements.Main and ao.Tabs[aq].UIElements.Main.Parent then
+			pcall(function()
+				ak.SetThemeTag(ao.Tabs[aq].UIElements.Main, {
+					ImageColor3 = "TabBackgroundActive",
+					ImageTransparency = "TabBackgroundActiveTransparency",
+				}, 0.15)
+
+				if ao.Tabs[aq].Border then
+					ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Outline, {
+						ImageTransparency = "TabBorderTransparencyActive",
+					}, 0.15)
+				end
+
+				ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Frame.TextLabel, {
+					TextTransparency = "TabTextTransparencyActive",
+				}, 0.15)
+
+				if ao.Tabs[aq].UIElements.Icon and not ao.Tabs[aq].IconColor then
+					ak.SetThemeTag(ao.Tabs[aq].UIElements.Icon.ImageLabel, {
+						ImageTransparency = "TabIconTransparencyActive",
+					}, 0.15)
+				end
+
+				local activePad = ao.Tabs[aq].UIElements.Main.Frame.TextLabel:FindFirstChildOfClass("UIPadding")
+				if activePad then
+					ak.Tween(activePad, 0.25, {
+						PaddingLeft = UDim.new(0, 6),
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				end
+			end)
+		end
+
+		ao.Tabs[aq].Selected = true
+
+		task.spawn(function()
+			ao.PageTweens = ao.PageTweens or {}
+
+			local target = ao.Containers[aq]
+			if not target then
+				return
+			end
+
+			for _, container in next, ao.Containers do
+				local oldTween = ao.PageTweens[container]
+				if oldTween then
+					oldTween:Cancel()
+					ao.PageTweens[container] = nil
+				end
+			end
+
+			-- 页面只在右侧面板内滑动，避免溢出到顶栏 / 侧边栏
+			if target.Parent then
+				target.Parent.ClipsDescendants = true
+			end
+
+			local duration = ao.SlideDuration or 0.28
+			local offset = ao.SlideOffset or 32
+
+			-- 其它页面隐藏并归位
+			for index, container in next, ao.Containers do
+				if container ~= target then
+					container.Visible = false
+					container.AnchorPoint = Vector2.new(0, 0)
+					container.Position = UDim2.new(0, 0, 0, 0)
+				end
+			end
+
+			target.Visible = true
+			target.AnchorPoint = Vector2.new(0, 0)
+			target.Position = UDim2.new(0, 0, 0, 0)
+
+			if ao.Slide == false or previousTab == nil or previousTab == aq then
+				return
+			end
+
+			-- auto：切到列表下方（Index 更大）的 tab 时，新页面从上方往下滑入
+			-- 切回上方 tab 时，从下方往上滑入
+			local forward = aq > previousTab
+			if ao.SlideDirection == "down" then
+				forward = true
+			elseif ao.SlideDirection == "up" then
+				forward = false
+			end
+
+			local enterY = forward and -offset or offset
+
+			target.Position = UDim2.new(0, 0, 0, enterY)
+			local slideTween = ak.Tween(
+				target,
+				duration,
+				{ Position = UDim2.new(0, 0, 0, 0) },
+				Enum.EasingStyle.Quint,
+				Enum.EasingDirection.Out
+			)
+			ao.PageTweens[target] = slideTween
+			slideTween:Play()
+		end)
+
+		ao.OnChangeFunc(aq)
+	end
 end
 
 return ao end function a.ab()
