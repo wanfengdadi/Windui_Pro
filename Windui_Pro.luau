@@ -12882,30 +12882,71 @@ return af end function a.bb()
 			return widths[1]
 		end
 
-		-- =================== 1. 修复左右空隙（重置内边距） ===================
-		local barPadding = tabBarBg:FindFirstChildOfClass("UIPadding")
-		if not barPadding then
-			barPadding = Instance.new("UIPadding")
-			barPadding.Parent = tabBarBg
-		end
-		-- 左右设为 3px（与指示器的上下缩进一致），消除截图中的大间隙；如需极致贴边可设为 0
-		local padSize = 3
-		barPadding.PaddingLeft = UDim.new(0, padSize)
-		barPadding.PaddingRight = UDim.new(0, padSize)
-		barPadding.PaddingTop = UDim.new(0, padSize)
-		barPadding.PaddingBottom = UDim.new(0, padSize)
+		-- =================== 1. 穿透修复容器与边距（根治两端空格） ===================
+		local function applyZeroGaps()
+			-- 清理外层 tabBarBg 的内边距
+			local barPad = tabBarBg:FindFirstChildOfClass("UIPadding")
+			if barPad then
+				barPad.PaddingLeft = UDim.new(0, 2)
+				barPad.PaddingRight = UDim.new(0, 2)
+				barPad.PaddingTop = UDim.new(0, 2)
+				barPad.PaddingBottom = UDim.new(0, 2)
+			end
 
-		local barLayout = tabBarBg:FindFirstChildOfClass("UIListLayout")
-		if barLayout then
-			barLayout.Padding = UDim.new(0, 0)
+			-- 穿透检测：如果按钮放在子容器里，强制将子容器拉满到两端边缘
+			local firstTab = tabbox.Tabs[1]
+			if firstTab and firstTab.UIElements and firstTab.UIElements.Button then
+				local container = firstTab.UIElements.Button.Parent
+				if container and container ~= tabBarBg then
+					container.Position = UDim2.new(0, 2, 0, 0)
+					container.Size = UDim2.new(1, -4, 1, 0)
+
+					local cPad = container:FindFirstChildOfClass("UIPadding")
+					if cPad then
+						cPad.PaddingLeft = UDim.new(0, 0)
+						cPad.PaddingRight = UDim.new(0, 0)
+					end
+
+					local cLayout = container:FindFirstChildOfClass("UIListLayout")
+					if cLayout then
+						cLayout.Padding = UDim.new(0, 0)
+					end
+				end
+			end
 		end
 
-		-- =================== 2. 计算各 Tab 尺寸与点击绑定 ===================
+		-- =================== 2. 重写指示器贴边吸附 ===================
+		local function snapIndicator(btn, instant)
+			if not btn or not indicator then
+				return
+			end
+			indicator.Visible = true
+			indicator.AnchorPoint = Vector2.new(0, 0.5)
+
+			local relX = btn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
+			local targetW = btn.AbsoluteSize.X
+			local targetPos = UDim2.new(0, relX, 0.5, 0)
+			local targetSize = UDim2.new(0, targetW, 1, -4)
+
+			if instant then
+				indicator.Position = targetPos
+				indicator.Size = targetSize
+			else
+				ad(indicator, 0.22, {
+					Position = targetPos,
+					Size = targetSize,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			end
+		end
+
+		-- =================== 3. 动态平铺计算各 Tab 宽度 ===================
 		local function updateButtonSizes()
 			local N = #tabbox.Tabs
 			if N == 0 then
 				return
 			end
+
+			applyZeroGaps()
 
 			local scale = getUIScale()
 			local weights = {}
@@ -12925,11 +12966,12 @@ return af end function a.bb()
 				totalWeight = N
 			end
 
+			-- 让每个按钮完全按权重填满 100% 容器宽度
 			for i, t in ipairs(tabbox.Tabs) do
 				local ratio = weights[i] / totalWeight
 				t.UIElements.Button.Size = UDim2.new(ratio, 0, 1, 0)
 
-				-- 为按钮绑定点击事件（防止重复绑定）
+				-- 点击切换绑定（免拖拽）
 				local btn = t.UIElements.Button
 				if btn and not btn:GetAttribute("TabBound") then
 					btn:SetAttribute("TabBound", true)
@@ -12954,7 +12996,7 @@ return af end function a.bb()
 			end
 		end
 
-		-- =================== 3. 选项卡选中与切换 ===================
+		-- =================== 4. 选项卡选中与平滑过渡 ===================
 		function tabbox.SelectTab(self, targetTab, instant, forceSnap)
 			if not targetTab then
 				return
@@ -12968,15 +13010,6 @@ return af end function a.bb()
 			tabbox.ActiveTab = targetTab
 
 			snapIndicator(targetTab.UIElements.Button, instant)
-			task.defer(function()
-				if tabbox.ActiveTab == targetTab then
-					local btn = targetTab.UIElements.Button
-					local relX = btn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
-					if (not indicator.Visible) or (lastSnappedRelX and math.abs(relX - lastSnappedRelX) > 1) then
-						snapIndicator(btn, true)
-					end
-				end
-			end)
 
 			local light = isLight()
 			local activeCol = light and Color3.fromHex("#09090B") or Color3.fromHex("#FFFFFF")
@@ -13045,7 +13078,7 @@ return af end function a.bb()
 			task.defer(syncParentCanvas)
 		end
 
-		-- =================== 4. 坐标点击捕获（防止移动端漏触） ===================
+		-- =================== 5. 底栏全局点击捕获（免拖拽） ===================
 		local function getTabAtScreenX(screenX)
 			for _, t in ipairs(tabbox.Tabs) do
 				local btn = t.UIElements.Button
@@ -13058,13 +13091,244 @@ return af end function a.bb()
 			return nil
 		end
 
-		-- 点击栏目任意区域直接瞬时选中，无任何拖动延时
 		aa.AddSignal(tabBarBg.InputBegan, function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				local targetTab = getTabAtScreenX(input.Position.X)
 				if targetTab then
 					tabbox:SelectTab(targetTab, false)
 				end
+			end
+		end)
+
+			local light = isLight()
+			local activeCol = light and Color3.fromHex("#09090B") or Color3.fromHex("#FFFFFF")
+			local inactiveCol = light and Color3.fromHex("#71717A") or Color3.fromHex("#A1A1AA")
+
+			for _, subTab in ipairs(tabbox.Tabs) do
+				local isCurrent = (subTab == targetTab)
+				local col = isCurrent and activeCol or inactiveCol
+				local trans = isCurrent and 0 or 0.45
+
+				ad(subTab.UIElements.TitleLabel, 0.22, {
+					TextColor3 = col,
+					TextTransparency = trans,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+				if subTab.UIElements.IconObj then
+					local img = subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel", true)
+					if img then
+						ad(img, 0.22, {
+							ImageColor3 = col,
+							ImageTransparency = trans,
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					end
+				end
+			end
+
+			if isSame then
+				updateContentHeight(targetTab, instant)
+				return
+			end
+
+			local dir = 1
+			if prevTab and prevTab.Index then
+				dir = (targetTab.Index > prevTab.Index) and 1 or -1
+			end
+
+			if prevTab and prevTab.UIElements and prevTab.UIElements.PageFrame then
+				local prevPage = prevTab.UIElements.PageFrame
+				if pageTweens[prevPage] and pageTweens[prevPage].Cancel then
+					pageTweens[prevPage]:Cancel()
+					pageTweens[prevPage] = nil
+				end
+				prevPage.Visible = false
+				prevPage.Position = UDim2.new(0, 0, 0, 0)
+			end
+
+			local newPage = targetTab.UIElements.PageFrame
+			if pageTweens[newPage] and pageTweens[newPage].Cancel then
+				pageTweens[newPage]:Cancel()
+				pageTweens[newPage] = nil
+			end
+			newPage.Visible = true
+
+			if instant then
+				newPage.Position = UDim2.new(0, 0, 0, 0)
+			else
+				newPage.Position = UDim2.new(dir * 0.04, 0, 0, 0)
+				local pTw = ad(newPage, 0.24, {
+					Position = UDim2.new(0, 0, 0, 0),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				pageTweens[newPage] = pTw
+				pTw:Play()
+			end
+
+			updateContentHeight(targetTab, instant)
+			task.defer(syncParentCanvas)
+		end
+
+		local function previewHighlight(targetIndex)
+			local light = isLight()
+			local activeCol = light and Color3.fromHex("#09090B") or Color3.fromHex("#FFFFFF")
+			local inactiveCol = light and Color3.fromHex("#71717A") or Color3.fromHex("#A1A1AA")
+
+			for idx, subTab in ipairs(tabbox.Tabs) do
+				local isHover = (idx == targetIndex)
+				local col = isHover and activeCol or inactiveCol
+				local trans = isHover and 0 or 0.45
+
+				ad(subTab.UIElements.TitleLabel, 0.18, {
+					TextColor3 = col,
+					TextTransparency = trans,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+				if subTab.UIElements.IconObj then
+					local img = subTab.UIElements.IconObj:FindFirstChildOfClass("ImageLabel", true)
+					if img then
+						ad(img, 0.18, {
+							ImageColor3 = col,
+							ImageTransparency = trans,
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					end
+				end
+			end
+		end
+
+		local function getTabAtScreenX(screenX)
+			if #tabbox.Tabs == 0 then
+				return nil
+			end
+			local bgW = tabBarBg.AbsoluteSize.X
+			local bgX = tabBarBg.AbsolutePosition.X
+			if bgW <= 0 then
+				return tabbox.Tabs[1]
+			end
+
+			for _, t in ipairs(tabbox.Tabs) do
+				local btn = t.UIElements.Button
+				local left = btn.AbsolutePosition.X
+				local right = left + btn.AbsoluteSize.X
+				if screenX >= left and screenX <= right then
+					return t
+				end
+			end
+
+			local rawProgress = (screenX - bgX) / bgW
+			local closestTab = tabbox.Tabs[1]
+			local minDiff = math.huge
+			for _, t in ipairs(tabbox.Tabs) do
+				local btn = t.UIElements.Button
+				local btnCenterScale = ((btn.AbsolutePosition.X - bgX) + (btn.AbsoluteSize.X / 2)) / bgW
+				local diff = math.abs(rawProgress - btnCenterScale)
+				if diff < minDiff then
+					minDiff = diff
+					closestTab = t
+				end
+			end
+			return closestTab
+		end
+
+		local function onDragStart(input)
+			if isDragging then
+				return
+			end
+			isDragging = true
+			activeInput = input
+			dragMoved = false
+			startTouchX = input.Position.X
+			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
+				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = false
+			end
+			ad(indScale, 0.2, { Scale = 1.08 }, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+		end
+
+		local function onDragUpdate(input)
+			if not isDragging or #tabbox.Tabs <= 1 then
+				return
+			end
+			local bgW = tabBarBg.AbsoluteSize.X
+			if bgW <= 0 then
+				return
+			end
+			local bgX = tabBarBg.AbsolutePosition.X
+			local scale = getUIScale()
+
+			local rawProgress = (input.Position.X - bgX) / bgW
+
+			if math.abs(input.Position.X - startTouchX) > 6 then
+				dragMoved = true
+			end
+
+			if not dragMoved then
+				return
+			end
+
+			local dynamicWidth = getInterpolatedWidth(rawProgress, bgW, bgX)
+			local halfW = dynamicWidth / 2
+			local padPx = 3 * scale
+			local minCenter = halfW + (padPx / bgW)
+			local maxCenter = 1 - halfW - (padPx / bgW)
+			if minCenter > maxCenter then
+				minCenter, maxCenter = 0.5, 0.5
+			end
+
+			local clampedCenter = math.clamp(rawProgress, minCenter, maxCenter)
+
+			ad(indicator, 0.06, {
+				Position = UDim2.new(clampedCenter, 0, 0.5, 0),
+				Size = UDim2.new(dynamicWidth, 0, 1, -6),
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+
+			local closestTab = tabbox.Tabs[1]
+			local minDiff = math.huge
+			for _, t in ipairs(tabbox.Tabs) do
+				local btn = t.UIElements.Button
+				local btnCenterScale = ((btn.AbsolutePosition.X - bgX) + (btn.AbsoluteSize.X / 2)) / bgW
+				local diff = math.abs(clampedCenter - btnCenterScale)
+				if diff < minDiff then
+					minDiff = diff
+					closestTab = t
+				end
+			end
+			previewHighlight(closestTab.Index)
+		end
+
+		local function onDragEnd(input)
+			if not isDragging then
+				return
+			end
+			isDragging = false
+			activeInput = nil
+
+			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
+				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = true
+			end
+
+			ad(indScale, 0.22, { Scale = 1 }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+			-- 无论点击还是滑动松手，都直接按坐标选中对应选项卡，避免 Touch/MouseButton1Click 丢失导致 ESP 切不过去
+			local targetTab = getTabAtScreenX(input.Position.X)
+			if targetTab then
+				tabbox:SelectTab(targetTab, false, true)
+			elseif tabbox.ActiveTab then
+				snapIndicator(tabbox.ActiveTab.UIElements.Button, false)
+			end
+		end
+
+		aa.AddSignal(tabBarBg.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				onDragStart(input)
+			end
+		end)
+
+		aa.AddSignal(uis.InputChanged, function(input)
+			if not isDragging or not mainFrame.Parent then
+				return
+			end
+			if input == activeInput
+				or (input.UserInputType == Enum.UserInputType.MouseMovement and activeInput and activeInput.UserInputType == Enum.UserInputType.MouseButton1)
+			then
+				onDragUpdate(input)
 			end
 		end)
 
