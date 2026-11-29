@@ -7368,61 +7368,48 @@ ar:Disconnect()
 end
 
 ar=ae.InputChanged:Connect(function(d)
-	if not al.Window.IsToggleDragging then
-		return
-	end
-	if
-		d.UserInputType~=Enum.UserInputType.MouseMovement
-		and d.UserInputType~=Enum.UserInputType.Touch
-	then
-		return
-	end
-	if aB then
-		return
-	end
+if not al.Window.IsToggleDragging then
+return
+end
+if
+d.UserInputType~=Enum.UserInputType.MouseMovement
+and d.UserInputType~=Enum.UserInputType.Touch
+then
+return
+end
+if aB then
+return
+end
 
-	local f=math.abs(d.Position.X-ay)
-	math.abs(d.Position.Y-az)
+local f=math.abs(d.Position.X-ay)
+math.abs(d.Position.Y-az)
 
-	if not b and f>8 then
-		b=true
-	end
+if not b and f>8 then
+b=true
+end
 
-	local g=d.Position.X-ay
-	local h=math.max(2,math.min(aA+g,au-at-2))
-	local i=math.clamp((h-2)/(au-at-4),0,1)
+local g=d.Position.X-ay
+local h=math.max(2,math.min(aA+g,au-at-2))
 
-	-- 拖到最右 / 最左才切换，属性直接赋值，没有过渡动画
-	if i>=0.995 and not visualOn then
-		visualOn=true
-		aq.Layer.ImageTransparency=0
-		if ao then
-			ao.ImageTransparency=0
-		end
-		local l,m,p=am:GetGlassFrame(1)
-		aq.Frame.Bar.Highlight.Glass.ImageColor3=onColor
-		aq.Frame.Bar.Highlight.Glass.ImageTransparency=0
-		aq.Frame.Bar.Highlight.Glass.Image=l
-		aq.Frame.Bar.Highlight.Glass.ImageRectSize=m
-		aq.Frame.Bar.Highlight.Glass.ImageRectOffset=p
-	elseif i<=0.005 and visualOn then
-		visualOn=false
-		aq.Layer.ImageTransparency=1
-		if ao then
-			ao.ImageTransparency=1
-		end
-		local l,m,p=am:GetGlassFrame(0)
-		aq.Frame.Bar.Highlight.Glass.ImageColor3=offColor
-		aq.Frame.Bar.Highlight.Glass.ImageTransparency=0.85
-		aq.Frame.Bar.Highlight.Glass.Image=l
-		aq.Frame.Bar.Highlight.Glass.ImageRectSize=m
-		aq.Frame.Bar.Highlight.Glass.ImageRectOffset=p
-	end
+local i=math.clamp((h-2)/(au-at-4),0,1)
 
-	-- 滑块本身还是跟手移动
-	ad(aq.Frame,0.12,{
-		Position=UDim2.new(0,h,0.5,0),
-	},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ad(aq.Layer,0.12,{
+ImageTransparency=1-i,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+
+ad(aq.Frame.Bar.Highlight.Glass,0.12,{
+ImageColor3=offColor:Lerp(onColor,i),
+ImageTransparency=0.85*(1-i),
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+
+local l,m,p=am:GetGlassFrame(i)
+aq.Frame.Bar.Highlight.Glass.Image=l
+aq.Frame.Bar.Highlight.Glass.ImageRectSize=m
+aq.Frame.Bar.Highlight.Glass.ImageRectOffset=p
+
+ad(aq.Frame,0.12,{
+Position=UDim2.new(0,h,0.5,0),
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end)
 
 if as then
