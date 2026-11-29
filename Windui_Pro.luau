@@ -12889,18 +12889,25 @@ return af end function a.bb()
 	end
 
 	local scale = getUIScale()
+
+	-- 1. 强制按钮容器铺满底条，并清掉所有会造成缩进的组件
+	tabButtonsList.AnchorPoint = Vector2.new(0, 0)
+	tabButtonsList.Position = UDim2.new(0, 0, 0, 0)
+	tabButtonsList.Size = UDim2.new(1, 0, 1, 0)
+	for _, host in ipairs({ tabBarBg, tabButtonsList }) do
+		for _, c in ipairs(host:GetChildren()) do
+			if c:IsA("UIPadding") or c:IsA("UIListLayout") then
+				c:Destroy()
+			end
+		end
+	end
+
 	local barW = tabBarBg.AbsoluteSize.X / scale
 	if barW <= 0 then
 		return
 	end
 
-	-- 清掉可能造成左侧偏移的排版组件
-	for _, c in ipairs(tabButtonsList:GetChildren()) do
-		if c:IsA("UIListLayout") or c:IsA("UIPadding") then
-			c:Destroy()
-		end
-	end
-
+	-- 2. 计算每个按钮的自然宽度
 	local widths = {}
 	local total = 0
 	for i, t in ipairs(tabbox.Tabs) do
@@ -12917,21 +12924,21 @@ return af end function a.bb()
 	local pad = 3
 	local inner = math.max(barW - pad * 2, 10)
 
+	-- 3. 多余空间平分进每个按钮，无 gap、无空白
 	if N == 1 then
 		widths[1] = inner
 	elseif total <= inner then
-		-- 把多余空间平均加到每个按钮上，按钮之间无缝，没有空白
 		local extra = (inner - total) / N
 		for i = 1, N do
 			widths[i] = widths[i] + extra
 		end
 	else
-		-- 放不下就等分
 		for i = 1, N do
 			widths[i] = inner / N
 		end
 	end
 
+	-- 4. 按坐标铺满
 	local x = pad
 	for i, t in ipairs(tabbox.Tabs) do
 		local btn = t.UIElements.Button
@@ -12948,6 +12955,7 @@ return af end function a.bb()
 		end)
 	end
 end
+
 
 		local isDragging = false
 		local activeInput = nil
