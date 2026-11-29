@@ -12891,24 +12891,7 @@ return af end function a.bb()
 			local scale = getUIScale()
 
 			-- 吃掉 Tabbox 外层的页面 padding，去掉左侧/右侧的空白
-			local parent = mainFrame.Parent
-			local pagePad = 0
-			if parent then
-				local uip = parent:FindFirstChildOfClass("UIPadding")
-				if uip then
-					pagePad = math.max(uip.PaddingLeft.Offset, uip.PaddingRight.Offset)
-				end
-			end
 
-			local cardOffset = pagePad * 2
-			if mainFrame.Size.X.Offset ~= cardOffset then
-				mainFrame.Size = UDim2.new(1, cardOffset, 0, 0)
-			end
-
-			local barOffset = padding * 2
-			if tabBarBg.Size.X.Offset ~= barOffset then
-				tabBarBg.Size = UDim2.new(1, barOffset, 0, 36)
-			end
 
 			-- 清掉会自己居中/留边的组件
 			tabButtonsList.AnchorPoint = Vector2.new(0, 0)
