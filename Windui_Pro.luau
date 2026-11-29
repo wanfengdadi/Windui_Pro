@@ -7368,41 +7368,51 @@ ar:Disconnect()
 end
 
 ar=ae.InputChanged:Connect(function(d)
-if not al.Window.IsToggleDragging then
-return
-end
-if
-d.UserInputType~=Enum.UserInputType.MouseMovement
-and d.UserInputType~=Enum.UserInputType.Touch
-then
-return
-end
-if aB then
-return
-end
+	if not al.Window.IsToggleDragging then
+		return
+	end
+	if
+		d.UserInputType~=Enum.UserInputType.MouseMovement
+		and d.UserInputType~=Enum.UserInputType.Touch
+	then
+		return
+	end
+	if aB then
+		return
+	end
 
-local f=math.abs(d.Position.X-ay)
-math.abs(d.Position.Y-az)
+	local f=math.abs(d.Position.X-ay)
+	math.abs(d.Position.Y-az)
 
-if not b and f>8 then
-b=true
-end
+	if not b and f>8 then
+		b=true
+	end
 
-local g=d.Position.X-ay
-local h=math.max(2,math.min(aA+g,au-at-2))
+	local g=d.Position.X-ay
+	local h=math.max(2,math.min(aA+g,au-at-2))
+	local i=math.clamp((h-2)/(au-at-4),0,1)
 
-local i=math.clamp((h-2)/(au-at-4),0,1)
+	-- 背景只在最右/最左切换
+	if i>=0.995 and not visualOn then
+		am:Set(true,false,true)
+	elseif i<=0.005 and visualOn then
+		am:Set(false,false,true)
+	end
 
--- 拖动中不渐变，只有拖到最右 / 最左才切换背景
-if i>=0.995 and not visualOn then
-	am:Set(true,false,true)
-elseif i<=0.005 and visualOn then
-	am:Set(false,false,true)
-end
+	-- glass 实时跟手
+	ad(aq.Frame.Bar.Highlight.Glass,0.12,{
+		ImageColor3=offColor:Lerp(onColor,i),
+		ImageTransparency=0.85*(1-i),
+	},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 
-ad(aq.Frame,0.12,{
-Position=UDim2.new(0,h,0.5,0),
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+	local l,m,p=am:GetGlassFrame(i)
+	aq.Frame.Bar.Highlight.Glass.Image=l
+	aq.Frame.Bar.Highlight.Glass.ImageRectSize=m
+	aq.Frame.Bar.Highlight.Glass.ImageRectOffset=p
+
+	ad(aq.Frame,0.12,{
+		Position=UDim2.new(0,h,0.5,0),
+	},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end)
 
 if as then
