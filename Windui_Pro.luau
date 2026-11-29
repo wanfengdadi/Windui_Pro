@@ -12535,7 +12535,7 @@ return af end function a.bb()
 			Parent = tabBarBg,
 		})
 
-		-- 指示器：改用标准左对齐 AnchorPoint(0, 0.5)，便于精准贴边
+		-- 改为标准的左侧基准锚点 Vector2.new(0, 0.5)，杜绝居中偏差
 		local indicator = ac(math.max(radius - 8, 6), "Squircle", {
 			Size = UDim2.new(0, 40, 1, -6),
 			AnchorPoint = Vector2.new(0, 0.5),
@@ -12553,7 +12553,7 @@ return af end function a.bb()
 		}, {
 			ab("UIListLayout", {
 				FillDirection = "Horizontal",
-				HorizontalAlignment = "Center",
+				HorizontalAlignment = "Left",
 				VerticalAlignment = "Center",
 				Padding = UDim.new(0, 0),
 				SortOrder = "LayoutOrder",
@@ -12767,10 +12767,8 @@ return af end function a.bb()
 
 		local indTween = nil
 		local isAnimatingIndicator = false
-		local lastSnappedRelX = nil
-		local lastSnappedW = nil
 
-		-- =================== 关键修复：左右两端贴边吸附 ===================
+		-- =================== 核心修复：端到端精确贴合（消除两端留白） ===================
 		local function snapIndicator(targetBtn, instant)
 			if not targetBtn or not tabBarBg then
 				return
@@ -12793,20 +12791,19 @@ return af end function a.bb()
 				indX = padPx
 				indWidth = bgW - (padPx * 2)
 			elseif isFirst then
-				-- 首项直接死贴左边界 3px，消除左侧黑底空隙
+				-- 第 1 个 Tab：从最左边缘 3px 起步，无任何多余空格
 				indX = padPx
 				indWidth = (btnLeft + btnW - 2 * scale) - padPx
 			elseif isLast then
-				-- 尾项直接死贴右边界 (bgW - 3px)，消除右侧黑底空隙
+				-- 最后一个 Tab：向右延伸至 (bgW - 3px)，紧贴最右侧胶囊圆角
 				indX = btnLeft + 2 * scale
 				indWidth = (bgW - padPx) - indX
 			else
+				-- 中间项正常内缩
 				indX = btnLeft + 2 * scale
 				indWidth = btnW - 4 * scale
 			end
 
-			lastSnappedRelX = btnLeft
-			lastSnappedW = btnW
 			indicator.Visible = true
 
 			local targetPos = UDim2.new(0, indX, 0.5, 0)
@@ -12901,11 +12898,7 @@ return af end function a.bb()
 			snapIndicator(targetTab.UIElements.Button, instant)
 			task.defer(function()
 				if tabbox.ActiveTab == targetTab then
-					local btn = targetTab.UIElements.Button
-					local relX = btn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
-					if (not indicator.Visible) or (lastSnappedRelX and math.abs(relX - lastSnappedRelX) > 1) then
-						snapIndicator(btn, true)
-					end
+					snapIndicator(targetTab.UIElements.Button, true)
 				end
 			end)
 
@@ -12976,7 +12969,7 @@ return af end function a.bb()
 			task.defer(syncParentCanvas)
 		end
 
-		-- =================== 点击定位辅助（已完全移除拖动） ===================
+		-- =================== 坐标判定（支持直接点击/触摸切换） ===================
 		local function getTabAtScreenX(screenX)
 			if #tabbox.Tabs == 0 then
 				return nil
@@ -13000,7 +12993,7 @@ return af end function a.bb()
 			return tabbox.Tabs[1]
 		end
 
-		-- 点击整个底栏背景立即切换，无拖动延迟
+		-- 点击栏目任意位置立即切换（无拖拽延时，杜绝卡在半路）
 		aa.AddSignal(tabBarBg.InputBegan, function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 				local targetTab = getTabAtScreenX(input.Position.X)
@@ -13111,14 +13104,14 @@ return af end function a.bb()
 				end
 			end)
 
-			-- 单击直接切换 Tab
+			-- 电脑鼠标点击
 			aa.AddSignal(btn.MouseButton1Click, function()
 				if tabbox.ActiveTab ~= subTab then
 					tabbox:SelectTab(subTab, false, true)
 				end
 			end)
 
-			-- 移动端触摸直接切换 Tab
+			-- 手机移动端触控
 			aa.AddSignal(btn.InputBegan, function(input)
 				if input.UserInputType == Enum.UserInputType.Touch then
 					if tabbox.ActiveTab ~= subTab then
@@ -13127,14 +13120,9 @@ return af end function a.bb()
 				end
 			end)
 
-			-- 布局尺寸更新时自动对齐指示器
 			local function onBtnLayoutChanged()
 				if tabbox.ActiveTab == subTab and not isAnimatingIndicator then
-					local relX = btn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
-					local w = btn.AbsoluteSize.X
-					if w > 0 and (not indicator.Visible or lastSnappedRelX == nil or math.abs(relX - lastSnappedRelX) > 0.5 or math.abs(w - (lastSnappedW or 0)) > 0.5) then
-						snapIndicator(btn, true)
-					end
+					snapIndicator(btn, true)
 				end
 			end
 
