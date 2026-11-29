@@ -12480,7 +12480,17 @@ return af end function a.bb()
 		ah = ah or {}
 		local radius = ah.Radius or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UICorner) or 16
 		local padding = ah.Padding or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UIPadding) or 12
-		local useNewElements = ah.Window and ah.Window.NewElements
+				local useNewElements = ah.Window and ah.Window.NewElements
+
+		-- 读取页面左右 padding，用来把 tabbox 卡片撑满
+		local pagePad = 0
+		local pageParent = ah.Parent
+		if pageParent then
+			local pageUIPadding = pageParent:FindFirstChildOfClass("UIPadding")
+			if pageUIPadding then
+				pagePad = math.max(pageUIPadding.PaddingLeft.Offset, pageUIPadding.PaddingRight.Offset)
+			end
+		end
 
 		local tabbox = {
 			__type = "Tabbox",
@@ -12497,8 +12507,8 @@ return af end function a.bb()
 			return false
 		end
 
-		local mainFrame = ac(radius, "Squircle", {
-			Size = UDim2.new(1, 0, 0, 0),
+				local mainFrame = ac(radius, "Squircle", {
+			Size = UDim2.new(1, pagePad * 2, 0, 0),
 			AutomaticSize = "Y",
 			Parent = ah.Parent,
 			ThemeTag = {
@@ -12520,8 +12530,8 @@ return af end function a.bb()
 			}),
 		})
 
-		local tabBarBg = ac(math.max(radius - 4, 8), "Squircle", {
-			Size = UDim2.new(1, 0, 0, 36),
+				local tabBarBg = ac(math.max(radius - 4, 8), "Squircle", {
+			Size = UDim2.new(1, padding * 2, 0, 36),
 			Parent = mainFrame,
 			LayoutOrder = 1,
 			ClipsDescendants = true,
