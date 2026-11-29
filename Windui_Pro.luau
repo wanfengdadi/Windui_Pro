@@ -12882,75 +12882,86 @@ return af end function a.bb()
 			return widths[1]
 		end
 
-		local boundTabs = setmetatable({}, { __mode = "k" })
-
-		local function bindTab(t)
-			if boundTabs[t] then
-				return
-			end
-			boundTabs[t] = true
-
-			local btn = t.UIElements.Button
-
-			-- 点击切换（拖动已移除，所以需要这个）
-			if btn:IsA("GuiButton") then
-				btn.Activated:Connect(function()
-					tabbox:SelectTab(t)
-				end)
-			else
-				btn.InputBegan:Connect(function(input)
-					if input.UserInputType == Enum.UserInputType.MouseButton1
-						or input.UserInputType == Enum.UserInputType.Touch then
-						tabbox:SelectTab(t)
-					end
-				end)
-			end
-
-			-- 文字渲染完成后重新计算宽度
-			local lbl = t.UIElements.TitleLabel
-			if lbl then
-				lbl:GetPropertyChangedSignal("TextBounds"):Connect(function()
-					task.defer(function()
-						tabbox.UpdateButtonSizes()
-					end)
-				end)
-			end
-		end
-
-		local function updateButtonSizes()
+				local function updateButtonSizes()
 			local N = #tabbox.Tabs
 			if N == 0 then
 				return
 			end
 
 			local scale = getUIScale()
-			local weights = {}
-			local totalWeight = 0
-			for i, t in ipairs(tabbox.Tabs) do
-				bindTab(t)
 
+			-- 吃掉 Tabbox 外层的页面 padding，去掉左侧/右侧的空白
+			local parent = mainFrame.Parent
+			local pagePad = 0
+			if parent then
+				local uip = parent:FindFirstChildOfClass("UIPadding")
+				if uip then
+					pagePad = math.max(uip.PaddingLeft.Offset, uip.PaddingRight.Offset)
+				end
+			end
+
+			local cardOffset = pagePad * 2
+			if mainFrame.Size.X.Offset ~= cardOffset then
+				mainFrame.Size = UDim2.new(1, cardOffset, 0, 0)
+			end
+
+			local barOffset = padding * 2
+			if tabBarBg.Size.X.Offset ~= barOffset then
+				tabBarBg.Size = UDim2.new(1, barOffset, 0, 36)
+			end
+
+			-- 清掉会自己居中/留边的组件
+			tabButtonsList.AnchorPoint = Vector2.new(0, 0)
+			tabButtonsList.Position = UDim2.new(0, 0, 0, 0)
+			tabButtonsList.Size = UDim2.new(1, 0, 1, 0)
+			for _, host in ipairs({ tabBarBg, tabButtonsList }) do
+				for _, c in ipairs(host:GetChildren()) do
+					if c:IsA("UIPadding") or c:IsA("UIListLayout") then
+						c:Destroy()
+					end
+				end
+			end
+
+			local barW = tabBarBg.AbsoluteSize.X / scale
+			if barW <= 0 then
+				return
+			end
+
+			-- 自然宽度：文字 + 图标 + 留白
+			local widths = {}
+			local total = 0
+			for i, t in ipairs(tabbox.Tabs) do
 				local lbl = t.UIElements.TitleLabel
 				local icon = t.UIElements.IconObj
 				local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
 				local textW = (lbl and lbl.TextBounds.X > 0 and (lbl.TextBounds.X / scale)) or (fallbackLen * 10)
 				local iconW = icon and 19 or 0
-				local w = math.max(textW + iconW + 18, 28)
-				weights[i] = w
-				totalWeight = totalWeight + w
+				local w = math.max(textW + iconW + 18, 34)
+				widths[i] = w
+				total = total + w
 			end
 
-			if totalWeight <= 0 then
-				totalWeight = N
+			local pad = 3
+			local inner = math.max(barW - pad * 2, 10)
+
+			-- 多余空间放到 tab 之间，按钮本身保持贴合文字
+			local gap = 0
+			if N == 1 then
+				widths[1] = inner
+			elseif total <= inner then
+				gap = (inner - total) / (N - 1)
+			else
+				for i = 1, N do
+					widths[i] = inner / N
+				end
 			end
 
-			-- 扣除 UIListLayout 的间距，修复左右空隙
-			local layout = tabBarBg:FindFirstChildOfClass("UIListLayout")
-			local gap = layout and layout.Padding.Offset or 0
-			local totalGap = gap * (N - 1)
-
+			local x = pad
 			for i, t in ipairs(tabbox.Tabs) do
-				local ratio = weights[i] / totalWeight
-				t.UIElements.Button.Size = UDim2.new(ratio, -totalGap * ratio, 1, 0)
+				local btn = t.UIElements.Button
+				btn.Position = UDim2.new(0, x, 0, 0)
+				btn.Size = UDim2.new(0, widths[i], 1, 0)
+				x = x + widths[i] + gap
 			end
 
 			if tabbox.ActiveTab then
@@ -12961,7 +12972,11 @@ return af end function a.bb()
 				end)
 			end
 		end
-		tabbox.UpdateButtonSizes = updateButtonSizes
+
+		local isDragging = false
+		local activeInput = nil
+		local startTouchX = 0
+		local dragMoved = false
 
 		function tabbox.SelectTab(self, targetTab, instant, forceSnap)
 			if not targetTab then
@@ -12977,7 +12992,7 @@ return af end function a.bb()
 
 			snapIndicator(targetTab.UIElements.Button, instant)
 			task.defer(function()
-				if tabbox.ActiveTab == targetTab then
+				if tabbox.ActiveTab == targetTab and not isDragging then
 					local btn = targetTab.UIElements.Button
 					local relX = btn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
 					if (not indicator.Visible) or (lastSnappedRelX and math.abs(relX - lastSnappedRelX) > 1) then
@@ -13201,35 +13216,6 @@ return af end function a.bb()
 			end
 		end
 
-		aa.AddSignal(tabBarBg.InputBegan, function(input)
-			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-				onDragStart(input)
-			end
-		end)
-
-		aa.AddSignal(uis.InputChanged, function(input)
-			if not isDragging or not mainFrame.Parent then
-				return
-			end
-			if input == activeInput
-				or (input.UserInputType == Enum.UserInputType.MouseMovement and activeInput and activeInput.UserInputType == Enum.UserInputType.MouseButton1)
-			then
-				onDragUpdate(input)
-			end
-		end)
-
-		aa.AddSignal(uis.InputEnded, function(input)
-			if not isDragging then
-				return
-			end
-			if input == activeInput
-				or input.UserInputType == Enum.UserInputType.MouseButton1
-				or input.UserInputType == Enum.UserInputType.Touch
-			then
-				onDragEnd(input)
-			end
-		end)
-
 		function tabbox.Tab(self, subCfg)
 			subCfg = subCfg or {}
 			local subTitle = subCfg.Title or ("Tab " .. (#tabbox.Tabs + 1))
@@ -13334,12 +13320,6 @@ return af end function a.bb()
 			aa.AddSignal(btn.MouseButton1Click, function()
 				if not dragMoved and tabbox.ActiveTab ~= subTab then
 					tabbox:SelectTab(subTab, false, true)
-				end
-			end)
-
-			aa.AddSignal(btn.InputBegan, function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-					onDragStart(input)
 				end
 			end)
 
