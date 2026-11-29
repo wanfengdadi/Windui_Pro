@@ -14052,16 +14052,90 @@ function ao.SelectTab(ap, aq)
 	end
 
 	if not ao.Tabs[aq].Locked then
-		local previousTab = ao.SelectedTab
 		ao.SelectedTab = aq
+
+		-- ===== 共享的 tab 背景：从旧 tab 滑到新 tab =====
+		local sideBar = Window.UIElements.SideBar
+		local listFrame = sideBar and sideBar:FindFirstChild("Frame")
+		local highlight = ao.TabHighlight
+
+		if sideBar and listFrame then
+			if not (highlight and highlight.Parent) then
+				listFrame.ZIndex = 2
+
+				highlight = ak.NewRoundFrame(Window.UICorner - (Window.UIPadding / 2), "Squircle", {
+					Name = "WindUITabHighlight",
+					Size = UDim2.new(0, 0, 0, 0),
+					Position = UDim2.new(0, 0, 0, 0),
+					Visible = false,
+					ZIndex = 1,
+					Parent = sideBar,
+					ThemeTag = {
+						ImageColor3 = "TabBackgroundActive",
+						ImageTransparency = "TabBackgroundActiveTransparency",
+					},
+				})
+
+				ao.TabHighlight = highlight
+
+				ak.AddSignal(listFrame:GetPropertyChangedSignal("AbsoluteSize"), function()
+					if ao.UpdateTabHighlight then
+						ao.UpdateTabHighlight(false)
+					end
+				end)
+			end
+
+			local function updateHighlight(animate)
+				local tab = ao.Tabs[ao.SelectedTab]
+				if not tab or not tab.UIElements or not tab.UIElements.Main or not tab.UIElements.Main.Parent then
+					return
+				end
+				if listFrame.AbsoluteSize.X <= 0 then
+					return
+				end
+
+				local main = tab.UIElements.Main
+				local scale = WindUI.UIScale or 1
+				local base = listFrame.Position
+				local x = (main.AbsolutePosition.X - listFrame.AbsolutePosition.X) / scale
+				local y = (main.AbsolutePosition.Y - listFrame.AbsolutePosition.Y) / scale
+				local w = main.AbsoluteSize.X / scale
+				local h = main.AbsoluteSize.Y / scale
+
+				local targetPosition = UDim2.new(
+					base.X.Scale,
+					base.X.Offset + x,
+					base.Y.Scale,
+					base.Y.Offset + y
+				)
+				local targetSize = UDim2.fromOffset(w, h)
+
+				if ao.TabHighlightTween then
+					ao.TabHighlightTween:Cancel()
+					ao.TabHighlightTween = nil
+				end
+
+				if animate and highlight.Visible then
+					ao.TabHighlightTween = ak.Tween(highlight, ao.TabHighlightDuration or 0.3, {
+						Position = targetPosition,
+						Size = targetSize,
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+					ao.TabHighlightTween:Play()
+				else
+					highlight.Position = targetPosition
+					highlight.Size = targetSize
+				end
+
+				highlight.Visible = true
+			end
+
+			ao.UpdateTabHighlight = updateHighlight
+			updateHighlight(highlight.Visible)
+		end
 
 		for ar, as in next, ao.Tabs do
 			if not as.Locked and as.UIElements.Main and as.UIElements.Main.Parent then
 				pcall(function()
-					ak.SetThemeTag(as.UIElements.Main, {
-						ImageTransparency = "TabBorderTransparency",
-					}, 0.15)
-
 					if as.Border then
 						ak.SetThemeTag(as.UIElements.Main.Outline, {
 							ImageTransparency = "TabBorderTransparency",
@@ -14092,11 +14166,6 @@ function ao.SelectTab(ap, aq)
 
 		if ao.Tabs[aq].UIElements.Main and ao.Tabs[aq].UIElements.Main.Parent then
 			pcall(function()
-				ak.SetThemeTag(ao.Tabs[aq].UIElements.Main, {
-					ImageColor3 = "TabBackgroundActive",
-					ImageTransparency = "TabBackgroundActiveTransparency",
-				}, 0.15)
-
 				if ao.Tabs[aq].Border then
 					ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Outline, {
 						ImageTransparency = "TabBorderTransparencyActive",
@@ -14125,67 +14194,19 @@ function ao.SelectTab(ap, aq)
 		ao.Tabs[aq].Selected = true
 
 		task.spawn(function()
-			ao.PageTweens = ao.PageTweens or {}
-
-			local target = ao.Containers[aq]
-			if not target then
-				return
+			for ar, as in next, ao.Containers do
+				as.AnchorPoint = Vector2.new(0, 0.05)
+				as.Visible = false
 			end
-
-			for _, container in next, ao.Containers do
-				local oldTween = ao.PageTweens[container]
-				if oldTween then
-					oldTween:Cancel()
-					ao.PageTweens[container] = nil
-				end
+			if ao.Containers[aq] then
+				ao.Containers[aq].Visible = true
+				local tweenService = game:GetService("TweenService")
+				local tweenInfo = TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+				local tween = tweenService:Create(ao.Containers[aq], tweenInfo, {
+					AnchorPoint = Vector2.new(0, 0),
+				})
+				tween:Play()
 			end
-
-			-- 页面只在右侧面板内滑动，避免溢出到顶栏 / 侧边栏
-			if target.Parent then
-				target.Parent.ClipsDescendants = true
-			end
-
-			local duration = ao.SlideDuration or 0.28
-			local offset = ao.SlideOffset or 32
-
-			-- 其它页面隐藏并归位
-			for index, container in next, ao.Containers do
-				if container ~= target then
-					container.Visible = false
-					container.AnchorPoint = Vector2.new(0, 0)
-					container.Position = UDim2.new(0, 0, 0, 0)
-				end
-			end
-
-			target.Visible = true
-			target.AnchorPoint = Vector2.new(0, 0)
-			target.Position = UDim2.new(0, 0, 0, 0)
-
-			if ao.Slide == false or previousTab == nil or previousTab == aq then
-				return
-			end
-
-			-- auto：切到列表下方（Index 更大）的 tab 时，新页面从上方往下滑入
-			-- 切回上方 tab 时，从下方往上滑入
-			local forward = aq > previousTab
-			if ao.SlideDirection == "down" then
-				forward = true
-			elseif ao.SlideDirection == "up" then
-				forward = false
-			end
-
-			local enterY = forward and -offset or offset
-
-			target.Position = UDim2.new(0, 0, 0, enterY)
-			local slideTween = ak.Tween(
-				target,
-				duration,
-				{ Position = UDim2.new(0, 0, 0, 0) },
-				Enum.EasingStyle.Quint,
-				Enum.EasingDirection.Out
-			)
-			ao.PageTweens[target] = slideTween
-			slideTween:Play()
 		end)
 
 		ao.OnChangeFunc(aq)
