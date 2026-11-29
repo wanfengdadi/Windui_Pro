@@ -12882,52 +12882,24 @@ return af end function a.bb()
 			return widths[1]
 		end
 
-						local function updateButtonSizes()
+				local function updateButtonSizes()
 			local N = #tabbox.Tabs
 			if N == 0 then
 				return
 			end
 
+			local layout = tabButtonsList:FindFirstChildOfClass("UIListLayout")
+			if not layout then
+				return
+			end
+
 			local scale = getUIScale()
-
-			-- 1. 吃掉 Tabbox 外层的左右 padding，去掉条外这圈空白
-			local parent = mainFrame.Parent
-			local pagePad = 0
-			if parent then
-				local uip = parent:FindFirstChildOfClass("UIPadding")
-				if uip then
-					pagePad = math.max(uip.PaddingLeft.Offset, uip.PaddingRight.Offset)
-				end
-			end
-
-			local cardOffset = pagePad * 2
-			if mainFrame.Size.X.Offset ~= cardOffset then
-				mainFrame.Size = UDim2.new(1, cardOffset, 0, 0)
-			end
-
-			local barOffset = padding * 2
-			if tabBarBg.Size.X.Offset ~= barOffset then
-				tabBarBg.Size = UDim2.new(1, barOffset, 0, 36)
-			end
-
-			-- 2. 清掉会自动留边/居中的组件
-			tabButtonsList.AnchorPoint = Vector2.new(0, 0)
-			tabButtonsList.Position = UDim2.new(0, 0, 0, 0)
-			tabButtonsList.Size = UDim2.new(1, 0, 1, 0)
-			for _, host in ipairs({ tabBarBg, tabButtonsList }) do
-				for _, c in ipairs(host:GetChildren()) do
-					if c:IsA("UIPadding") or c:IsA("UIListLayout") then
-						c:Destroy()
-					end
-				end
-			end
-
 			local barW = tabBarBg.AbsoluteSize.X / scale
 			if barW <= 0 then
 				return
 			end
 
-			-- 3. 每个 tab 的自然宽度
+			-- tab 宽度 = 文字 + 图标 + 左右留白（设计单位）
 			local widths = {}
 			local total = 0
 			for i, t in ipairs(tabbox.Tabs) do
@@ -12941,28 +12913,27 @@ return af end function a.bb()
 				total = total + w
 			end
 
-			local pad = 3
-			local inner = math.max(barW - pad * 2, 10)
-
-			-- 4. 多余空间放进 tab 之间的间距，而不是撑宽按钮
+			-- 扣掉 tab 条左右各 3px 的 UIPadding
+			local inner = math.max(barW - 6, 10)
 			local gap = 0
+
 			if N == 1 then
 				widths[1] = inner
-			elseif total <= inner then
+			elseif total + 4 * (N - 1) <= inner then
 				gap = (inner - total) / (N - 1)
+				layout.HorizontalAlignment = "Left"
 			else
+				-- 空间不够时退回等分，避免文字互相压住
 				for i = 1, N do
 					widths[i] = inner / N
 				end
+				layout.HorizontalAlignment = "Center"
 			end
 
-			-- 5. 按坐标铺满
-			local x = pad
+			layout.Padding = UDim.new(0, gap)
+
 			for i, t in ipairs(tabbox.Tabs) do
-				local btn = t.UIElements.Button
-				btn.Position = UDim2.new(0, x, 0, 0)
-				btn.Size = UDim2.new(0, widths[i], 1, 0)
-				x = x + widths[i] + gap
+				t.UIElements.Button.Size = UDim2.new(0, widths[i], 1, 0)
 			end
 
 			if tabbox.ActiveTab then
