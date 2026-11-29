@@ -12882,32 +12882,15 @@ return af end function a.bb()
 			return widths[1]
 		end
 
-		local function updateButtonSizes()
+				local function updateButtonSizes()
 			local N = #tabbox.Tabs
 			if N == 0 then
 				return
 			end
 
-			local scale = getUIScale()
-			local weights = {}
-			local totalWeight = 0
+			-- 等分宽度：每个 tab 固定占 1/N，左右间距完全对称
+			local ratio = 1 / N
 			for i, t in ipairs(tabbox.Tabs) do
-				local lbl = t.UIElements.TitleLabel
-				local icon = t.UIElements.IconObj
-				local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
-				local textW = (lbl and lbl.TextBounds.X > 0 and (lbl.TextBounds.X / scale)) or (fallbackLen * 10)
-				local iconW = icon and 19 or 0
-				local w = math.max(textW + iconW + 18, 28)
-				weights[i] = w
-				totalWeight = totalWeight + w
-			end
-
-			if totalWeight <= 0 then
-				totalWeight = N
-			end
-
-			for i, t in ipairs(tabbox.Tabs) do
-				local ratio = weights[i] / totalWeight
 				t.UIElements.Button.Size = UDim2.new(ratio, 0, 1, 0)
 			end
 
