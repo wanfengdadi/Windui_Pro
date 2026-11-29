@@ -12882,58 +12882,33 @@ return af end function a.bb()
 			return widths[1]
 		end
 
-				local function updateButtonSizes()
+		local function updateButtonSizes()
 			local N = #tabbox.Tabs
 			if N == 0 then
 				return
 			end
 
-			local layout = tabButtonsList:FindFirstChildOfClass("UIListLayout")
-			if not layout then
-				return
-			end
-
 			local scale = getUIScale()
-			local barW = tabBarBg.AbsoluteSize.X / scale
-			if barW <= 0 then
-				return
-			end
-
-			-- tab 宽度 = 文字 + 图标 + 左右留白（设计单位）
-			local widths = {}
-			local total = 0
+			local weights = {}
+			local totalWeight = 0
 			for i, t in ipairs(tabbox.Tabs) do
 				local lbl = t.UIElements.TitleLabel
 				local icon = t.UIElements.IconObj
 				local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
 				local textW = (lbl and lbl.TextBounds.X > 0 and (lbl.TextBounds.X / scale)) or (fallbackLen * 10)
 				local iconW = icon and 19 or 0
-				local w = math.max(textW + iconW + 18, 34)
-				widths[i] = w
-				total = total + w
+				local w = math.max(textW + iconW + 18, 28)
+				weights[i] = w
+				totalWeight = totalWeight + w
 			end
 
-			-- 扣掉 tab 条左右各 3px 的 UIPadding
-			local inner = math.max(barW - 6, 10)
-			local gap = 0
-
-			if N == 1 then
-				widths[1] = inner
-			elseif total + 4 * (N - 1) <= inner then
-				gap = (inner - total) / (N - 1)
-				layout.HorizontalAlignment = "Left"
-			else
-				-- 空间不够时退回等分，避免文字互相压住
-				for i = 1, N do
-					widths[i] = inner / N
-				end
-				layout.HorizontalAlignment = "Center"
+			if totalWeight <= 0 then
+				totalWeight = N
 			end
-
-			layout.Padding = UDim.new(0, gap)
 
 			for i, t in ipairs(tabbox.Tabs) do
-				t.UIElements.Button.Size = UDim2.new(0, widths[i], 1, 0)
+				local ratio = weights[i] / totalWeight
+				t.UIElements.Button.Size = UDim2.new(ratio, 0, 1, 0)
 			end
 
 			if tabbox.ActiveTab then
@@ -13188,6 +13163,12 @@ return af end function a.bb()
 			end
 		end
 
+		aa.AddSignal(tabBarBg.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				onDragStart(input)
+			end
+		end)
+
 		aa.AddSignal(uis.InputChanged, function(input)
 			if not isDragging or not mainFrame.Parent then
 				return
@@ -13315,6 +13296,12 @@ return af end function a.bb()
 			aa.AddSignal(btn.MouseButton1Click, function()
 				if not dragMoved and tabbox.ActiveTab ~= subTab then
 					tabbox:SelectTab(subTab, false, true)
+				end
+			end)
+
+			aa.AddSignal(btn.InputBegan, function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+					onDragStart(input)
 				end
 			end)
 
