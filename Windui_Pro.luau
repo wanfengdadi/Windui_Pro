@@ -12882,14 +12882,9 @@ return af end function a.bb()
 			return widths[1]
 		end
 
-				local function updateButtonSizes()
+						local function updateButtonSizes()
 			local N = #tabbox.Tabs
 			if N == 0 then
-				return
-			end
-
-			local layout = tabButtonsList:FindFirstChildOfClass("UIListLayout")
-			if not layout then
 				return
 			end
 
@@ -12899,7 +12894,12 @@ return af end function a.bb()
 				return
 			end
 
-			-- tab 宽度 = 文字 + 图标 + 左右留白（设计单位）
+			-- 不再用 UIListLayout 排版，直接按坐标铺满整条
+			local list = tabButtonsList:FindFirstChildOfClass("UIListLayout")
+			if list then
+				list:Destroy()
+			end
+
 			local widths = {}
 			local total = 0
 			for i, t in ipairs(tabbox.Tabs) do
@@ -12913,7 +12913,6 @@ return af end function a.bb()
 				total = total + w
 			end
 
-			-- 扣掉 tab 条左右各 3px 的 UIPadding
 			local inner = math.max(barW - 6, 10)
 			local gap = 0
 
@@ -12921,19 +12920,19 @@ return af end function a.bb()
 				widths[1] = inner
 			elseif total + 4 * (N - 1) <= inner then
 				gap = (inner - total) / (N - 1)
-				layout.HorizontalAlignment = "Left"
 			else
-				-- 空间不够时退回等分，避免文字互相压住
+				-- 放不下就等分，至少不会互相压住
 				for i = 1, N do
 					widths[i] = inner / N
 				end
-				layout.HorizontalAlignment = "Center"
 			end
 
-			layout.Padding = UDim.new(0, gap)
-
+			local x = 3
 			for i, t in ipairs(tabbox.Tabs) do
-				t.UIElements.Button.Size = UDim2.new(0, widths[i], 1, 0)
+				local btn = t.UIElements.Button
+				btn.Position = UDim2.new(0, x, 0, 0)
+				btn.Size = UDim2.new(0, widths[i], 1, 0)
+				x = x + widths[i] + gap
 			end
 
 			if tabbox.ActiveTab then
