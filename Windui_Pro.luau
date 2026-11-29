@@ -12882,6 +12882,41 @@ return af end function a.bb()
 			return widths[1]
 		end
 
+		local boundTabs = setmetatable({}, { __mode = "k" })
+
+		local function bindTab(t)
+			if boundTabs[t] then
+				return
+			end
+			boundTabs[t] = true
+
+			local btn = t.UIElements.Button
+
+			-- 点击切换（拖动已移除，所以需要这个）
+			if btn:IsA("GuiButton") then
+				btn.Activated:Connect(function()
+					tabbox:SelectTab(t)
+				end)
+			else
+				btn.InputBegan:Connect(function(input)
+					if input.UserInputType == Enum.UserInputType.MouseButton1
+						or input.UserInputType == Enum.UserInputType.Touch then
+						tabbox:SelectTab(t)
+					end
+				end)
+			end
+
+			-- 文字渲染完成后重新计算宽度
+			local lbl = t.UIElements.TitleLabel
+			if lbl then
+				lbl:GetPropertyChangedSignal("TextBounds"):Connect(function()
+					task.defer(function()
+						tabbox.UpdateButtonSizes()
+					end)
+				end)
+			end
+		end
+
 		local function updateButtonSizes()
 			local N = #tabbox.Tabs
 			if N == 0 then
@@ -12892,6 +12927,8 @@ return af end function a.bb()
 			local weights = {}
 			local totalWeight = 0
 			for i, t in ipairs(tabbox.Tabs) do
+				bindTab(t)
+
 				local lbl = t.UIElements.TitleLabel
 				local icon = t.UIElements.IconObj
 				local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
@@ -12906,9 +12943,14 @@ return af end function a.bb()
 				totalWeight = N
 			end
 
+			-- 扣除 UIListLayout 的间距，修复左右空隙
+			local layout = tabBarBg:FindFirstChildOfClass("UIListLayout")
+			local gap = layout and layout.Padding.Offset or 0
+			local totalGap = gap * (N - 1)
+
 			for i, t in ipairs(tabbox.Tabs) do
 				local ratio = weights[i] / totalWeight
-				t.UIElements.Button.Size = UDim2.new(ratio, 0, 1, 0)
+				t.UIElements.Button.Size = UDim2.new(ratio, -totalGap * ratio, 1, 0)
 			end
 
 			if tabbox.ActiveTab then
@@ -12919,11 +12961,7 @@ return af end function a.bb()
 				end)
 			end
 		end
-
-		local isDragging = false
-		local activeInput = nil
-		local startTouchX = 0
-		local dragMoved = false
+		tabbox.UpdateButtonSizes = updateButtonSizes
 
 		function tabbox.SelectTab(self, targetTab, instant, forceSnap)
 			if not targetTab then
@@ -12939,7 +12977,7 @@ return af end function a.bb()
 
 			snapIndicator(targetTab.UIElements.Button, instant)
 			task.defer(function()
-				if tabbox.ActiveTab == targetTab and not isDragging then
+				if tabbox.ActiveTab == targetTab then
 					local btn = targetTab.UIElements.Button
 					local relX = btn.AbsolutePosition.X - tabBarBg.AbsolutePosition.X
 					if (not indicator.Visible) or (lastSnappedRelX and math.abs(relX - lastSnappedRelX) > 1) then
