@@ -12882,110 +12882,98 @@ return af end function a.bb()
 			return widths[1]
 		end
 
-				local function updateButtonSizes()
-	local N = #tabbox.Tabs
-	if N == 0 then
-		return
-	end
-
-	local scale = getUIScale()
-
-	-- 1. 强制按钮容器铺满底条，并清掉所有会造成缩进的组件
-	tabButtonsList.AnchorPoint = Vector2.new(0, 0)
-	tabButtonsList.Position = UDim2.new(0, 0, 0, 0)
-	tabButtonsList.Size = UDim2.new(1, 0, 1, 0)
-	for _, host in ipairs({ tabBarBg, tabButtonsList }) do
-		for _, c in ipairs(host:GetChildren()) do
-			if c:IsA("UIPadding") or c:IsA("UIListLayout") then
-				c:Destroy()
+						local function updateButtonSizes()
+			local N = #tabbox.Tabs
+			if N == 0 then
+				return
 			end
-		end
-	end
 
-	local barW = tabBarBg.AbsoluteSize.X / scale
-	if barW <= 0 then
-		return
-	end
+			local scale = getUIScale()
 
-	-- 2. 计算每个按钮的自然宽度
-	local widths = {}
-	local total = 0
-	for i, t in ipairs(tabbox.Tabs) do
-		local lbl = t.UIElements.TitleLabel
-		local icon = t.UIElements.IconObj
-		local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
-		local textW = (lbl and lbl.TextBounds.X > 0 and (lbl.TextBounds.X / scale)) or (fallbackLen * 10)
-		local iconW = icon and 19 or 0
-		local w = math.max(textW + iconW + 18, 34)
-		widths[i] = w
-		total = total + w
-	end
-
-	local pad = 3
-	local inner = math.max(barW - pad * 2, 10)
-
-	-- 3. 多余空间平分进每个按钮，无 gap、无空白
-	if N == 1 then
-		widths[1] = inner
-	elseif total <= inner then
-		local extra = (inner - total) / N
-		for i = 1, N do
-			widths[i] = widths[i] + extra
-		end
-	else
-		for i = 1, N do
-			widths[i] = inner / N
-		end
-	end
-
-	-- 4. 按坐标铺满
-	local x = pad
-	for i, t in ipairs(tabbox.Tabs) do
-		local btn = t.UIElements.Button
-		btn.Position = UDim2.new(0, x, 0, 0)
-		btn.Size = UDim2.new(0, widths[i], 1, 0)
-		x = x + widths[i]
-	end
-
-	if tabbox.ActiveTab then
-		task.defer(function()
-			if tabbox.ActiveTab then
-				snapIndicator(tabbox.ActiveTab.UIElements.Button, true)
-			end
-		end)
-	end
-end
-
--- 放在 updateButtonSizes() 函数「最后一行 end 之前」，只打印一次
-if not _G.__tabdbg then
-	_G.__tabdbg = true
-	task.delay(4, function()
-		local function d(n, o)
-			if o then
-				print(string.format("%s x=%.0f w=%.0f", n, o.AbsolutePosition.X, o.AbsoluteSize.X))
-			else
-				print(n, "nil")
-			end
-		end
-
-		d("bg", tabBarBg)
-		d("bgParent", tabBarBg.Parent)
-		d("list", tabButtonsList)
-		d("ind", indicator)
-		d("indParent", indicator.Parent)
-		for i, t in ipairs(tabbox.Tabs) do
-			d("btn" .. i, t.UIElements.Button)
-		end
-		for _, h in ipairs({ tabBarBg.Parent, tabBarBg, tabButtonsList }) do
-			for _, c in ipairs(h:GetChildren()) do
-				if c:IsA("UIPadding") then
-					print(h.Name, "padL", c.PaddingLeft.Offset, "padR", c.PaddingRight.Offset)
+			-- 1. 吃掉 Tabbox 外层的左右 padding，去掉条外这圈空白
+			local parent = mainFrame.Parent
+			local pagePad = 0
+			if parent then
+				local uip = parent:FindFirstChildOfClass("UIPadding")
+				if uip then
+					pagePad = math.max(uip.PaddingLeft.Offset, uip.PaddingRight.Offset)
 				end
 			end
+
+			local cardOffset = pagePad * 2
+			if mainFrame.Size.X.Offset ~= cardOffset then
+				mainFrame.Size = UDim2.new(1, cardOffset, 0, 0)
+			end
+
+			local barOffset = padding * 2
+			if tabBarBg.Size.X.Offset ~= barOffset then
+				tabBarBg.Size = UDim2.new(1, barOffset, 0, 36)
+			end
+
+			-- 2. 清掉会自动留边/居中的组件
+			tabButtonsList.AnchorPoint = Vector2.new(0, 0)
+			tabButtonsList.Position = UDim2.new(0, 0, 0, 0)
+			tabButtonsList.Size = UDim2.new(1, 0, 1, 0)
+			for _, host in ipairs({ tabBarBg, tabButtonsList }) do
+				for _, c in ipairs(host:GetChildren()) do
+					if c:IsA("UIPadding") or c:IsA("UIListLayout") then
+						c:Destroy()
+					end
+				end
+			end
+
+			local barW = tabBarBg.AbsoluteSize.X / scale
+			if barW <= 0 then
+				return
+			end
+
+			-- 3. 每个 tab 的自然宽度
+			local widths = {}
+			local total = 0
+			for i, t in ipairs(tabbox.Tabs) do
+				local lbl = t.UIElements.TitleLabel
+				local icon = t.UIElements.IconObj
+				local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
+				local textW = (lbl and lbl.TextBounds.X > 0 and (lbl.TextBounds.X / scale)) or (fallbackLen * 10)
+				local iconW = icon and 19 or 0
+				local w = math.max(textW + iconW + 18, 34)
+				widths[i] = w
+				total = total + w
+			end
+
+			local pad = 3
+			local inner = math.max(barW - pad * 2, 10)
+
+			-- 4. 多余空间放进 tab 之间的间距，而不是撑宽按钮
+			local gap = 0
+			if N == 1 then
+				widths[1] = inner
+			elseif total <= inner then
+				gap = (inner - total) / (N - 1)
+			else
+				for i = 1, N do
+					widths[i] = inner / N
+				end
+			end
+
+			-- 5. 按坐标铺满
+			local x = pad
+			for i, t in ipairs(tabbox.Tabs) do
+				local btn = t.UIElements.Button
+				btn.Position = UDim2.new(0, x, 0, 0)
+				btn.Size = UDim2.new(0, widths[i], 1, 0)
+				x = x + widths[i] + gap
+			end
+
+			if tabbox.ActiveTab then
+				task.defer(function()
+					if tabbox.ActiveTab then
+						snapIndicator(tabbox.ActiveTab.UIElements.Button, true)
+					end
+				end)
+			end
 		end
-		print("scale", getUIScale())
-	end)
-end
+
 		local isDragging = false
 		local activeInput = nil
 		local startTouchX = 0
