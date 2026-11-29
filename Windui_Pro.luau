@@ -12955,7 +12955,36 @@ return af end function a.bb()
 		end)
 	end
 end
+local function dump(name, o)
+	if not o then
+		print(name, "nil")
+		return
+	end
+	print(string.format(
+		"%s | class=%s | absX=%.1f | absW=%.1f | pos=%s | size=%s | anchor=%s",
+		name, o.ClassName, o.AbsolutePosition.X, o.AbsoluteSize.X,
+		tostring(o.Position), tostring(o.Size),
+		o:IsA("GuiObject") and tostring(o.AnchorPoint) or "-"
+	))
+end
 
+task.wait(0.5)
+dump("tabBarBg", tabBarBg)
+dump("tabBarBg.Parent", tabBarBg.Parent)
+dump("tabButtonsList", tabButtonsList)
+dump("indicator", indicator)
+dump("indicator.Parent", indicator.Parent)
+dump("firstBtn", tabbox.Tabs[1].UIElements.Button)
+dump("lastBtn", tabbox.Tabs[#tabbox.Tabs].UIElements.Button)
+print("getUIScale() =", getUIScale())
+
+for _, host in ipairs({ tabBarBg, tabButtonsList, tabBarBg.Parent }) do
+	for _, c in ipairs(host:GetChildren()) do
+		if c:IsA("UIPadding") or c:IsA("UIListLayout") or c:IsA("UIScale") or c:IsA("UISizeConstraint") then
+			print(host.Name, "has", c.ClassName)
+		end
+	end
+end
 
 		local isDragging = false
 		local activeInput = nil
