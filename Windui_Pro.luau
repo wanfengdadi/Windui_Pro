@@ -12480,17 +12480,7 @@ return af end function a.bb()
 		ah = ah or {}
 		local radius = ah.Radius or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UICorner) or 16
 		local padding = ah.Padding or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UIPadding) or 12
-				local useNewElements = ah.Window and ah.Window.NewElements
-
-		-- 读取页面左右 padding，用来把 tabbox 卡片撑满
-		local pagePad = 0
-		local pageParent = ah.Parent
-		if pageParent then
-			local pageUIPadding = pageParent:FindFirstChildOfClass("UIPadding")
-			if pageUIPadding then
-				pagePad = math.max(pageUIPadding.PaddingLeft.Offset, pageUIPadding.PaddingRight.Offset)
-			end
-		end
+		local useNewElements = ah.Window and ah.Window.NewElements
 
 		local tabbox = {
 			__type = "Tabbox",
@@ -12507,8 +12497,8 @@ return af end function a.bb()
 			return false
 		end
 
-				local mainFrame = ac(radius, "Squircle", {
-			Size = UDim2.new(1, pagePad * 2, 0, 0),
+		local mainFrame = ac(radius, "Squircle", {
+			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = "Y",
 			Parent = ah.Parent,
 			ThemeTag = {
@@ -12530,8 +12520,8 @@ return af end function a.bb()
 			}),
 		})
 
-				local tabBarBg = ac(math.max(radius - 4, 8), "Squircle", {
-			Size = UDim2.new(1, padding * 2, 0, 36),
+		local tabBarBg = ac(math.max(radius - 4, 8), "Squircle", {
+			Size = UDim2.new(1, 0, 0, 36),
 			Parent = mainFrame,
 			LayoutOrder = 1,
 			ClipsDescendants = true,
@@ -12892,67 +12882,72 @@ return af end function a.bb()
 			return widths[1]
 		end
 
-						local function updateButtonSizes()
-			local N = #tabbox.Tabs
-			if N == 0 then
-				return
-			end
+				local function updateButtonSizes()
+	local N = #tabbox.Tabs
+	if N == 0 then
+		return
+	end
 
-			local scale = getUIScale()
-			local barW = tabBarBg.AbsoluteSize.X / scale
-			if barW <= 0 then
-				return
-			end
+	local scale = getUIScale()
+	local barW = tabBarBg.AbsoluteSize.X / scale
+	if barW <= 0 then
+		return
+	end
 
-			-- 不再用 UIListLayout 排版，直接按坐标铺满整条
-			local list = tabButtonsList:FindFirstChildOfClass("UIListLayout")
-			if list then
-				list:Destroy()
-			end
-
-			local widths = {}
-			local total = 0
-			for i, t in ipairs(tabbox.Tabs) do
-				local lbl = t.UIElements.TitleLabel
-				local icon = t.UIElements.IconObj
-				local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
-				local textW = (lbl and lbl.TextBounds.X > 0 and (lbl.TextBounds.X / scale)) or (fallbackLen * 10)
-				local iconW = icon and 19 or 0
-				local w = math.max(textW + iconW + 18, 34)
-				widths[i] = w
-				total = total + w
-			end
-
-			local inner = math.max(barW - 6, 10)
-			local gap = 0
-
-			if N == 1 then
-				widths[1] = inner
-			elseif total + 4 * (N - 1) <= inner then
-				gap = (inner - total) / (N - 1)
-			else
-				-- 放不下就等分，至少不会互相压住
-				for i = 1, N do
-					widths[i] = inner / N
-				end
-			end
-
-			local x = 3
-			for i, t in ipairs(tabbox.Tabs) do
-				local btn = t.UIElements.Button
-				btn.Position = UDim2.new(0, x, 0, 0)
-				btn.Size = UDim2.new(0, widths[i], 1, 0)
-				x = x + widths[i] + gap
-			end
-
-			if tabbox.ActiveTab then
-				task.defer(function()
-					if tabbox.ActiveTab then
-						snapIndicator(tabbox.ActiveTab.UIElements.Button, true)
-					end
-				end)
-			end
+	-- 清掉可能造成左侧偏移的排版组件
+	for _, c in ipairs(tabButtonsList:GetChildren()) do
+		if c:IsA("UIListLayout") or c:IsA("UIPadding") then
+			c:Destroy()
 		end
+	end
+
+	local widths = {}
+	local total = 0
+	for i, t in ipairs(tabbox.Tabs) do
+		local lbl = t.UIElements.TitleLabel
+		local icon = t.UIElements.IconObj
+		local fallbackLen = (utf8 and utf8.len(t.Title)) or string.len(t.Title)
+		local textW = (lbl and lbl.TextBounds.X > 0 and (lbl.TextBounds.X / scale)) or (fallbackLen * 10)
+		local iconW = icon and 19 or 0
+		local w = math.max(textW + iconW + 18, 34)
+		widths[i] = w
+		total = total + w
+	end
+
+	local pad = 3
+	local inner = math.max(barW - pad * 2, 10)
+
+	if N == 1 then
+		widths[1] = inner
+	elseif total <= inner then
+		-- 把多余空间平均加到每个按钮上，按钮之间无缝，没有空白
+		local extra = (inner - total) / N
+		for i = 1, N do
+			widths[i] = widths[i] + extra
+		end
+	else
+		-- 放不下就等分
+		for i = 1, N do
+			widths[i] = inner / N
+		end
+	end
+
+	local x = pad
+	for i, t in ipairs(tabbox.Tabs) do
+		local btn = t.UIElements.Button
+		btn.Position = UDim2.new(0, x, 0, 0)
+		btn.Size = UDim2.new(0, widths[i], 1, 0)
+		x = x + widths[i]
+	end
+
+	if tabbox.ActiveTab then
+		task.defer(function()
+			if tabbox.ActiveTab then
+				snapIndicator(tabbox.ActiveTab.UIElements.Button, true)
+			end
+		end)
+	end
+end
 
 		local isDragging = false
 		local activeInput = nil
