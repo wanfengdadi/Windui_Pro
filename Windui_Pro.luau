@@ -7238,8 +7238,10 @@ local as
 
 local at=ak and 30 or 20
 local au=aq.Size.X.Offset
+local visualOn=af==true
 
 function am.Set(av,aw,ax,ay)
+visualOn=aw and true or false
 if not ay then
 if aw then
 ad(aq.Frame,0.35,{
@@ -7391,19 +7393,12 @@ local h=math.max(2,math.min(aA+g,au-at-2))
 
 local i=math.clamp((h-2)/(au-at-4),0,1)
 
-ad(aq.Layer,0.12,{
-ImageTransparency=1-i,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-
-ad(aq.Frame.Bar.Highlight.Glass,0.12,{
-ImageColor3=offColor:Lerp(onColor,i),
-ImageTransparency=0.85*(1-i),
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-
-local l,m,p=am:GetGlassFrame(i)
-aq.Frame.Bar.Highlight.Glass.Image=l
-aq.Frame.Bar.Highlight.Glass.ImageRectSize=m
-aq.Frame.Bar.Highlight.Glass.ImageRectOffset=p
+-- 拖动中不渐变，只有拖到最右 / 最左才切换背景
+if i>=0.995 and not visualOn then
+	am:Set(true,false,true)
+elseif i<=0.005 and visualOn then
+	am:Set(false,false,true)
+end
 
 ad(aq.Frame,0.12,{
 Position=UDim2.new(0,h,0.5,0),
