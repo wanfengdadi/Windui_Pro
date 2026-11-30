@@ -9334,63 +9334,21 @@ ap.Tabs[aw]=ay
 
 as:Display()
 
-local hoverLight = ay.UIElements.TabItem:FindFirstChild("HoverLight")
-
-if not hoverLight then
-    hoverLight = Instance.new("Frame")
-    hoverLight.Name = "HoverLight"
-    hoverLight.AnchorPoint = Vector2.new(0.5, 0.5)
-    hoverLight.Position = UDim2.new(0.5, 0, 0.5, 0)
-    hoverLight.Size = UDim2.new(0.72, 0, 0.7, 0)
-    hoverLight.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    hoverLight.BackgroundTransparency = 1
-    hoverLight.BorderSizePixel = 0
-    hoverLight.ZIndex = 2
-    hoverLight.Active = false
-    hoverLight.Parent = ay.UIElements.TabItem
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(1, 0)
-    corner.Parent = hoverLight
-
-    local gradient = Instance.new("UIGradient")
-    gradient.Transparency = NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 1),
-        NumberSequenceKeypoint.new(0.5, 0.88),
-        NumberSequenceKeypoint.new(1, 1)
-    })
-    gradient.Parent = hoverLight
+if ar=="Dropdown"then
+if not ay.Locked then
+ak.AddSignal(ay.UIElements.TabItem.MouseEnter,function()
+if ap.Locked or ay.Locked then
+return
+end
+am(ay.UIElements.TabItem,0.08,{ImageTransparency=0.95}):Play()
+end)
+ak.AddSignal(ay.UIElements.TabItem.MouseLeave,function()
+local targetTransparency=(ay.Selected and ap.Multi)and an or 1
+am(ay.UIElements.TabItem,0.08,{ImageTransparency=targetTransparency}):Play()
+end)
 end
 
-local hoverTween
-
-ak.AddSignal(ay.UIElements.TabItem.MouseEnter, function()
-    if ay.Locked then
-        return
-    end
-
-    if hoverTween then
-        hoverTween:Cancel()
-    end
-
-    hoverTween = am(hoverLight, 0.16, {
-        BackgroundTransparency = 0.84
-    }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
-    hoverTween:Play()
-end)
-
-ak.AddSignal(ay.UIElements.TabItem.MouseLeave, function()
-    if hoverTween then
-        hoverTween:Cancel()
-    end
-
-    hoverTween = am(hoverLight, 0.12, {
-        BackgroundTransparency = 1
-    }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-
-    hoverTween:Play()
-end)
+ak.AddSignal(ay.UIElements.TabItem.MouseButton1Click,function()
 if ap.Locked or ay.Locked then
 return
 end
