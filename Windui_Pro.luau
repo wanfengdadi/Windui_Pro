@@ -9335,32 +9335,6 @@ ap.Tabs[aw]=ay
 as:Display()
 
 if ar=="Dropdown"then
-local dropdownHighlight=ay.UIElements.TabItem:FindFirstChild("Highlight")
-if dropdownHighlight then
-dropdownHighlight.ImageTransparency=1
-end
-
-if not ay.Locked then
-ak.AddSignal(ay.UIElements.TabItem.MouseEnter,function()
-if ap.Locked or ay.Locked then
-return
-end
-if dropdownHighlight then
-am(dropdownHighlight,0.12,{
-ImageTransparency=0.78
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end)
-
-ak.AddSignal(ay.UIElements.TabItem.MouseLeave,function()
-if dropdownHighlight then
-am(dropdownHighlight,0.16,{
-ImageTransparency=1
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end)
-end
-
 ak.AddSignal(ay.UIElements.TabItem.MouseButton1Click,function()
 if ap.Locked or ay.Locked then
 return
