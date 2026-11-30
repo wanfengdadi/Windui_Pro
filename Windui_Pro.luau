@@ -14048,7 +14048,7 @@ function ao.OnChange(ap,aq)
 ao.OnChangeFunc=aq
 end
 
-function ao.SelectTab(ap, aq)
+function ao.SelectTab(ap,aq)
 	if not ao.Tabs[aq] then
 		return
 	end
@@ -14057,7 +14057,6 @@ function ao.SelectTab(ap, aq)
 		local previousTab = ao.SelectedTab
 		ao.SelectedTab = aq
 
-		-- ===== 共享的 tab 背景：从旧 tab 滑到新 tab =====
 		local sideBar = Window.UIElements.SideBar
 		local listFrame = sideBar and sideBar:FindFirstChild("Frame")
 		local highlight = ao.TabHighlight
@@ -14090,7 +14089,11 @@ function ao.SelectTab(ap, aq)
 
 			local function updateHighlight(animate)
 				local tab = ao.Tabs[ao.SelectedTab]
-				if not tab or not tab.UIElements or not tab.UIElements.Main or not tab.UIElements.Main.Parent then
+				if not tab or not tab.UIElements or not tab.UIElements.Main then
+					return
+				end
+				if not tab.UIElements.Main.Parent then
+					highlight.Visible = false
 					return
 				end
 				if listFrame.AbsoluteSize.X <= 0 then
@@ -14098,19 +14101,15 @@ function ao.SelectTab(ap, aq)
 				end
 
 				local main = tab.UIElements.Main
-				local scale = WindUI.UIScale or 1
+				local uiScale = Window.UIElements.Main:FindFirstChildOfClass("UIScale")
+				local scale = (uiScale and uiScale.Scale) or (WindUI.UIScaleObj and WindUI.UIScaleObj.Scale) or WindUI.UIScale or 1
 				local base = listFrame.Position
 				local x = (main.AbsolutePosition.X - listFrame.AbsolutePosition.X) / scale
 				local y = (main.AbsolutePosition.Y - listFrame.AbsolutePosition.Y) / scale
 				local w = main.AbsoluteSize.X / scale
 				local h = main.AbsoluteSize.Y / scale
 
-				local targetPosition = UDim2.new(
-					base.X.Scale,
-					base.X.Offset + x,
-					base.Y.Scale,
-					base.Y.Offset + y
-				)
+				local targetPosition = UDim2.new(base.X.Scale, base.X.Offset + x, base.Y.Scale, base.Y.Offset + y)
 				local targetSize = UDim2.fromOffset(w, h)
 
 				if ao.TabHighlightTween then
@@ -14197,26 +14196,132 @@ function ao.SelectTab(ap, aq)
 		ao.Tabs[aq].Selected = true
 
 		task.spawn(function()
-			for ar, as in next, ao.Containers do
-				as.AnchorPoint = Vector2.new(0, 0.05)
-				as.Visible = false
+			local target = ao.Containers[aq]
+			if not target then
+				return
 			end
-			if ao.Containers[aq] then
-				ao.Containers[aq].Visible = true
-				local tweenService = game:GetService("TweenService")
-				local tweenInfo = TweenInfo.new(0.15, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
-				local tween = tweenService:Create(ao.Containers[aq], tweenInfo, {
-					AnchorPoint = Vector2.new(0, 0),
-				})
-				tween:Play()
+
+			local old = previousTab and ao.Containers[previousTab] or nil
+			if old == target then
+				old = nil
+			end
+
+			ao.__slideToken = (ao.__slideToken or 0) + 1
+			local slideToken = ao.__slideToken
+
+			if ao.__slideTweens then
+				for _, tw in ipairs(ao.__slideTweens) do
+					pcall(function()
+						tw:Cancel()
+					end)
+				end
+			end
+			ao.__slideTweens = {}
+			ao.__pageBases = ao.__pageBases or {}
+
+			local function getBases(container)
+				local bases = ao.__pageBases[container]
+				if not bases then
+					bases = {}
+					ao.__pageBases[container] = bases
+				end
+
+				for _, child in ipairs(container:GetChildren()) do
+					if child:IsA("GuiObject") and bases[child] == nil then
+						bases[child] = UDim2.new(
+							0,
+							child.Position.X.Offset,
+							child.Position.Y.Scale,
+							child.Position.Y.Offset
+						)
+					end
+				end
+
+				return bases
+			end
+
+			local function applyOffset(container, dx, duration)
+				local bases = getBases(container)
+
+				for child, base in pairs(bases) do
+					if child.Parent then
+						local targetPos = UDim2.new(
+							base.X.Scale + dx,
+							base.X.Offset,
+							base.Y.Scale,
+							base.Y.Offset
+						)
+
+						if duration and duration > 0 then
+							local tw = game:GetService("TweenService"):Create(child, TweenInfo.new(
+								duration,
+								Enum.EasingStyle.Quint,
+								Enum.EasingDirection.Out
+							), {
+								Position = targetPos,
+							})
+							tw:Play()
+							table.insert(ao.__slideTweens, tw)
+						else
+							child.Position = targetPos
+						end
+					end
+				end
+			end
+
+			for _, container in next, ao.Containers do
+				container.Position = UDim2.new(0, 0, 0, 0)
+				container.AnchorPoint = Vector2.new(0, 0)
+				container.ClipsDescendants = true
+
+				if container ~= target and container ~= old then
+					container.Visible = false
+					applyOffset(container, 0, nil)
+				end
+			end
+
+			target.Visible = true
+			applyOffset(target, 0, nil)
+
+			if old then
+				old.Visible = true
+				applyOffset(old, 0, nil)
+			end
+
+			if not old then
+				applyOffset(target, 0, nil)
+			else
+				local directions = ao.SlideDirections or {}
+				local tabTitle = ao.Tabs[aq] and ao.Tabs[aq].Title
+				local direction = directions[tabTitle]
+
+				if direction ~= "left" and direction ~= "right" then
+					local forward = previousTab ~= nil and aq > previousTab
+					direction = forward and "left" or "right"
+				end
+
+				local movingRight = direction == "right"
+				local duration = ao.SlideTime or 0.55
+
+				applyOffset(target, movingRight and -1 or 1, nil)
+				applyOffset(target, 0, duration)
+				applyOffset(old, movingRight and 1 or -1, duration)
+
+				task.delay(duration + 0.02, function()
+					if ao.__slideToken ~= slideToken then
+						return
+					end
+
+					old.Visible = false
+					applyOffset(old, 0, nil)
+					applyOffset(target, 0, nil)
+				end)
 			end
 		end)
 
 		ao.OnChangeFunc(aq)
 	end
-end
-
-return ao end function a.ab()
+end function a.ab()
 
 local aa={}
 
