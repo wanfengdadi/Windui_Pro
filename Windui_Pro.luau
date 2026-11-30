@@ -14321,7 +14321,9 @@ function ao.SelectTab(ap,aq)
 
 		ao.OnChangeFunc(aq)
 	end
-end function a.ab()
+end
+
+return ao end function a.ab()
 
 local aa={}
 
