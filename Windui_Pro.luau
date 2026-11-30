@@ -2213,6 +2213,132 @@ Parent=p,
 })
 end
 
+-- Notification action buttons with the same mouse-following hover light as WindUI buttons.
+local notificationButtons
+if h.Buttons and #h.Buttons > 0 then
+notificationButtons=d("Frame",{
+Name="NotificationButtons",
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+Parent=p,
+},{
+d("UIListLayout",{
+FillDirection="Vertical",
+SortOrder="LayoutOrder",
+Padding=UDim.new(0,7),
+}),
+})
+
+for index,buttonData in ipairs(h.Buttons) do
+local buttonColor=buttonData.Color
+if typeof(buttonColor)=="string" then
+local ok,color=pcall(Color3.fromHex,buttonColor)
+buttonColor=ok and color or Color3.fromRGB(255,255,255)
+end
+if typeof(buttonColor)~="Color3" then
+buttonColor=Color3.fromRGB(255,255,255)
+end
+
+local actionButton=d("TextButton",{
+Name="NotificationActionButton",
+Size=UDim2.new(1,0,0,34),
+BackgroundColor3=Color3.fromRGB(255,255,255),
+BackgroundTransparency=0.93,
+AutoButtonColor=false,
+Text=buttonData.Title or ("Button "..index),
+TextSize=14,
+FontFace=Font.new(b.Font,Enum.FontWeight.SemiBold),
+TextColor3=Color3.fromRGB(245,245,245),
+TextXAlignment="Center",
+LayoutOrder=index,
+ClipsDescendants=true,
+Parent=notificationButtons,
+})
+
+d("UICorner",{
+CornerRadius=UDim.new(0,math.max(f.UICorner-6,8)),
+Parent=actionButton,
+})
+
+local hoverLight=d("Frame",{
+Name="HoverLight",
+Size=UDim2.new(1,0,1,0),
+BackgroundColor3=buttonColor,
+BackgroundTransparency=1,
+BorderSizePixel=0,
+Active=false,
+ZIndex=actionButton.ZIndex+1,
+Parent=actionButton,
+})
+
+d("UICorner",{
+CornerRadius=UDim.new(0,math.max(f.UICorner-6,8)),
+Parent=hoverLight,
+})
+
+local hoverGradient=d("UIGradient",{
+Name="HoverGradient",
+Rotation=0,
+Color=ColorSequence.new({
+ColorSequenceKeypoint.new(0,buttonColor),
+ColorSequenceKeypoint.new(0.5,Color3.new(1,1,1)),
+ColorSequenceKeypoint.new(1,buttonColor),
+}),
+Transparency=NumberSequence.new({
+NumberSequenceKeypoint.new(0,1),
+NumberSequenceKeypoint.new(0.35,0.72),
+NumberSequenceKeypoint.new(0.5,0.38),
+NumberSequenceKeypoint.new(0.65,0.72),
+NumberSequenceKeypoint.new(1,1),
+}),
+Offset=Vector2.new(0,0),
+Parent=hoverLight,
+})
+
+local hoverStroke=d("UIStroke",{
+Name="HoverStroke",
+Thickness=1,
+Transparency=1,
+Color=buttonColor,
+ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
+Parent=actionButton,
+})
+
+local function setButtonHover(visible)
+e(hoverLight,0.12,{
+BackgroundTransparency=visible and 0.88 or 1,
+}):Play()
+e(hoverStroke,0.12,{
+Transparency=visible and 0.55 or 1,
+}):Play()
+end
+
+b.AddSignal(actionButton.MouseEnter,function()
+setButtonHover(true)
+end)
+
+b.AddSignal(actionButton.MouseMoved,function(mouseX,mouseY)
+if not actionButton.Parent or actionButton.AbsoluteSize.X<=0 then
+return
+end
+local offsetX=((mouseX-actionButton.AbsolutePosition.X)/actionButton.AbsoluteSize.X)-0.5
+hoverGradient.Offset=Vector2.new(math.clamp(offsetX,-0.5,0.5),0)
+end)
+
+b.AddSignal(actionButton.MouseLeave,function()
+setButtonHover(false)
+hoverGradient.Offset=Vector2.new(0,0)
+end)
+
+b.AddSignal(actionButton.MouseButton1Click,function()
+if typeof(buttonData.Callback)=="function" then
+b.SafeCallback(buttonData.Callback)
+end
+end)
+end
+end
+
 local startX=isLeft and -2 or 2
 local startY=isTop and 0 or 1
 local anchorY=isTop and 0 or 1
