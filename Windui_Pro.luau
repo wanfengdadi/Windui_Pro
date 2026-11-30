@@ -1690,6 +1690,9 @@ table.insert(K,L:Connect(M))
 end
 
 bind(u.MouseEnter,function(C,D)
+if not y.Parent then
+return
+end
 B.Active=true
 local E=u.AbsoluteSize
 local F=u.AbsolutePosition
@@ -1701,9 +1704,24 @@ r.Tween(y,v.FadeIn or 0.14,{BackgroundTransparency=v.Transparency or 0},Enum.Eas
 end)
 
 bind(u.MouseLeave,function()
+if not y.Parent then
+return
+end
 B.Active=false
 r.Tween(y,v.FadeOut or 0.18,{BackgroundTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end)
+
+local entry=B
+entry.Frame=y
+entry.Destroy=function()
+for L,M in ipairs(K)do
+M:Disconnect()
+end
+if y and y.Parent then
+y:Destroy()
+end
+r.HoverLights[u]=nil
+end
 
 u.Destroying:Connect(function()
 for L,M in ipairs(K)do
@@ -1712,6 +1730,19 @@ end
 end)
 
 return y
+end
+
+function r.RemoveHoverLight(u)
+local v=r.HoverLights[u]
+if v and v.Destroy then
+v.Destroy()
+else
+r.HoverLights[u]=nil
+local y=u:FindFirstChild"WindUIHoverLight"
+if y then
+y:Destroy()
+end
+end
 end
 
 function r.NewRoundFrame(u,v,x,z,A,B)
@@ -8998,6 +9029,12 @@ Parent=ap.UIElements.Menu.Frame,
 })
 ap.UIElements.Indicator=ind
 
+ap.UIElements.HoverLight=ak.HoverLight(ap.UIElements.Menu.Frame,{
+Radius=aq.MenuCorner-aq.MenuPadding,
+ZIndex=0,
+Transparency=0,
+})
+
 ak.AddSignal(ap.UIElements.Menu.Frame.ScrollingFrame:GetPropertyChangedSignal"CanvasPosition",function()
 if ind.Visible and ap.CurrentSelectedTab and ap.CurrentSelectedTab.UIElements and ap.CurrentSelectedTab.UIElements.TabItem then
 local tY=ap.CurrentSelectedTab.UIElements.TabItem.AbsolutePosition.Y-ap.UIElements.Menu.Frame.AbsolutePosition.Y
@@ -9403,14 +9440,6 @@ FillDirection="Vertical",
 true
 )
 
-if not ay.Locked then
-ay.UIElements.HoverLight=ak.HoverLight(ay.UIElements.TabItem,{
-Radius=aq.MenuCorner-aq.MenuPadding,
-ZIndex=4,
-Transparency=0,
-})
-end
-
 if ay.Locked then
 ay.UIElements.TabItem.Frame.Title.TextLabel.TextTransparency=0.6
 if ay.UIElements.TabIcon then
@@ -9652,10 +9681,13 @@ end
 function as.Close(au)
 ap.Opened=false
 
-for _,tab in next,ap.Tabs do
-if tab.UIElements and tab.UIElements.HoverLight then
-tab.UIElements.HoverLight.BackgroundTransparency=1
+if ap.UIElements.HoverLight then
+ap.UIElements.HoverLight.BackgroundTransparency=1
 end
+
+local hover=ak.HoverLights[ap.UIElements.Menu.Frame]
+if hover then
+hover.Active=false
 end
 
 if ap.UIElements.Indicator then
@@ -9803,7 +9835,7 @@ Title=ap.Title,
 Desc=ap.Desc,
 Parent=ao.Parent,
 TextOffset=ap.Callback and ap.Width or 20,
-Hover=not ap.Callback and true or false,
+Hover=false,
 Tab=ao.Tab,
 Index=ao.Index,
 Window=ao.Window,
@@ -9823,6 +9855,8 @@ UDim2.new(1,ap.UIElements.Dropdown.Frame.Frame.TextLabel.Size.X.Offset-18-12-12,
 ap.UIElements.Dropdown.Size=UDim2.new(0,ap.Width,0,36)
 ap.UIElements.Dropdown.Position=UDim2.new(1,0,ao.Window.NewElements and 0 or 0.5,0)
 ap.UIElements.Dropdown.AnchorPoint=Vector2.new(1,ao.Window.NewElements and 0 or 0.5)
+
+af.RemoveHoverLight(ap.UIElements.Dropdown)
 
 
 
