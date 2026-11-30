@@ -14863,6 +14863,60 @@ end
 updateShadowColor()
 ai:OnThemeChange(updateShadowColor)
 
+local shadowTweenTokens={}
+local lastSearchCanvasY=0
+local lastScrollDirection=0
+local function setSearchShadowVisible(object,visible)
+if not object then return end
+shadowTweenTokens[object]=(shadowTweenTokens[object] or 0)+1
+local token=shadowTweenTokens[object]
+if visible then
+object.Visible=true
+al(object,0.2,{BackgroundTransparency=0},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+else
+local tw=al(object,0.2,{BackgroundTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+tw:Play()
+task.delay(0.21,function()
+if token==shadowTweenTokens[object] and object and object.Parent then
+object.Visible=false
+end
+end)
+end
+end
+
+local function updateSearchScrollEffects()
+if not as or not as.Parent then return end
+local canvasY=as.CanvasPosition.Y
+local maxY=math.max(0,as.AbsoluteCanvasSize.Y-as.AbsoluteSize.Y)
+local canScroll=maxY>2
+local atTop=canvasY<=2
+local atBottom=canvasY>=maxY-2
+local hasResults=as.Visible and as.AbsoluteSize.Y>0 and as.UIListLayout.AbsoluteContentSize.Y>0
+
+setSearchShadowVisible(topShadow,hasResults and canScroll and not atTop)
+setSearchShadowVisible(bottomShadow,hasResults and canScroll and not atBottom)
+
+local direction=canvasY>lastSearchCanvasY+0.5 and 1 or(canvasY<lastSearchCanvasY-0.5 and -1 or 0)
+if direction~=0 and direction~=lastScrollDirection then
+lastScrollDirection=direction
+for _,row in ipairs(as:GetChildren())do
+if row:IsA("TextButton")then
+local rowScale=row:FindFirstChild("SearchScrollScale")
+if not rowScale then
+rowScale=ak("UIScale",{Name="SearchScrollScale",Scale=1,Parent=row})
+end
+local targetScale=direction==1 and 0.965 or 1
+al(rowScale,0.24,{Scale=targetScale},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end
+end
+lastSearchCanvasY=canvasY
+end
+
+ai.AddSignal(as:GetPropertyChangedSignal("CanvasPosition"),updateSearchScrollEffects)
+ai.AddSignal(as:GetPropertyChangedSignal("AbsoluteCanvasSize"),updateSearchScrollEffects)
+ai.AddSignal(as:GetPropertyChangedSignal("AbsoluteSize"),updateSearchScrollEffects)
+
 local au=ak("CanvasGroup",{
 Size=UDim2.new(0,ap.Width,0,0),
 AutomaticSize="Y",
@@ -15027,11 +15081,42 @@ Size=UDim2.new(1,0,0,targetH),
 local itemScale=ak("UIScale",{Scale=0.9,Parent=aB})
 al(itemScale,0.28,{Scale=1},Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
 
+local hoverGlow=ak("Frame",{
+Name="SearchHoverGlow",
+Size=UDim2.new(1,0,1,0),
+BackgroundColor3=Color3.fromRGB(255,255,255),
+BackgroundTransparency=1,
+BorderSizePixel=0,
+ZIndex=1,
+Active=false,
+Parent=aB.Main,
+},{
+ak("UICorner",{CornerRadius=UDim.new(0,ap.Radius-11)}),
+ak("UIGradient",{
+Rotation=0,
+Transparency=NumberSequence.new{
+NumberSequenceKeypoint.new(0,1),
+NumberSequenceKeypoint.new(0.5,0.88),
+NumberSequenceKeypoint.new(1,1),
+},
+}),
+})
+local hoverStroke=ak("UIStroke",{
+Color=Color3.fromRGB(255,255,255),
+Transparency=1,
+Thickness=1,
+Parent=aB.Main,
+})
+
 ai.AddSignal(aB.Main.MouseEnter,function()
-al(aB.Main,0.04,{ImageTransparency=0.95}):Play()
+al(aB.Main,0.12,{ImageTransparency=0.94},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+al(hoverGlow,0.14,{BackgroundTransparency=0.94},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+al(hoverStroke,0.14,{Transparency=0.88},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end)
-ai.AddSignal(aB.Main.InputEnded,function()
-al(aB.Main,0.08,{ImageTransparency=1}):Play()
+ai.AddSignal(aB.Main.MouseLeave,function()
+al(aB.Main,0.16,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+al(hoverGlow,0.16,{BackgroundTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+al(hoverStroke,0.16,{Transparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end)
 ai.AddSignal(aB.Main.MouseButton1Click,function()
 if aA then
@@ -15159,8 +15244,8 @@ local ax=Search(aw)
 
 as.Visible=true
 at.Frame.Results.Frame.Visible=true
-topShadow.Visible=true
-bottomShadow.Visible=true
+topShadow.Visible=false
+bottomShadow.Visible=false
 for ay,az in next,as:GetChildren()do
 if az.ClassName~="UIListLayout"and az.ClassName~="UIPadding"then
 az:Destroy()
@@ -15213,8 +15298,8 @@ Parent=as,
 Name="NotFound",
 })
 else
-topShadow.Visible=false
-bottomShadow.Visible=false
+setSearchShadowVisible(topShadow,false)
+setSearchShadowVisible(bottomShadow,false)
 al(as,0.22,{Size=UDim2.new(1,0,0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 task.delay(0.22,function()
 if aq.Text==""then
@@ -15223,6 +15308,7 @@ at.Frame.Results.Frame.Visible=false
 end
 end)
 end
+task.defer(updateSearchScrollEffects)
 end
 
 ai.AddSignal(aq:GetPropertyChangedSignal"Text",function()
