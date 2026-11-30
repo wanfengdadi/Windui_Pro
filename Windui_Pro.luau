@@ -2213,132 +2213,6 @@ Parent=p,
 })
 end
 
--- Notification action buttons with the same mouse-following hover light as WindUI buttons.
-local notificationButtons
-if h.Buttons and #h.Buttons > 0 then
-notificationButtons=d("Frame",{
-Name="NotificationButtons",
-Size=UDim2.new(1,0,0,0),
-AutomaticSize="Y",
-BackgroundTransparency=1,
-Parent=p,
-},{
-d("UIListLayout",{
-FillDirection="Vertical",
-SortOrder="LayoutOrder",
-Padding=UDim.new(0,7),
-}),
-})
-
-for index,buttonData in ipairs(h.Buttons) do
-local buttonColor=buttonData.Color
-if typeof(buttonColor)=="string" then
-local ok,color=pcall(Color3.fromHex,buttonColor)
-buttonColor=ok and color or Color3.fromRGB(255,255,255)
-end
-if typeof(buttonColor)~="Color3" then
-buttonColor=Color3.fromRGB(255,255,255)
-end
-
-local actionButton=d("TextButton",{
-Name="NotificationActionButton",
-Size=UDim2.new(1,0,0,34),
-BackgroundColor3=Color3.fromRGB(255,255,255),
-BackgroundTransparency=0.93,
-AutoButtonColor=false,
-Text=buttonData.Title or ("Button "..index),
-TextSize=14,
-FontFace=Font.new(b.Font,Enum.FontWeight.SemiBold),
-TextColor3=Color3.fromRGB(245,245,245),
-TextXAlignment="Center",
-LayoutOrder=index,
-ClipsDescendants=true,
-Parent=notificationButtons,
-})
-
-d("UICorner",{
-CornerRadius=UDim.new(0,math.max(f.UICorner-6,8)),
-Parent=actionButton,
-})
-
-local hoverLight=d("Frame",{
-Name="HoverLight",
-Size=UDim2.new(1,0,1,0),
-BackgroundColor3=buttonColor,
-BackgroundTransparency=1,
-BorderSizePixel=0,
-Active=false,
-ZIndex=actionButton.ZIndex+1,
-Parent=actionButton,
-})
-
-d("UICorner",{
-CornerRadius=UDim.new(0,math.max(f.UICorner-6,8)),
-Parent=hoverLight,
-})
-
-local hoverGradient=d("UIGradient",{
-Name="HoverGradient",
-Rotation=0,
-Color=ColorSequence.new({
-ColorSequenceKeypoint.new(0,buttonColor),
-ColorSequenceKeypoint.new(0.5,Color3.new(1,1,1)),
-ColorSequenceKeypoint.new(1,buttonColor),
-}),
-Transparency=NumberSequence.new({
-NumberSequenceKeypoint.new(0,1),
-NumberSequenceKeypoint.new(0.35,0.72),
-NumberSequenceKeypoint.new(0.5,0.38),
-NumberSequenceKeypoint.new(0.65,0.72),
-NumberSequenceKeypoint.new(1,1),
-}),
-Offset=Vector2.new(0,0),
-Parent=hoverLight,
-})
-
-local hoverStroke=d("UIStroke",{
-Name="HoverStroke",
-Thickness=1,
-Transparency=1,
-Color=buttonColor,
-ApplyStrokeMode=Enum.ApplyStrokeMode.Border,
-Parent=actionButton,
-})
-
-local function setButtonHover(visible)
-e(hoverLight,0.12,{
-BackgroundTransparency=visible and 0.88 or 1,
-}):Play()
-e(hoverStroke,0.12,{
-Transparency=visible and 0.55 or 1,
-}):Play()
-end
-
-b.AddSignal(actionButton.MouseEnter,function()
-setButtonHover(true)
-end)
-
-b.AddSignal(actionButton.MouseMoved,function(mouseX,mouseY)
-if not actionButton.Parent or actionButton.AbsoluteSize.X<=0 then
-return
-end
-local offsetX=((mouseX-actionButton.AbsolutePosition.X)/actionButton.AbsoluteSize.X)-0.5
-hoverGradient.Offset=Vector2.new(math.clamp(offsetX,-0.5,0.5),0)
-end)
-
-b.AddSignal(actionButton.MouseLeave,function()
-setButtonHover(false)
-hoverGradient.Offset=Vector2.new(0,0)
-end)
-
-b.AddSignal(actionButton.MouseButton1Click,function()
-if typeof(buttonData.Callback)=="function" then
-b.SafeCallback(buttonData.Callback)
-end
-end)
-end
-end
-
 local startX=isLeft and -2 or 2
 local startY=isTop and 0 or 1
 local anchorY=isTop and 0 or 1
@@ -14863,60 +14737,6 @@ end
 updateShadowColor()
 ai:OnThemeChange(updateShadowColor)
 
-local shadowTweenTokens={}
-local lastSearchCanvasY=0
-local lastScrollDirection=0
-local function setSearchShadowVisible(object,visible)
-if not object then return end
-shadowTweenTokens[object]=(shadowTweenTokens[object] or 0)+1
-local token=shadowTweenTokens[object]
-if visible then
-object.Visible=true
-al(object,0.2,{BackgroundTransparency=0},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-else
-local tw=al(object,0.2,{BackgroundTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
-tw:Play()
-task.delay(0.21,function()
-if token==shadowTweenTokens[object] and object and object.Parent then
-object.Visible=false
-end
-end)
-end
-end
-
-local function updateSearchScrollEffects()
-if not as or not as.Parent then return end
-local canvasY=as.CanvasPosition.Y
-local maxY=math.max(0,as.AbsoluteCanvasSize.Y-as.AbsoluteSize.Y)
-local canScroll=maxY>2
-local atTop=canvasY<=2
-local atBottom=canvasY>=maxY-2
-local hasResults=as.Visible and as.AbsoluteSize.Y>0 and as.UIListLayout.AbsoluteContentSize.Y>0
-
-setSearchShadowVisible(topShadow,hasResults and canScroll and not atTop)
-setSearchShadowVisible(bottomShadow,hasResults and canScroll and not atBottom)
-
-local direction=canvasY>lastSearchCanvasY+0.5 and 1 or(canvasY<lastSearchCanvasY-0.5 and -1 or 0)
-if direction~=0 and direction~=lastScrollDirection then
-lastScrollDirection=direction
-for _,row in ipairs(as:GetChildren())do
-if row:IsA("TextButton")then
-local rowScale=row:FindFirstChild("SearchScrollScale")
-if not rowScale then
-rowScale=ak("UIScale",{Name="SearchScrollScale",Scale=1,Parent=row})
-end
-local targetScale=direction==1 and 0.965 or 1
-al(rowScale,0.24,{Scale=targetScale},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end
-end
-lastSearchCanvasY=canvasY
-end
-
-ai.AddSignal(as:GetPropertyChangedSignal("CanvasPosition"),updateSearchScrollEffects)
-ai.AddSignal(as:GetPropertyChangedSignal("AbsoluteCanvasSize"),updateSearchScrollEffects)
-ai.AddSignal(as:GetPropertyChangedSignal("AbsoluteSize"),updateSearchScrollEffects)
-
 local au=ak("CanvasGroup",{
 Size=UDim2.new(0,ap.Width,0,0),
 AutomaticSize="Y",
@@ -15081,42 +14901,11 @@ Size=UDim2.new(1,0,0,targetH),
 local itemScale=ak("UIScale",{Scale=0.9,Parent=aB})
 al(itemScale,0.28,{Scale=1},Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
 
-local hoverGlow=ak("Frame",{
-Name="SearchHoverGlow",
-Size=UDim2.new(1,0,1,0),
-BackgroundColor3=Color3.fromRGB(255,255,255),
-BackgroundTransparency=1,
-BorderSizePixel=0,
-ZIndex=1,
-Active=false,
-Parent=aB.Main,
-},{
-ak("UICorner",{CornerRadius=UDim.new(0,ap.Radius-11)}),
-ak("UIGradient",{
-Rotation=0,
-Transparency=NumberSequence.new{
-NumberSequenceKeypoint.new(0,1),
-NumberSequenceKeypoint.new(0.5,0.88),
-NumberSequenceKeypoint.new(1,1),
-},
-}),
-})
-local hoverStroke=ak("UIStroke",{
-Color=Color3.fromRGB(255,255,255),
-Transparency=1,
-Thickness=1,
-Parent=aB.Main,
-})
-
 ai.AddSignal(aB.Main.MouseEnter,function()
-al(aB.Main,0.12,{ImageTransparency=0.94},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-al(hoverGlow,0.14,{BackgroundTransparency=0.94},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-al(hoverStroke,0.14,{Transparency=0.88},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+al(aB.Main,0.04,{ImageTransparency=0.95}):Play()
 end)
-ai.AddSignal(aB.Main.MouseLeave,function()
-al(aB.Main,0.16,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-al(hoverGlow,0.16,{BackgroundTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-al(hoverStroke,0.16,{Transparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ai.AddSignal(aB.Main.InputEnded,function()
+al(aB.Main,0.08,{ImageTransparency=1}):Play()
 end)
 ai.AddSignal(aB.Main.MouseButton1Click,function()
 if aA then
@@ -15244,8 +15033,8 @@ local ax=Search(aw)
 
 as.Visible=true
 at.Frame.Results.Frame.Visible=true
-topShadow.Visible=false
-bottomShadow.Visible=false
+topShadow.Visible=true
+bottomShadow.Visible=true
 for ay,az in next,as:GetChildren()do
 if az.ClassName~="UIListLayout"and az.ClassName~="UIPadding"then
 az:Destroy()
@@ -15298,8 +15087,8 @@ Parent=as,
 Name="NotFound",
 })
 else
-setSearchShadowVisible(topShadow,false)
-setSearchShadowVisible(bottomShadow,false)
+topShadow.Visible=false
+bottomShadow.Visible=false
 al(as,0.22,{Size=UDim2.new(1,0,0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 task.delay(0.22,function()
 if aq.Text==""then
@@ -15308,7 +15097,6 @@ at.Frame.Results.Frame.Visible=false
 end
 end)
 end
-task.defer(updateSearchScrollEffects)
 end
 
 ai.AddSignal(aq:GetPropertyChangedSignal"Text",function()
