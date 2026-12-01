@@ -8911,6 +8911,74 @@ Parent=ap.UIElements.Menu.Frame,
 })
 ap.UIElements.Indicator=ind
 
+local light=ak.NewRoundFrame(aq.MenuCorner-aq.MenuPadding,"Squircle",{
+Name="HoverLight",
+Size=UDim2.new(0,64,0,26),
+AnchorPoint=Vector2.new(0.5,0.5),
+Position=UDim2.new(0,32,0,13),
+ImageTransparency=1,
+Active=false,
+ZIndex=3,
+ThemeTag={ImageColor3="Text"},
+},{
+al("UIGradient",{
+Name="HoverGradient",
+Color=ColorSequence.new{
+ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),
+ColorSequenceKeypoint.new(0.5,Color3.new(1,1,1)),
+ColorSequenceKeypoint.new(1,Color3.new(1,1,1)),
+},
+Transparency=NumberSequence.new{
+NumberSequenceKeypoint.new(0,1),
+NumberSequenceKeypoint.new(0.25,0.9),
+NumberSequenceKeypoint.new(0.5,0.3),
+NumberSequenceKeypoint.new(0.75,0.9),
+NumberSequenceKeypoint.new(1,1),
+},
+}),
+})
+light.Parent=ap.UIElements.Menu.Frame
+
+local hoverLightOn=false
+
+ak.AddSignal(ap.UIElements.Menu:GetPropertyChangedSignal"Visible",function()
+if not ap.UIElements.Menu.Visible then
+hoverLightOn=false
+light.ImageTransparency=1
+end
+end)
+
+ak.AddSignal(af.InputChanged,function(input)
+if input.UserInputType~=Enum.UserInputType.MouseMovement and input.UserInputType~=Enum.UserInputType.Touch then
+return
+end
+if not ap.Opened then
+if hoverLightOn then
+hoverLightOn=false
+am(light,0.18,{ImageTransparency=1}):Play()
+end
+return
+end
+local frame=ap.UIElements.Menu.Frame
+local origin=frame.AbsolutePosition
+local area=frame.AbsoluteSize
+local x=input.Position.X-origin.X
+local y=input.Position.Y-origin.Y
+local inside=x>=0 and x<=area.X and y>=0 and y<=area.Y
+if inside then
+light.Position=UDim2.new(
+0,
+math.clamp(x,32,math.max(area.X-32,32)),
+0,
+math.clamp(y,13,math.max(area.Y-13,13))
+)
+end
+if inside~=hoverLightOn then
+hoverLightOn=inside
+am(light,inside and 0.12 or 0.18,{ImageTransparency=inside and 0.9 or 1}):Play()
+end
+end)
+
 ak.AddSignal(ap.UIElements.Menu.Frame.ScrollingFrame:GetPropertyChangedSignal"CanvasPosition",function()
 if ind.Visible and ap.CurrentSelectedTab and ap.CurrentSelectedTab.UIElements and ap.CurrentSelectedTab.UIElements.TabItem then
 local tY=ap.CurrentSelectedTab.UIElements.TabItem.AbsolutePosition.Y-ap.UIElements.Menu.Frame.AbsolutePosition.Y
