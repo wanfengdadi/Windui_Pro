@@ -18168,24 +18168,21 @@ return h
 end
 
 
--- ===== EICKP Center Notice =====
--- 已内置在 WindUI 源码末尾，依赖上面已经定义好的 aa（WindUI）
+-- ===== EICKP Center Notice (inside the window) =====
+-- 小尺寸、UI 内顶部中间、长按出菜单
 
 local CenterNotice = {}
 CenterNotice.__index = CenterNotice
 
 local WUI = aa
-
 local Creator = WUI.Creator
 local TweenService = game:GetService("TweenService")
 
 local CONFIG = {
 	Title = "EICKP",
-	Content = "按住这条通知查看操作。",
-	Width = 380,
-	Height = 100,
-	MenuWidth = 150,
-	MenuHeight = 80,
+	Content = "按住查看操作",
+	Width = 250,
+	Height = 46,
 	AutoShow = true,
 }
 
@@ -18193,15 +18190,14 @@ local FLAG_FOLDER = "EICKP_Workplace"
 local FLAG_FILE = FLAG_FOLDER .. "/center_notice_off.txt"
 
 local STATE = {
-	built = false,
+	attached = false,
+	win = nil,
 	shown = false,
 	menuOpen = false,
 	startClock = 0,
 	timeToken = 0,
 	hideToken = 0,
 }
-
-local gui, backdrop, group, card, titleLabel, contentLabel, timeLabel, menu
 
 local function hasFileAPI()
 	return type(isfile) == "function" and type(writefile) == "function"
@@ -18233,20 +18229,6 @@ local function setPermanentlyHidden()
 	end)
 end
 
-local function getParent()
-	if gethui then
-		local ok, hui = pcall(gethui)
-		if ok and hui then
-			return hui
-		end
-	end
-	if WUI.ScreenGui and WUI.ScreenGui.Parent then
-		return WUI.ScreenGui.Parent
-	end
-	local player = game:GetService("Players").LocalPlayer
-	return player:WaitForChild("PlayerGui")
-end
-
 local function tween(obj, duration, props, style, direction)
 	return TweenService:Create(obj, TweenInfo.new(
 		duration,
@@ -18255,272 +18237,230 @@ local function tween(obj, duration, props, style, direction)
 	), props)
 end
 
-local function makeMenuButton(text, order, callback)
-	local btn = Creator.New("TextButton", {
-		Name = text,
-		Size = UDim2.new(1, 0, 0, 32),
-		BackgroundTransparency = 0.94,
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		AutoButtonColor = false,
-		Text = text,
-		TextSize = 14,
-		TextTransparency = 0,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
-		ThemeTag = {
-			BackgroundColor3 = "Text",
-			TextColor3 = "Text",
-		},
-		LayoutOrder = order,
-		ZIndex = 51,
-		Parent = menu,
-	}, {
-		Creator.New("UICorner", {
-			CornerRadius = UDim.new(0, 8),
-		}),
-	})
-
-	btn.MouseEnter:Connect(function()
-		tween(btn, 0.12, { BackgroundTransparency = 0.88 }):Play()
-	end)
-	btn.MouseLeave:Connect(function()
-		tween(btn, 0.12, { BackgroundTransparency = 0.94 }):Play()
-	end)
-	btn.MouseButton1Click:Connect(callback)
-
-	return btn
-end
-
-local function closeMenu()
-	if not STATE.menuOpen then
-		return
+function CenterNotice:Attach(win)
+	win = win or WUI.Window
+	if not win then
+		return false
 	end
-	STATE.menuOpen = false
-
-	tween(menu, 0.2, {
-		Size = UDim2.fromOffset(CONFIG.MenuWidth, 0),
-	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-
-	if backdrop then
-		backdrop.Active = false
-		tween(backdrop, 0.25, { BackgroundTransparency = 1 }):Play()
+	if STATE.win == win and STATE.holder and STATE.holder.Parent then
+		return true
 	end
 
-	task.delay(0.22, function()
-		if not STATE.menuOpen and menu then
-			menu.Visible = false
-		end
-	end)
-end
-
-local function openMenu()
-	if STATE.menuOpen or not menu then
-		return
-	end
-	STATE.menuOpen = true
-
-	menu.Visible = true
-	menu.Size = UDim2.fromOffset(CONFIG.MenuWidth, 0)
-
-	tween(menu, 0.28, {
-		Size = UDim2.fromOffset(CONFIG.MenuWidth, CONFIG.MenuHeight),
-	}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
-
-	if backdrop then
-		backdrop.Active = true
-		tween(backdrop, 0.3, { BackgroundTransparency = 0.55 }):Play()
-	end
-end
-
-local function hideNotice(permanent)
-	if permanent then
-		setPermanentlyHidden()
+	local mainBar = win.UIElements and win.UIElements.MainBar
+	if not mainBar then
+		return false
 	end
 
-	STATE.shown = false
-	STATE.menuOpen = false
+	STATE.win = win
 
-	if menu then
-		menu.Visible = false
-	end
-
-	if backdrop then
-		backdrop.Active = false
-		tween(backdrop, 0.3, { BackgroundTransparency = 1 }):Play()
-	end
-
-	if group then
-		tween(group, 0.32, {
-			Position = UDim2.new(0.5, 0, 0.5, -40),
-			GroupTransparency = 1,
-		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-	end
-
-	STATE.hideToken = STATE.hideToken + 1
-	local token = STATE.hideToken
-
-	task.delay(0.34, function()
-		if gui and token == STATE.hideToken and not STATE.shown then
-			gui.Enabled = false
-		end
-	end)
-end
-
-local function build()
-	if STATE.built then
-		return
-	end
-	STATE.built = true
-
-	gui = Creator.New("ScreenGui", {
-		Name = "EICKP_CenterNotice",
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		DisplayOrder = 999999,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		Parent = getParent(),
-	})
-
-	if protectgui then
-		pcall(protectgui, gui)
-	end
-
-	backdrop = Creator.New("Frame", {
-		Name = "Backdrop",
+	local dim = Creator.New("Frame", {
+		Name = "EICKP_CenterNoticeDim",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Active = false,
-		ZIndex = 10,
-		Parent = gui,
-	})
-
-	group = Creator.New("CanvasGroup", {
-		Name = "Group",
-		Size = UDim2.fromOffset(CONFIG.Width, CONFIG.Height),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		BackgroundTransparency = 1,
-		GroupTransparency = 1,
 		Visible = false,
-		ZIndex = 20,
-		Parent = gui,
+		ZIndex = 400,
+		Parent = mainBar,
 	})
+	STATE.dim = dim
 
-	card = Creator.NewRoundFrame(18, "Squircle", {
-		Name = "Card",
-		Size = UDim2.fromOffset(CONFIG.Width, CONFIG.Height),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Parent = group,
-		ImageTransparency = 0.05,
-		ThemeTag = {
-			ImageColor3 = "Notification",
-		},
-	})
-
-	Creator.NewRoundFrame(18, "Squircle", {
-		Name = "Inner",
-		Size = UDim2.fromScale(1, 1),
-		ZIndex = 1,
-		ThemeTag = {
-			ImageColor3 = "Notification2",
-			ImageTransparency = "Notification2Transparency",
-		},
-		Parent = card,
-	})
-
-	titleLabel = Creator.New("TextLabel", {
-		Name = "Title",
-		Size = UDim2.new(1, -90, 0, 22),
-		Position = UDim2.fromOffset(16, 12),
+	local holder = Creator.New("Frame", {
+		Name = "EICKP_CenterNotice",
+		Size = UDim2.fromOffset(CONFIG.Width, 0),
+		Position = UDim2.new(0.5, 0, 0, 8),
+		AnchorPoint = Vector2.new(0.5, 0),
 		BackgroundTransparency = 1,
-		Text = CONFIG.Title,
-		TextSize = 17,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
-		ThemeTag = { TextColor3 = "NotificationTitle" },
-		ZIndex = 2,
-		Parent = card,
-	})
-
-	timeLabel = Creator.New("TextLabel", {
-		Name = "Time",
-		Size = UDim2.new(0, 60, 0, 18),
-		Position = UDim2.new(1, -16, 0, 16),
-		AnchorPoint = Vector2.new(1, 0),
-		BackgroundTransparency = 1,
-		Text = "now",
-		TextSize = 13,
-		TextTransparency = 0.4,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
-		ThemeTag = { TextColor3 = "NotificationContent" },
-		ZIndex = 2,
-		Parent = card,
-	})
-
-	contentLabel = Creator.New("TextLabel", {
-		Name = "Content",
-		Size = UDim2.new(1, -32, 0, 0),
-		Position = UDim2.fromOffset(16, 42),
-		BackgroundTransparency = 1,
-		Text = CONFIG.Content,
-		TextSize = 14,
-		TextTransparency = 0.3,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextWrapped = true,
 		AutomaticSize = Enum.AutomaticSize.Y,
-		FontFace = Font.new(Creator.Font, Enum.FontWeight.Regular),
-		ThemeTag = { TextColor3 = "NotificationContent" },
-		ZIndex = 2,
-		Parent = card,
-	})
-
-	local overlay = Creator.New("TextButton", {
-		Name = "HoldArea",
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		Text = "",
-		AutoButtonColor = false,
-		ZIndex = 4,
-		Parent = card,
-	})
-
-	menu = Creator.NewRoundFrame(12, "Squircle", {
-		Name = "Menu",
-		Size = UDim2.fromOffset(CONFIG.MenuWidth, 0),
-		Position = UDim2.new(0, 16, 1, 8),
-		ClipsDescendants = true,
 		Visible = false,
-		ZIndex = 50,
-		ThemeTag = { ImageColor3 = "DropdownBackground" },
-		Parent = card,
+		ZIndex = 500,
+		Parent = mainBar,
 	}, {
-		Creator.New("UIPadding", {
-			PaddingTop = UDim.new(0, 6),
-			PaddingLeft = UDim.new(0, 6),
-			PaddingRight = UDim.new(0, 6),
-			PaddingBottom = UDim.new(0, 6),
-		}),
 		Creator.New("UIListLayout", {
 			FillDirection = Enum.FillDirection.Vertical,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			SortOrder = Enum.SortOrder.LayoutOrder,
 			Padding = UDim.new(0, 4),
 		}),
 	})
+	STATE.holder = holder
 
-	makeMenuButton("关闭", 1, function()
-		hideNotice(false)
+	local card = Creator.New("TextButton", {
+		Name = "Card",
+		Size = UDim2.new(1, 0, 0, CONFIG.Height),
+		BackgroundTransparency = 0.05,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		AutoButtonColor = false,
+		Text = "",
+		ThemeTag = { BackgroundColor3 = "Notification" },
+		LayoutOrder = 1,
+		ZIndex = 501,
+		Parent = holder,
+	}, {
+		Creator.New("UICorner", {
+			CornerRadius = UDim.new(0, 14),
+		}),
+	})
+	STATE.card = card
+
+	local title = Creator.New("TextLabel", {
+		Name = "Title",
+		Size = UDim2.new(1, -64, 0, 16),
+		Position = UDim2.fromOffset(10, 7),
+		BackgroundTransparency = 1,
+		Text = CONFIG.Title,
+		TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		FontFace = Font.new(Creator.Font, Enum.FontWeight.SemiBold),
+		ThemeTag = { TextColor3 = "NotificationTitle" },
+		ZIndex = 502,
+		Parent = card,
+	})
+	STATE.title = title
+
+	local time = Creator.New("TextLabel", {
+		Name = "Time",
+		Size = UDim2.new(0, 44, 0, 14),
+		Position = UDim2.new(1, -10, 0, 8),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
+		Text = "now",
+		TextSize = 11,
+		TextTransparency = 0.4,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
+		ThemeTag = { TextColor3 = "NotificationContent" },
+		ZIndex = 502,
+		Parent = card,
+	})
+	STATE.time = time
+
+	local content = Creator.New("TextLabel", {
+		Name = "Content",
+		Size = UDim2.new(1, -20, 0, 14),
+		Position = UDim2.fromOffset(10, 24),
+		BackgroundTransparency = 1,
+		Text = CONFIG.Content,
+		TextSize = 11,
+		TextTransparency = 0.4,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+		FontFace = Font.new(Creator.Font, Enum.FontWeight.Regular),
+		ThemeTag = { TextColor3 = "NotificationContent" },
+		ZIndex = 502,
+		Parent = card,
+	})
+	STATE.content = content
+
+	local menuHolder = Creator.New("Frame", {
+		Name = "MenuHolder",
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		BackgroundTransparency = 1,
+		Visible = false,
+		LayoutOrder = 2,
+		ZIndex = 502,
+		Parent = holder,
+	})
+	STATE.menuHolder = menuHolder
+
+	local menu = Creator.NewRoundFrame(10, "Squircle", {
+		Name = "Menu",
+		Size = UDim2.fromOffset(130, 0),
+		Position = UDim2.fromOffset(0, 0),
+		ClipsDescendants = true,
+		Visible = false,
+		ThemeTag = { ImageColor3 = "DropdownBackground" },
+		ZIndex = 503,
+		Parent = menuHolder,
+	}, {
+		Creator.New("UIPadding", {
+			PaddingTop = UDim.new(0, 4),
+			PaddingLeft = UDim.new(0, 4),
+			PaddingRight = UDim.new(0, 4),
+			PaddingBottom = UDim.new(0, 4),
+		}),
+		Creator.New("UIListLayout", {
+			FillDirection = Enum.FillDirection.Vertical,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 2),
+		}),
+	})
+	STATE.menu = menu
+
+	local function closeMenu()
+		if not STATE.menuOpen then
+			return
+		end
+		STATE.menuOpen = false
+		tween(menu, 0.18, { Size = UDim2.fromOffset(130, 0) }):Play()
+		dim.Active = false
+		tween(dim, 0.22, { BackgroundTransparency = 1 }):Play()
+		task.delay(0.2, function()
+			if not STATE.menuOpen then
+				menu.Visible = false
+				menuHolder.Visible = false
+				dim.Visible = false
+			end
+		end)
+	end
+
+	local function openMenu()
+		if STATE.menuOpen then
+			return
+		end
+		STATE.menuOpen = true
+		menuHolder.Visible = true
+		menu.Visible = true
+		menu.Size = UDim2.fromOffset(130, 0)
+		tween(menu, 0.26, {
+			Size = UDim2.fromOffset(130, 64),
+		}, Enum.EasingStyle.Back, Enum.EasingDirection.Out):Play()
+
+		dim.Visible = true
+		dim.Active = true
+		tween(dim, 0.25, { BackgroundTransparency = 0.55 }):Play()
+	end
+
+	local function makeButton(text, order, callback)
+		local btn = Creator.New("TextButton", {
+			Name = text,
+			Size = UDim2.new(1, 0, 0, 27),
+			BackgroundTransparency = 0.93,
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			AutoButtonColor = false,
+			Text = text,
+			TextSize = 12,
+			FontFace = Font.new(Creator.Font, Enum.FontWeight.Medium),
+			ThemeTag = { BackgroundColor3 = "Text", TextColor3 = "Text" },
+			LayoutOrder = order,
+			ZIndex = 504,
+			Parent = menu,
+		}, {
+			Creator.New("UICorner", { CornerRadius = UDim.new(0, 7) }),
+		})
+		btn.MouseEnter:Connect(function()
+			tween(btn, 0.1, { BackgroundTransparency = 0.86 }):Play()
+		end)
+		btn.MouseLeave:Connect(function()
+			tween(btn, 0.1, { BackgroundTransparency = 0.93 }):Play()
+		end)
+		btn.MouseButton1Click:Connect(callback)
+		return btn
+	end
+
+	makeButton("关闭", 1, function()
+		CenterNotice:Hide()
 	end)
 
-	makeMenuButton("不显示", 2, function()
-		hideNotice(true)
+	makeButton("不显示", 2, function()
+		setPermanentlyHidden()
+		CenterNotice:Hide()
 	end)
 
-	backdrop.InputBegan:Connect(function(input)
+	dim.InputBegan:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
 			closeMenu()
@@ -18530,84 +18470,80 @@ local function build()
 	local holding = false
 	local holdToken = 0
 
-	overlay.InputBegan:Connect(function(input)
+	card.InputBegan:Connect(function(input)
 		if input.UserInputType ~= Enum.UserInputType.MouseButton1
 			and input.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
-
 		holding = true
 		holdToken = holdToken + 1
 		local token = holdToken
-
-		task.delay(0.55, function()
+		task.delay(0.45, function()
 			if holding and token == holdToken and not STATE.menuOpen then
 				openMenu()
 			end
 		end)
 	end)
 
-	overlay.InputEnded:Connect(function(input)
+	card.InputEnded:Connect(function(input)
 		if input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch then
 			holding = false
 			holdToken = holdToken + 1
 		end
 	end)
+
+	STATE.attached = true
+	return true
 end
 
 function CenterNotice:Show(cfg, force)
 	cfg = cfg or {}
-
 	if not force and isPermanentlyHidden() then
 		return false
 	end
-
-	build()
-
-	if gui then
-		gui.Enabled = true
+	if not STATE.holder or not STATE.holder.Parent then
+		if not CenterNotice:Attach(WUI.Window) then
+			return false
+		end
 	end
 
-	titleLabel.Text = cfg.Title or CONFIG.Title
-	contentLabel.Text = cfg.Content or CONFIG.Content
+	STATE.title.Text = cfg.Title or CONFIG.Title
+	STATE.content.Text = cfg.Content or CONFIG.Content
 
 	STATE.shown = true
 	STATE.menuOpen = false
-	STATE.hideToken = STATE.hideToken + 1
 	STATE.startClock = os.clock()
 	STATE.timeToken = STATE.timeToken + 1
 	local token = STATE.timeToken
 
-	timeLabel.Text = "now"
-	timeLabel.TextTransparency = 0.4
+	STATE.time.Text = "now"
+	STATE.time.TextTransparency = 0.4
 
-	menu.Visible = false
-	menu.Size = UDim2.fromOffset(CONFIG.MenuWidth, 0)
+	STATE.menu.Visible = false
+	STATE.menu.Size = UDim2.fromOffset(130, 0)
+	STATE.menuHolder.Visible = false
 
-	backdrop.Active = false
-	backdrop.BackgroundTransparency = 1
+	STATE.dim.Visible = false
+	STATE.dim.Active = false
+	STATE.dim.BackgroundTransparency = 1
 
-	group.Visible = true
-	group.GroupTransparency = 1
-	group.Position = UDim2.new(0.5, 0, 0.5, 16)
+	STATE.holder.Visible = true
+	STATE.holder.Position = UDim2.new(0.5, 0, 0, -16)
 
-	tween(group, 0.42, {
-		Position = UDim2.new(0.5, 0, 0.5, 0),
-		GroupTransparency = 0,
-	}, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out):Play()
+	tween(STATE.holder, 0.3, {
+		Position = UDim2.new(0.5, 0, 0, 8),
+	}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
 	task.spawn(function()
 		while STATE.shown and STATE.timeToken == token do
 			local seconds = math.floor(os.clock() - STATE.startClock)
 			local text = seconds <= 0 and "now" or (tostring(seconds) .. "s")
-
-			if timeLabel.Text ~= text then
-				timeLabel.TextTransparency = 1
-				timeLabel.Text = text
-				tween(timeLabel, 0.25, { TextTransparency = 0.4 }):Play()
+			if STATE.time.Text ~= text then
+				STATE.time.TextTransparency = 1
+				STATE.time.Text = text
+				tween(STATE.time, 0.25, { TextTransparency = 0.4 }):Play()
 			end
-
 			task.wait(0.25)
 		end
 	end)
@@ -18616,7 +18552,33 @@ function CenterNotice:Show(cfg, force)
 end
 
 function CenterNotice:Hide()
-	hideNotice(false)
+	STATE.shown = false
+	STATE.menuOpen = false
+
+	if STATE.menu then
+		STATE.menu.Visible = false
+		STATE.menu.Size = UDim2.fromOffset(130, 0)
+	end
+	if STATE.menuHolder then
+		STATE.menuHolder.Visible = false
+	end
+	if STATE.dim then
+		STATE.dim.Active = false
+		STATE.dim.Visible = false
+		STATE.dim.BackgroundTransparency = 1
+	end
+	if STATE.holder then
+		STATE.hideToken = STATE.hideToken + 1
+		local token = STATE.hideToken
+		tween(STATE.holder, 0.26, {
+			Position = UDim2.new(0.5, 0, 0, -20),
+		}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		task.delay(0.28, function()
+			if token == STATE.hideToken and not STATE.shown and STATE.holder then
+				STATE.holder.Visible = false
+			end
+		end)
+	end
 end
 
 function CenterNotice:IsHidden()
@@ -18628,10 +18590,18 @@ if getgenv then
 end
 _G.EICKP_CenterNotice = CenterNotice
 
-if CONFIG.AutoShow then
-	task.defer(function()
-		CenterNotice:Show(CONFIG, false)
-	end)
+local __eickpCreateWindow = aa.CreateWindow
+function aa.CreateWindow(...)
+	local win = __eickpCreateWindow(...)
+	if win then
+		CenterNotice:Attach(win)
+		if CONFIG.AutoShow then
+			task.delay(0.15, function()
+				CenterNotice:Show(CONFIG, false)
+			end)
+		end
+	end
+	return win
 end
 
 
