@@ -1608,143 +1608,6 @@ end
 
 
 
-r.HoverLights=r.HoverLights or{}
-if not r.HoverLightLoop then
-r.HoverLightLoop=true
-local uis=b(game:GetService"UserInputService")
-uis.InputChanged:Connect(function(input)
-if input.UserInputType~=Enum.UserInputType.MouseMovement and input.UserInputType~=Enum.UserInputType.Touch then
-return
-end
-for _,light in pairs(r.HoverLights)do
-if light.Active then
-light.Update(input.Position.X,input.Position.Y)
-end
-end
-end)
-end
-
-function r.AddHoverFollow(u,v)
-r.HoverLights[u]={Active=false,Update=v}
-u.Destroying:Connect(function()
-r.HoverLights[u]=nil
-end)
-return r.HoverLights[u]
-end
-
-function r.HoverLight(u,v)
-v=v or{}
-local w=v.Radius or 10
-local x=v.ZIndex or 5
-local y=u:FindFirstChild"WindUIHoverLight"
-if y then
-y:Destroy()
-end
-
-y=Instance.new"Frame"
-y.Name="WindUIHoverLight"
-y.Size=UDim2.new(1,0,1,0)
-y.BackgroundColor3=Color3.new(1,1,1)
-y.BackgroundTransparency=1
-y.BorderSizePixel=0
-y.Active=false
-y.Selectable=false
-y.ZIndex=x
-y.Parent=u
-
-local z=Instance.new"UICorner"
-z.CornerRadius=UDim.new(0,w)
-z.Parent=y
-
-local A=Instance.new"UIGradient"
-A.Rotation=v.Rotation or 18
-A.Color=ColorSequence.new(Color3.new(1,1,1))
-A.Transparency=NumberSequence.new{
-NumberSequenceKeypoint.new(0,1),
-NumberSequenceKeypoint.new(0.25,0.96),
-NumberSequenceKeypoint.new(0.5,0.84),
-NumberSequenceKeypoint.new(0.75,0.96),
-NumberSequenceKeypoint.new(1,1),
-}
-A.Offset=Vector2.new(-1,0)
-A.Parent=y
-
-r.AddThemeObject(y,{
-BackgroundColor3=v.ThemeTag or"Text",
-})
-
-local B=r.AddHoverFollow(u,function(C,D)
-if not y.Parent then
-return
-end
-local E=u.AbsoluteSize
-local F=u.AbsolutePosition
-local G=math.clamp((C-F.X)/math.max(E.X,1),0,1)
-local H=math.clamp((D-F.Y)/math.max(E.Y,1),0,1)
-A.Offset=Vector2.new(G-0.5,H-0.5)
-end)
-
-local K={}
-local function bind(L,M)
-table.insert(K,L:Connect(M))
-end
-
-bind(u.MouseEnter,function(C,D)
-if not y.Parent then
-return
-end
-B.Active=true
-local E=u.AbsoluteSize
-local F=u.AbsolutePosition
-A.Offset=Vector2.new(
-math.clamp((C-F.X)/math.max(E.X,1),0,1)-0.5,
-math.clamp((D-F.Y)/math.max(E.Y,1),0,1)-0.5
-)
-r.Tween(y,v.FadeIn or 0.14,{BackgroundTransparency=v.Transparency or 0},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end)
-
-bind(u.MouseLeave,function()
-if not y.Parent then
-return
-end
-B.Active=false
-r.Tween(y,v.FadeOut or 0.18,{BackgroundTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end)
-
-local entry=B
-entry.Frame=y
-entry.Destroy=function()
-for L,M in ipairs(K)do
-M:Disconnect()
-end
-if y and y.Parent then
-y:Destroy()
-end
-r.HoverLights[u]=nil
-end
-
-u.Destroying:Connect(function()
-for L,M in ipairs(K)do
-M:Disconnect()
-end
-end)
-
-return y
-end
-
-function r.RemoveHoverLight(u)
-local v=r.HoverLights[u]
-if v and v.Destroy then
-v.Destroy()
-else
-r.HoverLights[u]=nil
-local y=u:FindFirstChild"WindUIHoverLight"
-if y then
-y:Destroy()
-end
-end
-end
-
 function r.NewRoundFrame(u,v,x,z,A,B)
 return i:New(u,v,x,z,A,nil)
 end
@@ -2409,56 +2272,72 @@ Parent=targetHolder,
 r,
 })
 
-if g.HoverLight~=false then
-local n=b.HoverLight(r,{
-Radius=f.UICorner,
+local n=d("Frame",{
+Name="HoverLight",
+Size=UDim2.new(1,0,1,0),
+BackgroundTransparency=1,
+BorderSizePixel=0,
+Active=false,
 ZIndex=5,
-Transparency=0.2,
-FadeIn=0.16,
-FadeOut=0.22,
+ThemeTag={
+BackgroundColor3="Text",
+},
+},{
+d("UICorner",{
+CornerRadius=UDim.new(0,f.UICorner),
+}),
+d("UIGradient",{
+Rotation=18,
+Color=ColorSequence.new(Color3.new(1,1,1)),
+Transparency=NumberSequence.new{
+NumberSequenceKeypoint.new(0,1),
+NumberSequenceKeypoint.new(0.25,0.96),
+NumberSequenceKeypoint.new(0.5,0.84),
+NumberSequenceKeypoint.new(0.75,0.96),
+NumberSequenceKeypoint.new(1,1),
+},
+Offset=Vector2.new(-1,0),
+}),
 })
+n.Parent=r
 
-if n then
-h.UIElements.HoverLight=n
-h.UIElements.HoverFollow=b.HoverLights[r]
+local q=n.UIGradient
+local v=false
 
-local w={}
-
-if l then
-local function keepLight(v)
-local x=b.HoverLights[r]
-if x then
-x.Active=v
-end
-b.Tween(n,v and 0.16 or 0.22,{
-BackgroundTransparency=v and 0.2 or 1,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-
-table.insert(w,l.TextButton.MouseEnter:Connect(function()
-keepLight(true)
-end))
-
-table.insert(w,l.TextButton.MouseLeave:Connect(function(x,y)
+local function UpdateLight(x,y)
 local z=r.AbsolutePosition
 local A=r.AbsoluteSize
-keepLight(
-x>=z.X
-and x<=z.X+A.X
-and y>=z.Y
-and y<=z.Y+A.Y
+q.Offset=Vector2.new(
+math.clamp((x-z.X)/math.max(A.X,1),0,1)-0.5,
+math.clamp((y-z.Y)/math.max(A.Y,1),0,1)-0.5
 )
-end))
 end
 
-r.Destroying:Connect(function()
-b.Objects[n]=nil
-for x,y in ipairs(w)do
-y:Disconnect()
+local z=game:GetService"UserInputService".InputChanged:Connect(function(A)
+if A.UserInputType~=Enum.UserInputType.MouseMovement and A.UserInputType~=Enum.UserInputType.Touch then
+return
+end
+local B=r.AbsolutePosition
+local C=r.AbsoluteSize
+local D=A.Position.X>=B.X
+and A.Position.X<=B.X+C.X
+and A.Position.Y>=B.Y
+and A.Position.Y<=B.Y+C.Y
+if D then
+UpdateLight(A.Position.X,A.Position.Y)
+end
+if D~=v then
+v=D
+e(n,D and 0.16 or 0.22,{
+BackgroundTransparency=D and 0.2 or 1,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end
 end)
-end
-end
+
+u.Destroying:Connect(function()
+z:Disconnect()
+b.Objects[n]=nil
+end)
 
 function h.Close(v)
 if not h.Closed then
@@ -3197,12 +3076,6 @@ if ag then
 ab.SafeCallback(ag)
 end
 end)
-
-ab.HoverLight(ao,{
-Radius=am,
-ZIndex=5,
-Transparency=0.2,
-})
 
 return ao
 end
@@ -6819,45 +6692,22 @@ ah.UIElements.Main=d
 ah.UIElements.Locked=av
 
 if ah.Hover then
-local hoverOn=false
-local uis=game:GetService"UserInputService"
-
-aA.HoverGradient.Rotation=20
-aB.HoverGradient.Rotation=20
-
-local function updateHoverLight(g,h)
-if not am or not d.Parent then
-return
-end
-local i=math.clamp((g-d.AbsolutePosition.X)/math.max(d.AbsoluteSize.X,1),0,1)
-local j=math.clamp((h-d.AbsolutePosition.Y)/math.max(d.AbsoluteSize.Y,1),0,1)
-aB.HoverGradient.Offset=Vector2.new(i-0.5,j-0.5)
-aA.HoverGradient.Offset=Vector2.new(i-0.5,j-0.5)
-end
-
-local follow=aa.AddHoverFollow(d,updateHoverLight)
-
-aa.AddSignal(d.MouseEnter,function(g,h)
+aa.AddSignal(d.MouseEnter,function()
 if am then
-hoverOn=true
-follow.Active=true
-local k=uis:GetMouseLocation()
-updateHoverLight(k.X,k.Y)
+
 ad(aB,0.12,{ImageTransparency=0.9}):Play()
 ad(aA,0.12,{ImageTransparency=0.8}):Play()
-end
+aa.AddSignal(d.MouseMoved,function(g,h)
+aB.HoverGradient.Offset=
+Vector2.new(((g-d.AbsolutePosition.X)/d.AbsoluteSize.X)-0.5,0)
+aA.HoverGradient.Offset=
+Vector2.new(((g-d.AbsolutePosition.X)/d.AbsoluteSize.X)-0.5,0)
 end)
-aa.AddSignal(d.MouseLeave,function()
-if am then
-hoverOn=false
-follow.Active=false
-ad(aB,0.18,{ImageTransparency=1}):Play()
-ad(aA,0.18,{ImageTransparency=1}):Play()
 end
 end)
 aa.AddSignal(d.InputEnded,function()
-if am and not hoverOn then
-follow.Active=false
+if am then
+
 ad(aB,0.12,{ImageTransparency=1}):Play()
 ad(aA,0.12,{ImageTransparency=1}):Play()
 end
@@ -9080,12 +8930,6 @@ Parent=ap.UIElements.Menu.Frame,
 })
 ap.UIElements.Indicator=ind
 
-ap.UIElements.HoverLight=ak.HoverLight(ap.UIElements.Menu.Frame,{
-Radius=aq.MenuCorner-aq.MenuPadding,
-ZIndex=0,
-Transparency=0,
-})
-
 ak.AddSignal(ap.UIElements.Menu.Frame.ScrollingFrame:GetPropertyChangedSignal"CanvasPosition",function()
 if ind.Visible and ap.CurrentSelectedTab and ap.CurrentSelectedTab.UIElements and ap.CurrentSelectedTab.UIElements.TabItem then
 local tY=ap.CurrentSelectedTab.UIElements.TabItem.AbsolutePosition.Y-ap.UIElements.Menu.Frame.AbsolutePosition.Y
@@ -9732,15 +9576,6 @@ end
 function as.Close(au)
 ap.Opened=false
 
-if ap.UIElements.HoverLight then
-ap.UIElements.HoverLight.BackgroundTransparency=1
-end
-
-local hover=ak.HoverLights[ap.UIElements.Menu.Frame]
-if hover then
-hover.Active=false
-end
-
 if ap.UIElements.Indicator then
 ap.UIElements.Indicator.Visible=false
 ap.UIElements.Indicator.ImageTransparency=1
@@ -9886,7 +9721,7 @@ Title=ap.Title,
 Desc=ap.Desc,
 Parent=ao.Parent,
 TextOffset=ap.Callback and ap.Width or 20,
-Hover=false,
+Hover=not ap.Callback and true or false,
 Tab=ao.Tab,
 Index=ao.Index,
 Window=ao.Window,
@@ -9906,8 +9741,6 @@ UDim2.new(1,ap.UIElements.Dropdown.Frame.Frame.TextLabel.Size.X.Offset-18-12-12,
 ap.UIElements.Dropdown.Size=UDim2.new(0,ap.Width,0,36)
 ap.UIElements.Dropdown.Position=UDim2.new(1,0,ao.Window.NewElements and 0 or 0.5,0)
 ap.UIElements.Dropdown.AnchorPoint=Vector2.new(1,ao.Window.NewElements and 0 or 0.5)
-
-af.RemoveHoverLight(ap.UIElements.Dropdown)
 
 
 
