@@ -15835,68 +15835,23 @@ CornerRadius=UDim.new(0,aw.UICorner),
 })
 end
 
-local handlesVisible=false
-local handleTimerToken=0
-local showHandles
-local hideHandles
-
 local r=an.NewRoundFrame(99,"Squircle",{
-ImageTransparency=1,
+ImageTransparency=0.8,
 ImageColor3=Color3.new(1,1,1),
 Size=UDim2.new(0,0,0,4),
 Position=UDim2.new(0.5,0,1,4),
 AnchorPoint=Vector2.new(0.5,0),
 },{
 ao("TextButton",{
-Size=UDim2.new(1,24,1,20),
+Size=UDim2.new(1,12,1,12),
 BackgroundTransparency=1,
 Position=UDim2.new(0.5,0,0.5,0),
 AnchorPoint=Vector2.new(0.5,0.5),
 Active=true,
 ZIndex=99,
 Name="Frame",
-Text="",
 }),
 })
-
-showHandles=function(duration)
-handlesVisible=true
-handleTimerToken=handleTimerToken+1
-local currentToken=handleTimerToken
-if not aw.Closed then
-ap(r,0.25,{ImageTransparency=0.8},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-if aw.Resizable then
-ap(az.ImageLabel,0.25,{ImageTransparency=0.8},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end
-task.delay(duration or 2.5,function()
-if handleTimerToken==currentToken and not isResizing and not aw.Dragging then
-handlesVisible=false
-if not aw.Closed then
-ap(r,0.35,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-ap(az.ImageLabel,0.35,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end
-end)
-end
-
-hideHandles=function(instant)
-handleTimerToken=handleTimerToken+1
-handlesVisible=false
-if instant then
-r.ImageTransparency=1
-az.ImageLabel.ImageTransparency=1
-else
-ap(r,0.3,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-ap(az.ImageLabel,0.3,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
-end
-
-an.AddSignal(r.Frame.InputBegan,function(input)
-if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-showHandles(2.5)
-end
-end)
 
 function createAuthor(u)
 return ao("TextLabel",{
@@ -16384,18 +16339,190 @@ end
 
 
 
+-- ===== 拖拽条 / 缩放手柄自动淡出 =====
+-- 未使用时渐变消失；点击窗口任意处（或鼠标靠近 / 悬停控件）时渐变出现
+local autoHide = {
+	IdleDelay = 2.4,
+	FadeTime = 0.35,
+	ShownTransparency = 0.8,
+	HoverPad = 24,
+}
+
+local autoHideHidden = false
+local autoHideHovering = false
+local autoHideBusy = false
+local autoHideLastActive = os.clock()
+local autoHideLoopRunning = false
+
+local function autoHidePointerInRect(mousePos, rectPos, rectSize, pad)
+	pad = pad or 0
+	return mousePos.X >= rectPos.X - pad
+		and mousePos.X <= rectPos.X + rectSize.X + pad
+		and mousePos.Y >= rectPos.Y - pad
+		and mousePos.Y <= rectPos.Y + rectSize.Y + pad
+end
+
+local function autoHideIsPointerNear()
+	if not af.MouseEnabled then
+		return false
+	end
+	if not aw.UIElements or not aw.UIElements.Main or not aw.UIElements.Main.Parent then
+		return false
+	end
+	if aw.Closed or aw.Destroyed or not aw.UIElements.Main.Visible then
+		return false
+	end
+	if not r or not r.Parent or not az or not az.Parent then
+		return false
+	end
+
+	local ok, mousePos = pcall(function()
+		return af:GetMouseLocation()
+	end)
+	if not ok or typeof(mousePos) ~= "Vector2" then
+		return false
+	end
+
+	if autoHidePointerInRect(mousePos, r.AbsolutePosition, r.AbsoluteSize, autoHide.HoverPad) then
+		return true
+	end
+	return autoHidePointerInRect(mousePos, az.AbsolutePosition, az.AbsoluteSize, 10)
+end
+
+local function autoHideShow()
+	autoHideLastActive = os.clock()
+	if not autoHideHidden then
+		return
+	end
+	autoHideHidden = false
+	ap(r, autoHide.FadeTime, {ImageTransparency = autoHide.ShownTransparency}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+	ap(az.ImageLabel, autoHide.FadeTime, {ImageTransparency = autoHide.ShownTransparency}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+end
+
+local function autoHideHide()
+	if autoHideHidden then
+		return
+	end
+	autoHideHidden = true
+	ap(r, autoHide.FadeTime, {ImageTransparency = 1}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+	ap(az.ImageLabel, autoHide.FadeTime, {ImageTransparency = 1}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+end
+
+local function autoHideEnsureLoop()
+	if autoHideLoopRunning then
+		return
+	end
+	autoHideLoopRunning = true
+	task.spawn(function()
+		while autoHideLoopRunning do
+			task.wait(0.12)
+			if aw.Destroyed or not aw.UIElements or not aw.UIElements.Main or not aw.UIElements.Main.Parent then
+				autoHideLoopRunning = false
+				break
+			end
+
+			if aw.Closed then
+				autoHideHovering = false
+				autoHideBusy = false
+			else
+				autoHideHovering = autoHideIsPointerNear()
+				if autoHideHovering or autoHideBusy then
+					autoHideLastActive = os.clock()
+					if autoHideHidden then
+						autoHideShow()
+					end
+				elseif not autoHideHidden and (os.clock() - autoHideLastActive) >= autoHide.IdleDelay then
+					autoHideHide()
+				end
+			end
+		end
+	end)
+end
+
+local function autoHideOnOpen()
+	autoHideHidden = false
+	autoHideHovering = false
+	autoHideBusy = false
+	autoHideLastActive = os.clock()
+	autoHideEnsureLoop()
+end
+
+local function autoHideOnClose()
+	autoHideHidden = true
+	autoHideHovering = false
+	autoHideBusy = false
+end
+
+-- 悬停在拖拽条 / 缩放手柄附近时立即显示
+an.AddSignal(r.MouseEnter, function()
+	autoHideShow()
+end)
+an.AddSignal(r.Frame.MouseEnter, function()
+	autoHideShow()
+end)
+an.AddSignal(az.MouseEnter, function()
+	autoHideShow()
+end)
+
+-- 拖动 / 缩放期间保持显示
+an.AddSignal(r.Frame.InputBegan, function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+		autoHideBusy = true
+		autoHideShow()
+	end
+end)
+an.AddSignal(az.InputBegan, function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+		autoHideBusy = true
+		autoHideShow()
+	end
+end)
+an.AddSignal(af.InputEnded, function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch then
+		if autoHideBusy then
+			autoHideBusy = false
+			autoHideLastActive = os.clock()
+		end
+	end
+end)
+
+-- 点击窗口任意位置时显示
+an.AddSignal(af.InputBegan, function(input)
+	if input.UserInputType ~= Enum.UserInputType.MouseButton1
+		and input.UserInputType ~= Enum.UserInputType.Touch then
+		return
+	end
+	local clickPos = input.Position
+	task.defer(function()
+		if aw.Destroyed or aw.Closed or not aw.UIElements or not aw.UIElements.Main or not aw.UIElements.Main.Parent then
+			return
+		end
+		local winPos = aw.UIElements.Main.AbsolutePosition
+		local winSize = aw.UIElements.Main.AbsoluteSize
+		local inside = autoHidePointerInRect(clickPos, winPos, winSize, 0)
+		if not inside then
+			-- 兼容不同 GUI inset 下的坐标偏差
+			inside = autoHidePointerInRect(Vector2.new(clickPos.X, clickPos.Y - 36), winPos, winSize, 0)
+				or autoHidePointerInRect(Vector2.new(clickPos.X, clickPos.Y + 36), winPos, winSize, 0)
+		end
+		if inside then
+			autoHideShow()
+		end
+	end)
+end)
+
 local z=an.Drag(
 aw.UIElements.Main,
 {aw.UIElements.Main.Main.Topbar,r.Frame},
 function(z,A)
 if not aw.Closed then
 if z and A==r.Frame then
-showHandles(999999)
 ap(r,0.1,{ImageTransparency=0.35}):Play()
 else
-if A==r.Frame then
-showHandles(2.5)
-end
+ap(r,0.2,{ImageTransparency=0.8}):Play()
 end
 aw.Position=aw.UIElements.Main.Position
 aw.Dragging=z
@@ -16659,6 +16786,7 @@ end
 
 task.wait(0.06)
 aw.Closed=false
+autoHideOnOpen()
 
 aw.UIElements.Main.Size=UDim2.new(aw.Size.X.Scale,aw.Size.X.Offset,0,100)
 
@@ -16731,7 +16859,6 @@ Enum.EasingDirection.Out
 ):Play()
 aw.CanResize=true
 end
-showHandles(2.5)
 
 aw.CanDropdown=true
 aw.UIElements.Main.Visible=true
@@ -16765,6 +16892,7 @@ end
 
 aw.CanDropdown=false
 aw.Closed=true
+autoHideOnClose()
 
 ap(aw.UIElements.Main,0.9,{
 
@@ -16802,7 +16930,6 @@ ap(b,0.25,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 
 
 
-hideHandles(true)
 ap(
 r,
 0.3,
@@ -17359,7 +17486,7 @@ aA.Active=true
 initialSize=aw.UIElements.Main.Size
 initialInputPosition=M.Position
 
-showHandles(999999)
+
 ap(az.ImageLabel,0.1,{ImageTransparency=0.35}):Play()
 
 an.AddSignal(M.Changed,function()
@@ -17373,7 +17500,8 @@ av.WindUI.CurrentInput=nil
 isResizing=false
 aA.Active=false
 
-showHandles(2.5)
+
+ap(az.ImageLabel,0.17,{ImageTransparency=0.8}):Play()
 end
 end)
 end
@@ -17384,7 +17512,6 @@ if
 M.UserInputType==Enum.UserInputType.MouseButton1
 or M.UserInputType==Enum.UserInputType.Touch
 then
-showHandles(2.5)
 if av.WindUI.CurrentInput and av.WindUI.CurrentInput~=L then
 return
 end
@@ -17425,7 +17552,7 @@ an.AddSignal(az.MouseEnter,function()
 if av.WindUI.CurrentInput and av.WindUI.CurrentInput~=L then
 return
 end
-if not isResizing and handlesVisible then
+if not isResizing then
 ap(az.ImageLabel,0.1,{ImageTransparency=0.35}):Play()
 end
 end)
@@ -17433,9 +17560,8 @@ an.AddSignal(az.MouseLeave,function()
 if av.WindUI.CurrentInput and av.WindUI.CurrentInput~=L then
 return
 end
-if not isResizing and handlesVisible then
+if not isResizing then
 ap(az.ImageLabel,0.17,{ImageTransparency=0.8}):Play()
-showHandles(2.5)
 end
 end)
 
