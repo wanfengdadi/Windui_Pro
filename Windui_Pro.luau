@@ -15835,23 +15835,68 @@ CornerRadius=UDim.new(0,aw.UICorner),
 })
 end
 
+local handlesVisible=false
+local handleTimerToken=0
+local showHandles
+local hideHandles
+
 local r=an.NewRoundFrame(99,"Squircle",{
-ImageTransparency=0.8,
+ImageTransparency=1,
 ImageColor3=Color3.new(1,1,1),
 Size=UDim2.new(0,0,0,4),
 Position=UDim2.new(0.5,0,1,4),
 AnchorPoint=Vector2.new(0.5,0),
 },{
 ao("TextButton",{
-Size=UDim2.new(1,12,1,12),
+Size=UDim2.new(1,24,1,20),
 BackgroundTransparency=1,
 Position=UDim2.new(0.5,0,0.5,0),
 AnchorPoint=Vector2.new(0.5,0.5),
 Active=true,
 ZIndex=99,
 Name="Frame",
+Text="",
 }),
 })
+
+showHandles=function(duration)
+handlesVisible=true
+handleTimerToken=handleTimerToken+1
+local currentToken=handleTimerToken
+if not aw.Closed then
+ap(r,0.25,{ImageTransparency=0.8},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+if aw.Resizable then
+ap(az.ImageLabel,0.25,{ImageTransparency=0.8},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end
+task.delay(duration or 2.5,function()
+if handleTimerToken==currentToken and not isResizing and not aw.Dragging then
+handlesVisible=false
+if not aw.Closed then
+ap(r,0.35,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ap(az.ImageLabel,0.35,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end
+end)
+end
+
+hideHandles=function(instant)
+handleTimerToken=handleTimerToken+1
+handlesVisible=false
+if instant then
+r.ImageTransparency=1
+az.ImageLabel.ImageTransparency=1
+else
+ap(r,0.3,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ap(az.ImageLabel,0.3,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end
+
+an.AddSignal(r.Frame.InputBegan,function(input)
+if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+showHandles(2.5)
+end
+end)
 
 function createAuthor(u)
 return ao("TextLabel",{
@@ -16345,9 +16390,12 @@ aw.UIElements.Main,
 function(z,A)
 if not aw.Closed then
 if z and A==r.Frame then
+showHandles(999999)
 ap(r,0.1,{ImageTransparency=0.35}):Play()
 else
-ap(r,0.2,{ImageTransparency=0.8}):Play()
+if A==r.Frame then
+showHandles(2.5)
+end
 end
 aw.Position=aw.UIElements.Main.Position
 aw.Dragging=z
@@ -16683,6 +16731,7 @@ Enum.EasingDirection.Out
 ):Play()
 aw.CanResize=true
 end
+showHandles(2.5)
 
 aw.CanDropdown=true
 aw.UIElements.Main.Visible=true
@@ -16753,6 +16802,7 @@ ap(b,0.25,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 
 
 
+hideHandles(true)
 ap(
 r,
 0.3,
@@ -17309,7 +17359,7 @@ aA.Active=true
 initialSize=aw.UIElements.Main.Size
 initialInputPosition=M.Position
 
-
+showHandles(999999)
 ap(az.ImageLabel,0.1,{ImageTransparency=0.35}):Play()
 
 an.AddSignal(M.Changed,function()
@@ -17323,8 +17373,7 @@ av.WindUI.CurrentInput=nil
 isResizing=false
 aA.Active=false
 
-
-ap(az.ImageLabel,0.17,{ImageTransparency=0.8}):Play()
+showHandles(2.5)
 end
 end)
 end
@@ -17335,6 +17384,7 @@ if
 M.UserInputType==Enum.UserInputType.MouseButton1
 or M.UserInputType==Enum.UserInputType.Touch
 then
+showHandles(2.5)
 if av.WindUI.CurrentInput and av.WindUI.CurrentInput~=L then
 return
 end
@@ -17375,7 +17425,7 @@ an.AddSignal(az.MouseEnter,function()
 if av.WindUI.CurrentInput and av.WindUI.CurrentInput~=L then
 return
 end
-if not isResizing then
+if not isResizing and handlesVisible then
 ap(az.ImageLabel,0.1,{ImageTransparency=0.35}):Play()
 end
 end)
@@ -17383,8 +17433,9 @@ an.AddSignal(az.MouseLeave,function()
 if av.WindUI.CurrentInput and av.WindUI.CurrentInput~=L then
 return
 end
-if not isResizing then
+if not isResizing and handlesVisible then
 ap(az.ImageLabel,0.17,{ImageTransparency=0.8}):Play()
+showHandles(2.5)
 end
 end)
 
