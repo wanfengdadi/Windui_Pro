@@ -2272,71 +2272,52 @@ Parent=targetHolder,
 r,
 })
 
-local n=d("Frame",{
+local n=b.NewRoundFrame(f.UICorner,"Squircle",{
 Name="HoverLight",
 Size=UDim2.new(1,0,1,0),
-BackgroundTransparency=1,
-BorderSizePixel=0,
+ImageTransparency=1,
 Active=false,
 ZIndex=5,
 ThemeTag={
-BackgroundColor3="Text",
+ImageColor3="Text",
 },
 },{
-d("UICorner",{
-CornerRadius=UDim.new(0,f.UICorner),
-}),
 d("UIGradient",{
-Rotation=18,
-Color=ColorSequence.new(Color3.new(1,1,1)),
+Name="HoverGradient",
+Color=ColorSequence.new{
+ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),
+ColorSequenceKeypoint.new(0.5,Color3.new(1,1,1)),
+ColorSequenceKeypoint.new(1,Color3.new(1,1,1)),
+},
 Transparency=NumberSequence.new{
 NumberSequenceKeypoint.new(0,1),
-NumberSequenceKeypoint.new(0.25,0.96),
-NumberSequenceKeypoint.new(0.5,0.84),
-NumberSequenceKeypoint.new(0.75,0.96),
+NumberSequenceKeypoint.new(0.25,0.9),
+NumberSequenceKeypoint.new(0.5,0.3),
+NumberSequenceKeypoint.new(0.75,0.9),
 NumberSequenceKeypoint.new(1,1),
 },
-Offset=Vector2.new(-1,0),
 }),
 })
 n.Parent=r
 
-local q=n.UIGradient
-local v=false
-
-local function UpdateLight(x,y)
-local z=r.AbsolutePosition
-local A=r.AbsoluteSize
-q.Offset=Vector2.new(
-math.clamp((x-z.X)/math.max(A.X,1),0,1)-0.5,
-math.clamp((y-z.Y)/math.max(A.Y,1),0,1)-0.5
+local function UpdateLight(x)
+n.HoverGradient.Offset=Vector2.new(
+math.clamp((x-r.AbsolutePosition.X)/math.max(r.AbsoluteSize.X,1),0,1)-0.5,
+0
 )
 end
 
-local z=game:GetService"UserInputService".InputChanged:Connect(function(A)
-if A.UserInputType~=Enum.UserInputType.MouseMovement and A.UserInputType~=Enum.UserInputType.Touch then
-return
-end
-local B=r.AbsolutePosition
-local C=r.AbsoluteSize
-local D=A.Position.X>=B.X
-and A.Position.X<=B.X+C.X
-and A.Position.Y>=B.Y
-and A.Position.Y<=B.Y+C.Y
-if D then
-UpdateLight(A.Position.X,A.Position.Y)
-end
-if D~=v then
-v=D
-e(n,D and 0.16 or 0.22,{
-BackgroundTransparency=D and 0.2 or 1,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end
+b.AddSignal(r.MouseEnter,function(x)
+UpdateLight(x)
+e(n,0.12,{ImageTransparency=0.9}):Play()
 end)
 
-u.Destroying:Connect(function()
-z:Disconnect()
-b.Objects[n]=nil
+b.AddSignal(r.MouseMoved,function(x)
+UpdateLight(x)
+end)
+
+b.AddSignal(r.MouseLeave,function()
+e(n,0.18,{ImageTransparency=1}):Play()
 end)
 
 function h.Close(v)
