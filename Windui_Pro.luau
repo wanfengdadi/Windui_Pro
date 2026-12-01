@@ -1608,6 +1608,143 @@ end
 
 
 
+r.HoverLights=r.HoverLights or{}
+if not r.HoverLightLoop then
+r.HoverLightLoop=true
+local uis=b(game:GetService"UserInputService")
+uis.InputChanged:Connect(function(input)
+if input.UserInputType~=Enum.UserInputType.MouseMovement and input.UserInputType~=Enum.UserInputType.Touch then
+return
+end
+for _,light in pairs(r.HoverLights)do
+if light.Active then
+light.Update(input.Position.X,input.Position.Y)
+end
+end
+end)
+end
+
+function r.AddHoverFollow(u,v)
+r.HoverLights[u]={Active=false,Update=v}
+u.Destroying:Connect(function()
+r.HoverLights[u]=nil
+end)
+return r.HoverLights[u]
+end
+
+function r.HoverLight(u,v)
+v=v or{}
+local w=v.Radius or 10
+local x=v.ZIndex or 5
+local y=u:FindFirstChild"WindUIHoverLight"
+if y then
+y:Destroy()
+end
+
+y=Instance.new"Frame"
+y.Name="WindUIHoverLight"
+y.Size=UDim2.new(1,0,1,0)
+y.BackgroundColor3=Color3.new(1,1,1)
+y.BackgroundTransparency=1
+y.BorderSizePixel=0
+y.Active=false
+y.Selectable=false
+y.ZIndex=x
+y.Parent=u
+
+local z=Instance.new"UICorner"
+z.CornerRadius=UDim.new(0,w)
+z.Parent=y
+
+local A=Instance.new"UIGradient"
+A.Rotation=v.Rotation or 18
+A.Color=ColorSequence.new(Color3.new(1,1,1))
+A.Transparency=NumberSequence.new{
+NumberSequenceKeypoint.new(0,1),
+NumberSequenceKeypoint.new(0.25,0.96),
+NumberSequenceKeypoint.new(0.5,0.84),
+NumberSequenceKeypoint.new(0.75,0.96),
+NumberSequenceKeypoint.new(1,1),
+}
+A.Offset=Vector2.new(-1,0)
+A.Parent=y
+
+r.AddThemeObject(y,{
+BackgroundColor3=v.ThemeTag or"Text",
+})
+
+local B=r.AddHoverFollow(u,function(C,D)
+if not y.Parent then
+return
+end
+local E=u.AbsoluteSize
+local F=u.AbsolutePosition
+local G=math.clamp((C-F.X)/math.max(E.X,1),0,1)
+local H=math.clamp((D-F.Y)/math.max(E.Y,1),0,1)
+A.Offset=Vector2.new(G-0.5,H-0.5)
+end)
+
+local K={}
+local function bind(L,M)
+table.insert(K,L:Connect(M))
+end
+
+bind(u.MouseEnter,function(C,D)
+if not y.Parent then
+return
+end
+B.Active=true
+local E=u.AbsoluteSize
+local F=u.AbsolutePosition
+A.Offset=Vector2.new(
+math.clamp((C-F.X)/math.max(E.X,1),0,1)-0.5,
+math.clamp((D-F.Y)/math.max(E.Y,1),0,1)-0.5
+)
+r.Tween(y,v.FadeIn or 0.14,{BackgroundTransparency=v.Transparency or 0},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end)
+
+bind(u.MouseLeave,function()
+if not y.Parent then
+return
+end
+B.Active=false
+r.Tween(y,v.FadeOut or 0.18,{BackgroundTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end)
+
+local entry=B
+entry.Frame=y
+entry.Destroy=function()
+for L,M in ipairs(K)do
+M:Disconnect()
+end
+if y and y.Parent then
+y:Destroy()
+end
+r.HoverLights[u]=nil
+end
+
+u.Destroying:Connect(function()
+for L,M in ipairs(K)do
+M:Disconnect()
+end
+end)
+
+return y
+end
+
+function r.RemoveHoverLight(u)
+local v=r.HoverLights[u]
+if v and v.Destroy then
+v.Destroy()
+else
+r.HoverLights[u]=nil
+local y=u:FindFirstChild"WindUIHoverLight"
+if y then
+y:Destroy()
+end
+end
+end
+
 function r.NewRoundFrame(u,v,x,z,A,B)
 return i:New(u,v,x,z,A,nil)
 end
@@ -2271,6 +2408,57 @@ Parent=targetHolder,
 },{
 r,
 })
+
+if g.HoverLight~=false then
+local n=b.HoverLight(r,{
+Radius=f.UICorner,
+ZIndex=5,
+Transparency=0.2,
+FadeIn=0.16,
+FadeOut=0.22,
+})
+
+if n then
+h.UIElements.HoverLight=n
+h.UIElements.HoverFollow=b.HoverLights[r]
+
+local w={}
+
+if l then
+local function keepLight(v)
+local x=b.HoverLights[r]
+if x then
+x.Active=v
+end
+b.Tween(n,v and 0.16 or 0.22,{
+BackgroundTransparency=v and 0.2 or 1,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+
+table.insert(w,l.TextButton.MouseEnter:Connect(function()
+keepLight(true)
+end))
+
+table.insert(w,l.TextButton.MouseLeave:Connect(function(x,y)
+local z=r.AbsolutePosition
+local A=r.AbsoluteSize
+keepLight(
+x>=z.X
+and x<=z.X+A.X
+and y>=z.Y
+and y<=z.Y+A.Y
+)
+end))
+end
+
+r.Destroying:Connect(function()
+b.Objects[n]=nil
+for x,y in ipairs(w)do
+y:Disconnect()
+end
+end)
+end
+end
 
 function h.Close(v)
 if not h.Closed then
@@ -3009,6 +3197,12 @@ if ag then
 ab.SafeCallback(ag)
 end
 end)
+
+ab.HoverLight(ao,{
+Radius=am,
+ZIndex=5,
+Transparency=0.2,
+})
 
 return ao
 end
@@ -6625,22 +6819,45 @@ ah.UIElements.Main=d
 ah.UIElements.Locked=av
 
 if ah.Hover then
-aa.AddSignal(d.MouseEnter,function()
-if am then
+local hoverOn=false
+local uis=game:GetService"UserInputService"
 
+aA.HoverGradient.Rotation=20
+aB.HoverGradient.Rotation=20
+
+local function updateHoverLight(g,h)
+if not am or not d.Parent then
+return
+end
+local i=math.clamp((g-d.AbsolutePosition.X)/math.max(d.AbsoluteSize.X,1),0,1)
+local j=math.clamp((h-d.AbsolutePosition.Y)/math.max(d.AbsoluteSize.Y,1),0,1)
+aB.HoverGradient.Offset=Vector2.new(i-0.5,j-0.5)
+aA.HoverGradient.Offset=Vector2.new(i-0.5,j-0.5)
+end
+
+local follow=aa.AddHoverFollow(d,updateHoverLight)
+
+aa.AddSignal(d.MouseEnter,function(g,h)
+if am then
+hoverOn=true
+follow.Active=true
+local k=uis:GetMouseLocation()
+updateHoverLight(k.X,k.Y)
 ad(aB,0.12,{ImageTransparency=0.9}):Play()
 ad(aA,0.12,{ImageTransparency=0.8}):Play()
-aa.AddSignal(d.MouseMoved,function(g,h)
-aB.HoverGradient.Offset=
-Vector2.new(((g-d.AbsolutePosition.X)/d.AbsoluteSize.X)-0.5,0)
-aA.HoverGradient.Offset=
-Vector2.new(((g-d.AbsolutePosition.X)/d.AbsoluteSize.X)-0.5,0)
+end
 end)
+aa.AddSignal(d.MouseLeave,function()
+if am then
+hoverOn=false
+follow.Active=false
+ad(aB,0.18,{ImageTransparency=1}):Play()
+ad(aA,0.18,{ImageTransparency=1}):Play()
 end
 end)
 aa.AddSignal(d.InputEnded,function()
-if am then
-
+if am and not hoverOn then
+follow.Active=false
 ad(aB,0.12,{ImageTransparency=1}):Play()
 ad(aA,0.12,{ImageTransparency=1}):Play()
 end
@@ -7238,10 +7455,8 @@ local as
 
 local at=ak and 30 or 20
 local au=aq.Size.X.Offset
-local visualOn=af==true
 
 function am.Set(av,aw,ax,ay)
-visualOn=aw and true or false
 if not ay then
 if aw then
 ad(aq.Frame,0.35,{
@@ -8865,6 +9080,12 @@ Parent=ap.UIElements.Menu.Frame,
 })
 ap.UIElements.Indicator=ind
 
+ap.UIElements.HoverLight=ak.HoverLight(ap.UIElements.Menu.Frame,{
+Radius=aq.MenuCorner-aq.MenuPadding,
+ZIndex=0,
+Transparency=0,
+})
+
 ak.AddSignal(ap.UIElements.Menu.Frame.ScrollingFrame:GetPropertyChangedSignal"CanvasPosition",function()
 if ind.Visible and ap.CurrentSelectedTab and ap.CurrentSelectedTab.UIElements and ap.CurrentSelectedTab.UIElements.TabItem then
 local tY=ap.CurrentSelectedTab.UIElements.TabItem.AbsolutePosition.Y-ap.UIElements.Menu.Frame.AbsolutePosition.Y
@@ -9511,6 +9732,15 @@ end
 function as.Close(au)
 ap.Opened=false
 
+if ap.UIElements.HoverLight then
+ap.UIElements.HoverLight.BackgroundTransparency=1
+end
+
+local hover=ak.HoverLights[ap.UIElements.Menu.Frame]
+if hover then
+hover.Active=false
+end
+
 if ap.UIElements.Indicator then
 ap.UIElements.Indicator.Visible=false
 ap.UIElements.Indicator.ImageTransparency=1
@@ -9656,7 +9886,7 @@ Title=ap.Title,
 Desc=ap.Desc,
 Parent=ao.Parent,
 TextOffset=ap.Callback and ap.Width or 20,
-Hover=not ap.Callback and true or false,
+Hover=false,
 Tab=ao.Tab,
 Index=ao.Index,
 Window=ao.Window,
@@ -9676,6 +9906,8 @@ UDim2.new(1,ap.UIElements.Dropdown.Frame.Frame.TextLabel.Size.X.Offset-18-12-12,
 ap.UIElements.Dropdown.Size=UDim2.new(0,ap.Width,0,36)
 ap.UIElements.Dropdown.Position=UDim2.new(1,0,ao.Window.NewElements and 0 or 0.5,0)
 ap.UIElements.Dropdown.AnchorPoint=Vector2.new(1,ao.Window.NewElements and 0 or 0.5)
+
+af.RemoveHoverLight(ap.UIElements.Dropdown)
 
 
 
@@ -14049,278 +14281,83 @@ ao.OnChangeFunc=aq
 end
 
 function ao.SelectTab(ap,aq)
-	if not ao.Tabs[aq] then
-		return
-	end
+if not ao.Tabs[aq] then return end
+if not ao.Tabs[aq].Locked then
+ao.SelectedTab=aq
 
-	if not ao.Tabs[aq].Locked then
-		local previousTab = ao.SelectedTab
-		ao.SelectedTab = aq
+for ar,as in next,ao.Tabs do
+if not as.Locked and as.UIElements.Main and as.UIElements.Main.Parent then
+pcall(function()
+ak.SetThemeTag(as.UIElements.Main,{
+ImageTransparency="TabBorderTransparency",
+},0.15)
+if as.Border then
+ak.SetThemeTag(as.UIElements.Main.Outline,{
+ImageTransparency="TabBorderTransparency",
+},0.15)
+end
+ak.SetThemeTag(as.UIElements.Main.Frame.TextLabel,{
+TextTransparency="TabTextTransparency",
+},0.15)
+if as.UIElements.Icon and not as.IconColor then
+ak.SetThemeTag(as.UIElements.Icon.ImageLabel,{
+ImageTransparency="TabIconTransparency",
+},0.15)
+end
+local textPad=as.UIElements.Main.Frame.TextLabel:FindFirstChildOfClass"UIPadding"
+if textPad then
+ak.Tween(textPad,0.2,{PaddingLeft=UDim.new(0,0)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end)
+as.Selected=false
+end
+end
 
-		local sideBar = Window.UIElements.SideBar
-		local listFrame = sideBar and sideBar:FindFirstChild("Frame")
-		local highlight = ao.TabHighlight
+if ao.Tabs[aq].UIElements.Main and ao.Tabs[aq].UIElements.Main.Parent then
+pcall(function()
+ak.SetThemeTag(ao.Tabs[aq].UIElements.Main,{
+ImageColor3="TabBackgroundActive",
+ImageTransparency="TabBackgroundActiveTransparency",
+},0.15)
+if ao.Tabs[aq].Border then
+ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Outline,{
+ImageTransparency="TabBorderTransparencyActive",
+},0.15)
+end
+ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Frame.TextLabel,{
+TextTransparency="TabTextTransparencyActive",
+},0.15)
+if ao.Tabs[aq].UIElements.Icon and not ao.Tabs[aq].IconColor then
+ak.SetThemeTag(ao.Tabs[aq].UIElements.Icon.ImageLabel,{
+ImageTransparency="TabIconTransparencyActive",
+},0.15)
+end
+local activePad=ao.Tabs[aq].UIElements.Main.Frame.TextLabel:FindFirstChildOfClass"UIPadding"
+if activePad then
+ak.Tween(activePad,0.25,{PaddingLeft=UDim.new(0,6)},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end)
+end
+ao.Tabs[aq].Selected=true
 
-		if sideBar and listFrame then
-			if not (highlight and highlight.Parent) then
-				listFrame.ZIndex = 2
+task.spawn(function()
+for ar,as in next,ao.Containers do
+as.AnchorPoint=Vector2.new(0,0.05)
+as.Visible=false
+end
+if ao.Containers[aq] then
+ao.Containers[aq].Visible=true
+local ar=game:GetService"TweenService"
+local as=TweenInfo.new(0.15,Enum.EasingStyle.Quart,Enum.EasingDirection.Out)
+local at=ar:Create(ao.Containers[aq],as,{
+AnchorPoint=Vector2.new(0,0),
+})
+at:Play()
+end
+end)
 
-				highlight = ak.NewRoundFrame(Window.UICorner - (Window.UIPadding / 2), "Squircle", {
-					Name = "WindUITabHighlight",
-					Size = UDim2.new(0, 0, 0, 0),
-					Position = UDim2.new(0, 0, 0, 0),
-					Visible = false,
-					ZIndex = 1,
-					Parent = sideBar,
-					ThemeTag = {
-						ImageColor3 = "TabBackgroundActive",
-						ImageTransparency = "TabBackgroundActiveTransparency",
-					},
-				})
-
-				ao.TabHighlight = highlight
-
-				ak.AddSignal(listFrame:GetPropertyChangedSignal("AbsoluteSize"), function()
-					if ao.UpdateTabHighlight then
-						ao.UpdateTabHighlight(false)
-					end
-				end)
-			end
-
-			local function updateHighlight(animate)
-				local tab = ao.Tabs[ao.SelectedTab]
-				if not tab or not tab.UIElements or not tab.UIElements.Main then
-					return
-				end
-				if not tab.UIElements.Main.Parent then
-					highlight.Visible = false
-					return
-				end
-				if listFrame.AbsoluteSize.X <= 0 then
-					return
-				end
-
-				local main = tab.UIElements.Main
-				local uiScale = Window.UIElements.Main:FindFirstChildOfClass("UIScale")
-				local scale = (uiScale and uiScale.Scale) or (WindUI.UIScaleObj and WindUI.UIScaleObj.Scale) or WindUI.UIScale or 1
-				local base = listFrame.Position
-				local x = (main.AbsolutePosition.X - listFrame.AbsolutePosition.X) / scale
-				local y = (main.AbsolutePosition.Y - listFrame.AbsolutePosition.Y) / scale
-				local w = main.AbsoluteSize.X / scale
-				local h = main.AbsoluteSize.Y / scale
-
-				local targetPosition = UDim2.new(base.X.Scale, base.X.Offset + x, base.Y.Scale, base.Y.Offset + y)
-				local targetSize = UDim2.fromOffset(w, h)
-
-				if ao.TabHighlightTween then
-					ao.TabHighlightTween:Cancel()
-					ao.TabHighlightTween = nil
-				end
-
-				if animate and highlight.Visible then
-					ao.TabHighlightTween = ak.Tween(highlight, ao.TabHighlightDuration or 0.3, {
-						Position = targetPosition,
-						Size = targetSize,
-					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-					ao.TabHighlightTween:Play()
-				else
-					highlight.Position = targetPosition
-					highlight.Size = targetSize
-				end
-
-				highlight.Visible = true
-			end
-
-			ao.UpdateTabHighlight = updateHighlight
-			updateHighlight(highlight.Visible)
-		end
-
-		for ar, as in next, ao.Tabs do
-			if not as.Locked and as.UIElements.Main and as.UIElements.Main.Parent then
-				pcall(function()
-					if as.Border then
-						ak.SetThemeTag(as.UIElements.Main.Outline, {
-							ImageTransparency = "TabBorderTransparency",
-						}, 0.15)
-					end
-
-					ak.SetThemeTag(as.UIElements.Main.Frame.TextLabel, {
-						TextTransparency = "TabTextTransparency",
-					}, 0.15)
-
-					if as.UIElements.Icon and not as.IconColor then
-						ak.SetThemeTag(as.UIElements.Icon.ImageLabel, {
-							ImageTransparency = "TabIconTransparency",
-						}, 0.15)
-					end
-
-					local textPad = as.UIElements.Main.Frame.TextLabel:FindFirstChildOfClass("UIPadding")
-					if textPad then
-						ak.Tween(textPad, 0.2, {
-							PaddingLeft = UDim.new(0, 0),
-						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-					end
-				end)
-
-				as.Selected = false
-			end
-		end
-
-		if ao.Tabs[aq].UIElements.Main and ao.Tabs[aq].UIElements.Main.Parent then
-			pcall(function()
-				if ao.Tabs[aq].Border then
-					ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Outline, {
-						ImageTransparency = "TabBorderTransparencyActive",
-					}, 0.15)
-				end
-
-				ak.SetThemeTag(ao.Tabs[aq].UIElements.Main.Frame.TextLabel, {
-					TextTransparency = "TabTextTransparencyActive",
-				}, 0.15)
-
-				if ao.Tabs[aq].UIElements.Icon and not ao.Tabs[aq].IconColor then
-					ak.SetThemeTag(ao.Tabs[aq].UIElements.Icon.ImageLabel, {
-						ImageTransparency = "TabIconTransparencyActive",
-					}, 0.15)
-				end
-
-				local activePad = ao.Tabs[aq].UIElements.Main.Frame.TextLabel:FindFirstChildOfClass("UIPadding")
-				if activePad then
-					ak.Tween(activePad, 0.25, {
-						PaddingLeft = UDim.new(0, 6),
-					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-				end
-			end)
-		end
-
-		ao.Tabs[aq].Selected = true
-
-		task.spawn(function()
-			local target = ao.Containers[aq]
-			if not target then
-				return
-			end
-
-			local old = previousTab and ao.Containers[previousTab] or nil
-			if old == target then
-				old = nil
-			end
-
-			ao.__slideToken = (ao.__slideToken or 0) + 1
-			local slideToken = ao.__slideToken
-
-			if ao.__slideTweens then
-				for _, tw in ipairs(ao.__slideTweens) do
-					pcall(function()
-						tw:Cancel()
-					end)
-				end
-			end
-			ao.__slideTweens = {}
-			ao.__pageBases = ao.__pageBases or {}
-
-			local function getBases(container)
-				local bases = ao.__pageBases[container]
-				if not bases then
-					bases = {}
-					ao.__pageBases[container] = bases
-				end
-
-				for _, child in ipairs(container:GetChildren()) do
-					if child:IsA("GuiObject") and bases[child] == nil then
-						bases[child] = UDim2.new(
-							0,
-							child.Position.X.Offset,
-							child.Position.Y.Scale,
-							child.Position.Y.Offset
-						)
-					end
-				end
-
-				return bases
-			end
-
-			local function applyOffset(container, dx, duration)
-				local bases = getBases(container)
-
-				for child, base in pairs(bases) do
-					if child.Parent then
-						local targetPos = UDim2.new(
-							base.X.Scale + dx,
-							base.X.Offset,
-							base.Y.Scale,
-							base.Y.Offset
-						)
-
-						if duration and duration > 0 then
-							local tw = game:GetService("TweenService"):Create(child, TweenInfo.new(
-								duration,
-								Enum.EasingStyle.Quint,
-								Enum.EasingDirection.Out
-							), {
-								Position = targetPos,
-							})
-							tw:Play()
-							table.insert(ao.__slideTweens, tw)
-						else
-							child.Position = targetPos
-						end
-					end
-				end
-			end
-
-			for _, container in next, ao.Containers do
-				container.Position = UDim2.new(0, 0, 0, 0)
-				container.AnchorPoint = Vector2.new(0, 0)
-				container.ClipsDescendants = true
-
-				if container ~= target and container ~= old then
-					container.Visible = false
-					applyOffset(container, 0, nil)
-				end
-			end
-
-			target.Visible = true
-			applyOffset(target, 0, nil)
-
-			if old then
-				old.Visible = true
-				applyOffset(old, 0, nil)
-			end
-
-			if not old then
-				applyOffset(target, 0, nil)
-			else
-				local directions = ao.SlideDirections or {}
-				local tabTitle = ao.Tabs[aq] and ao.Tabs[aq].Title
-				local direction = directions[tabTitle]
-
-				if direction ~= "left" and direction ~= "right" then
-					local forward = previousTab ~= nil and aq > previousTab
-					direction = forward and "left" or "right"
-				end
-
-				local movingRight = direction == "right"
-				local duration = ao.SlideTime or 0.55
-
-				applyOffset(target, movingRight and -1 or 1, nil)
-				applyOffset(target, 0, duration)
-				applyOffset(old, movingRight and 1 or -1, duration)
-
-				task.delay(duration + 0.02, function()
-					if ao.__slideToken ~= slideToken then
-						return
-					end
-
-					old.Visible = false
-					applyOffset(old, 0, nil)
-					applyOffset(target, 0, nil)
-				end)
-			end
-		end)
-
-		ao.OnChangeFunc(aq)
-	end
+ao.OnChangeFunc(aq)
+end
 end
 
 return ao end function a.ab()
