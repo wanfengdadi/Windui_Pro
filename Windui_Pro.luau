@@ -17813,7 +17813,7 @@ end
 
 if tonumber(transparency)then
 local val = tonumber(transparency) or 0
-if val > 1 then val = val / 100 end
+if val >= 1 then val = val / 100 end
 av.PanelTransparency=math.clamp(val,0,1)
 properties.ImageTransparency=math.clamp(av.PanelTransparency,0,1)
 
