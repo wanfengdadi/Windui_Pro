@@ -3239,9 +3239,24 @@ ab("UIPadding",{
 PaddingTop=UDim.new(0,aj.UIPadding),
 PaddingLeft=UDim.new(0,aj.UIPadding),
 PaddingRight=UDim.new(0,aj.UIPadding),
-PaddingBottom=UDim.new(0,aj.UIPadding),
+PaddingBottom=UDim.new(0,aj.UIPadding+8),
 }),
 })
+
+local function refreshCanvasHeight()
+    task.defer(function()
+        if aj.UIElements.Main and aj.UIElements.Main.Parent then
+            local layout = aj.UIElements.Main:FindFirstChildOfClass("UIListLayout")
+            if layout then
+                local contentH = layout.AbsoluteContentSize.Y
+                if contentH > 0 then
+                    aj.UIElements.Main.Size = UDim2.new(0, 280, 0, contentH + (aj.UIPadding * 2) + 8)
+                end
+            end
+        end
+    end)
+end
+aa.AddSignal(aj.UIElements.Main.ChildAdded, refreshCanvasHeight)
 
 local cardScale=ab("UIScale",{
 Scale=0.92,
@@ -13809,7 +13824,7 @@ al("UIPadding",{
 PaddingTop=UDim.new(0,not Window.HidePanelBackground and 20 or 10),
 PaddingLeft=UDim.new(0,not Window.HidePanelBackground and 20 or 10),
 PaddingRight=UDim.new(0,not Window.HidePanelBackground and 20 or 10),
-PaddingBottom=UDim.new(0,not Window.HidePanelBackground and 20 or 10),
+PaddingBottom=UDim.new(0,not Window.HidePanelBackground and 70 or 50),
 }),
 al("UIListLayout",{
 SortOrder="LayoutOrder",
@@ -17797,13 +17812,37 @@ av.PanelColor=color
 end
 
 if tonumber(transparency)then
-av.PanelTransparency=math.clamp(transparency,0,1)
-properties.ImageTransparency=math.clamp(av.PanelTransparency+0.20,0,1)
+local val = tonumber(transparency) or 0
+if val > 1 then val = val / 100 end
+av.PanelTransparency=math.clamp(val,0,1)
+properties.ImageTransparency=math.clamp(av.PanelTransparency,0,1)
+
+if bottomFade then
+local fadeGrad = bottomFade:FindFirstChildOfClass("UIGradient")
+if fadeGrad then
+local baseTrans = math.clamp(av.PanelTransparency, 0, 1)
+fadeGrad.Transparency = NumberSequence.new{
+NumberSequenceKeypoint.new(0, 1),
+NumberSequenceKeypoint.new(0.35, math.clamp(0.7 + baseTrans * 0.3, 0, 1)),
+NumberSequenceKeypoint.new(1, math.clamp(0.20 + baseTrans * 0.8, 0, 1)),
+}
+end
+end
 end
 
 if next(properties)then
 ap(panel,duration,properties,Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end
+end
+
+function aw.SetPanelTransparency(A, B, C)
+local trans, duration
+if A == aw then
+trans, duration = B, C
+else
+trans, duration = A, B
+end
+aw:SetPanelColor(nil, trans, duration)
 end
 
 function aw.SetBackgroundGradient(A,B,C,D)
