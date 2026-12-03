@@ -16423,7 +16423,6 @@ math.clamp(ax.Y.Offset,aw.MinSize.Y,aw.MaxSize.Y)
 )
 
 if aw.Topbar=={}then
-aw.Topbar.Position=aw.Topbar.Position or"Right"
 aw.Topbar={Height=52,ButtonsType="Default"}
 end
 
@@ -17390,7 +17389,7 @@ local N=ao("Frame",{
 Size=aw.Topbar.ButtonsType~="Default"and UDim2.new(0,24,0,24)
 or UDim2.new(0,aw.Topbar.Height-16,0,aw.Topbar.Height-16),
 BackgroundTransparency=1,
-Parent=(aw.Topbar.Position=="Left"and aw.UIElements.Main.Main.Topbar.Left or aw.UIElements.Main.Main.Topbar.Right),
+Parent=aw.UIElements.Main.Main.Topbar.Right,
 LayoutOrder=F or 999,
 },{
 M,
@@ -17715,7 +17714,6 @@ task.spawn(function()
 if aw.Icon then
 local A=ao("Frame",{
 Size=UDim2.new(0,22,0,22),
-Name="WindowIcon",
 BackgroundTransparency=1,
 Parent=aw.UIElements.Main.Main.Topbar.Left,
 })
@@ -18628,120 +18626,6 @@ local createdTag=at:New(M,center.Holder)
 updateTopbarCenter()
 return createdTag
 end
-
-function aw.SetTopbarPosition(pos,instant)
-pos=(pos=="Left")and"Left"or"Right"
-aw.Topbar.Position=pos
-
-local topbar=aw.UIElements.Main.Main.Topbar
-local left=topbar.Left
-local right=topbar.Right
-local buttonParent=(pos=="Left")and left or right
-local titleParent=(pos=="Left")and right or left
-
-for _,b in next,aw.TopBarButtons do
-if b.Object and b.Object.Parent~=buttonParent then
-b.Object.Parent=buttonParent
-end
-end
-
-local function findIn(name)
-return left:FindFirstChild(name)or right:FindFirstChild(name)
-end
-
-local title=findIn"Title"
-local icon=findIn"WindowIcon"
-local sidebar=findIn"SidebarToggle"
-
-if title then
-title.Parent=titleParent
-end
-if icon then
-icon.Parent=titleParent
-end
-if sidebar then
-sidebar.Parent=titleParent
-end
-
-if pos=="Left"then
-if title then
-title.LayoutOrder=1
-end
-if icon then
-icon.LayoutOrder=2
-end
-if sidebar then
-sidebar.LayoutOrder=3
-end
-else
-if sidebar then
-sidebar.LayoutOrder=-999
-end
-if icon then
-icon.LayoutOrder=0
-end
-if title then
-title.LayoutOrder=2
-end
-end
-
-updateTopbarCenter()
-
-if not instant then
-local function pop(obj)
-if not obj then
-return
-end
-local sc=obj:FindFirstChild"TopbarPopScale"
-if not sc then
-sc=ao("UIScale",{
-Name="TopbarPopScale",
-Scale=1,
-Parent=obj,
-})
-end
-sc.Scale=0.86
-ap(sc,0.28,{
-Scale=1,
-},Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
-end
-
-pop(title)
-pop(icon)
-pop(sidebar)
-for _,b in next,aw.TopBarButtons do
-if b.Object then
-pop(b.Object)
-end
-end
-end
-end
-
-aw:SetTopbarPosition(aw.Topbar.Position,true)
-
-local tagHolder=aw.UIElements.Main.Main.Topbar.Center.Holder
-tagHolder.ScrollingEnabled=false
-local tagDrag=nil
-tagHolder.InputBegan:Connect(function(input)
-if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-tagDrag={x=input.Position.X,canvas=tagHolder.CanvasPosition.X}
-end
-end)
-af.InputChanged:Connect(function(input)
-if not tagDrag then
-return
-end
-if input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch then
-local dx=input.Position.X-tagDrag.x
-local max=math.max(tagHolder.AbsoluteCanvasSize.X-tagHolder.AbsoluteWindowSize.X,0)
-tagHolder.CanvasPosition=Vector2.new(math.clamp(tagDrag.canvas-dx,0,max),0)
-end
-end)
-af.InputEnded:Connect(function(input)
-if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-tagDrag=nil
-end
-end)
 
 local L=av.WindUI.GenerateGUID()
 
