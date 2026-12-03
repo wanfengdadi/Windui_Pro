@@ -13959,8 +13959,7 @@ end function a.bc()
 
 			local root = ab("Frame", {
 				Name = "FAQPopup",
-				Size = UDim2.new(0, cardW, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
+				Size = UDim2.new(0, cardW, 0, mainFrame.Size.Y.Offset),
 				BackgroundTransparency = 1,
 				Position = home,
 				ZIndex = 50000,
@@ -14025,9 +14024,13 @@ end function a.bc()
 				local minH = headH + 60
 				local maxW = math.max(minW, math.min(520, winW - 24))
 				local maxH = math.max(minH, math.min(620, winH - 24))
+				local fitH = headH + measureContentH()
+				if fitH > headH + 20 and fitH < maxH then
+					maxH = math.max(minH, fitH)
+				end
 				local w = math.clamp(resizeState.w + delta.X, minW, maxW)
 				local h = math.clamp(resizeState.h + delta.Y, minH, maxH)
-				root.Size = UDim2.new(0, w, 0, 0)
+				root.Size = UDim2.new(0, w, 0, mainFrame.Size.Y.Offset)
 				local pp = faq._popup
 				if pp then
 					pp.userW = w
@@ -14048,6 +14051,13 @@ end function a.bc()
 			table.insert(popupConns, resizeHandle.InputBegan:Connect(resizeBegan))
 			table.insert(popupConns, uis.InputChanged:Connect(resizeMove))
 			table.insert(popupConns, uis.InputEnded:Connect(resizeEnded))
+
+			table.insert(popupConns, mainFrame:GetPropertyChangedSignal("Size"):Connect(function()
+				local p = popup
+				if p and p.root then
+					p.root.Size = UDim2.new(0, p.root.Size.X.Offset, 0, mainFrame.Size.Y.Offset)
+				end
+			end))
 
 			-- 用屏幕坐标钉住弹窗：窗口拖动时每帧把它拉回原位（不会跟随）
 			local runService = game:GetService("RunService")
