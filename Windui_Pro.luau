@@ -13473,6 +13473,8 @@ end function a.bc()
 			IconThemed = ah.IconThemed ~= false,
 			Opened = ah.Opened or false,
 			Popped = false,
+			DragMode = false,
+			Draggable = ah.Draggable ~= false,
 			Destroyed = false,
 			PopupIcon = ah.PopupIcon or "expand",
 			PopupWidth = ah.PopupWidth,
@@ -13577,6 +13579,33 @@ end function a.bc()
 			arrowIcon,
 		})
 
+		-- 拖动模式的提示底色
+		local dragGlow = ac(999, "Squircle", {
+			Size = UDim2.new(1, 0, 1, 0),
+			ImageTransparency = 1,
+			ThemeTag = { ImageColor3 = "Text" },
+			ZIndex = 0,
+			Parent = arrowContainer,
+		})
+
+		-- 箭头本身也是一个按钮：锁住拖动时，点它进入/退出拖动模式
+		local arrowBtn = ab("TextButton", {
+			Name = "ArrowBtn",
+			Size = UDim2.new(1, 0, 1, 0),
+			BackgroundTransparency = 1,
+			Text = "",
+			Active = true,
+			ZIndex = 3,
+			Parent = arrowContainer,
+		})
+
+		local function updateDragVisual()
+			if dragGlow then
+				local active = faq.Popped and not faq.Draggable and faq.DragMode
+				dragGlow.ImageTransparency = active and 0.8 or 1
+			end
+		end
+
 		-- 箭头左侧的弹出按钮
 		local popIcon = aa.Image(
 			faq.PopupIcon,
@@ -13610,6 +13639,14 @@ end function a.bc()
 			ThemeTag = { ImageColor3 = "Text" },
 			Parent = popoutBtn,
 		})
+
+		local popCloseIcon = aa.Image("x", "FAQ:Close", 0, ah.Window and ah.Window.Folder, "FAQ", true, true, "Icon")
+		popCloseIcon.Size = UDim2.new(0, 14, 0, 14)
+		popCloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+		popCloseIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+		popCloseIcon.ZIndex = 2
+		popCloseIcon.Visible = false
+		popCloseIcon.Parent = popoutBtn
 
 		local headerBtn = ab("TextButton", {
 			Name = "Header",
@@ -13688,27 +13725,6 @@ end function a.bc()
 			Parent = mainFrame,
 		})
 
-		-- 浮窗状态下的 X：固定贴在卡片右上角，不受表头 UIListLayout 影响
-		local closeIcon = aa.Image("x", "FAQ:Close", 0, ah.Window and ah.Window.Folder, "FAQ", true, true, "Icon")
-		closeIcon.Size = UDim2.new(0, 14, 0, 14)
-		closeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-		closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-
-		local closeXBtn = ab("TextButton", {
-			Name = "CloseX",
-			Size = UDim2.new(0, 20, 0, 20),
-			AnchorPoint = Vector2.new(1, 0.5),
-			Position = UDim2.new(1, -(padding + 2), 0, 30),
-			BackgroundTransparency = 1,
-			Text = "",
-			Active = true,
-			Visible = false,
-			ZIndex = 9,
-			Parent = mainFrame,
-		}, {
-			closeIcon,
-		})
-
 		local elementsModule = ah.ElementsModule
 		elementsModule.Load(
 			faq,
@@ -13784,9 +13800,6 @@ end function a.bc()
 
 		local function updateState(instant)
 			local headH = calcHeaderH()
-			if faq.Popped then
-				closeXBtn.Position = UDim2.new(1, -(padding + 2), 0, headH * 0.5)
-			end
 			contentHost.Position = UDim2.new(0, 0, 0, headH)
 			contentHost.Visible = true
 
@@ -13945,6 +13958,9 @@ end function a.bc()
 					and input.UserInputType ~= Enum.UserInputType.Touch then
 					return
 				end
+				if not (faq.Draggable or faq.DragMode) then
+					return
+				end
 				if ah.WindUI and ah.WindUI.CurrentInput and ah.WindUI.CurrentInput ~= token then
 					return
 				end
@@ -14030,10 +14046,10 @@ end function a.bc()
 			popup = built
 			faq.Popped = true
 
-			popoutBtn.Visible = false
-			arrowContainer.Visible = false
-			closeXBtn.Visible = true
-			closeXBtn.Position = UDim2.new(1, -(padding + 2), 0, calcHeaderH() * 0.5)
+			faq.DragMode = false
+			popIcon.Visible = false
+			popCloseIcon.Visible = true
+			updateDragVisual()
 
 			mainFrame.Parent = built.root
 			mainFrame.Position = UDim2.new(0, 0, 0, 0)
@@ -14073,9 +14089,10 @@ end function a.bc()
 				returningPopup = false
 				faq.Popped = false
 
-				popoutBtn.Visible = true
-				arrowContainer.Visible = true
-				closeXBtn.Visible = false
+				faq.DragMode = false
+				popIcon.Visible = true
+				popCloseIcon.Visible = false
+				updateDragVisual()
 
 				if p and p.listParent and p.listParent.Parent then
 					mainFrame.Parent = p.listParent
@@ -14142,6 +14159,15 @@ end function a.bc()
 			end
 		end
 
+		function faq.SetDraggable(self, value)
+			faq.Draggable = value and true or false
+			if faq.Draggable then
+				faq.DragMode = false
+			end
+			updateDragVisual()
+			return faq
+		end
+
 		function faq.SetTitle(self, text)
 			faq.Title = text
 			titleLbl.Text = tostring(text or "")
@@ -14178,9 +14204,12 @@ end function a.bc()
 			mainFrame:Destroy()
 		end
 
-		aa.AddSignal(closeXBtn.MouseButton1Click, function()
-			if faq.Popped then
-				faq:ReturnContent()
+		aa.AddSignal(arrowBtn.MouseButton1Click, function()
+			if faq.Popped and not faq.Draggable then
+				faq.DragMode = not faq.DragMode
+				updateDragVisual()
+			else
+				faq:SetOpened()
 			end
 		end)
 
