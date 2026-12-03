@@ -13946,6 +13946,30 @@ end function a.bc()
 				Parent = win,
 			})
 
+			-- 拖动 WindUI 本体时，弹窗留在屏幕原处（与窗口分离）
+			local lastWinPos = win.AbsolutePosition
+			table.insert(popupConns, win:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+				local p = popup
+				if not p or not p.root then
+					return
+				end
+				local now = win.AbsolutePosition
+				local dx = now.X - lastWinPos.X
+				local dy = now.Y - lastWinPos.Y
+				lastWinPos = now
+				if dx == 0 and dy == 0 then
+					return
+				end
+				local sc = getUIScale()
+				local pos = p.root.Position
+				p.root.Position = UDim2.new(
+					pos.X.Scale,
+					pos.X.Offset - dx / sc,
+					pos.Y.Scale,
+					pos.Y.Offset - dy / sc
+				)
+			end))
+
 			return {
 				root = root,
 				home = home,
@@ -14162,7 +14186,7 @@ end function a.bc()
 			popup = nil
 			disconnectPopup()
 
-			local function finish()
+			local function finish(grow)
 				if faq.Destroyed then
 					if p then
 						pcall(function()
@@ -14190,6 +14214,9 @@ end function a.bc()
 				if p and p.listParent and p.listParent.Parent then
 					mainFrame.Parent = p.listParent
 					mainFrame.LayoutOrder = p.listIndex or 0
+					if grow then
+						mainFrame.Size = UDim2.new(1, 0, 0, 0)
+					end
 				end
 
 				if p then
@@ -14203,17 +14230,18 @@ end function a.bc()
 				end)
 			end
 
-			local atHome = p ~= nil
-				and math.abs(p.root.Position.X.Offset - p.home.X.Offset) < 2
-				and math.abs(p.root.Position.Y.Offset - p.home.Y.Offset) < 2
-
-			if instant or not p or atHome then
-				finish()
+			if instant or not p then
+				finish(false)
+			elseif not p.dragged then
+				-- 没拖动就收回：立刻插回并按高度展开，避免浮窗停在下方内容上
+				finish(true)
 			else
 				ad(p.root, 0.26, {
 					Position = p.home,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-				task.delay(0.28, finish)
+				task.delay(0.28, function()
+					finish(false)
+				end)
 			end
 		end
 
@@ -14311,6 +14339,7 @@ end function a.bc()
 			end
 
 			if faq.Popped and popup and headerDrag.startPos then
+				popup.dragged = true
 				popup.root.Position = UDim2.new(
 					headerDrag.startPos.X.Scale,
 					headerDrag.startPos.X.Offset + delta.X,
