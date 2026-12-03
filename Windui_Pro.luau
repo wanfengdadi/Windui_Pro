@@ -13464,12 +13464,13 @@ end function a.bc()
 
 		local faq = {
 			__type = "FAQ",
-			Title = ah.Title or "Frequently Asked Questions",
-			Desc = ah.Desc or "Click to expand or collapse details",
+			Title = ah.Title or "FAQ",
+			Desc = ah.Desc or nil,
 			Icon = ah.Icon or "help-circle",
-			IconSize = ah.IconSize or 22,
+			IconSize = ah.IconSize or 20,
 			IconThemed = ah.IconThemed ~= false,
 			Opened = ah.Opened or false,
+			HeaderSize = 48,
 			Elements = {},
 			UIElements = {},
 		}
@@ -13516,7 +13517,7 @@ end function a.bc()
 
 		local descLbl = ab("TextLabel", {
 			Name = "Desc",
-			Text = faq.Desc,
+			Text = faq.Desc or "",
 			TextSize = 12,
 			FontFace = Font.new(aa.Font, Enum.FontWeight.Medium),
 			TextColor3 = Color3.fromHex"#8E8E93",
@@ -13526,6 +13527,7 @@ end function a.bc()
 			Size = UDim2.new(1, 0, 0, 0),
 			BackgroundTransparency = 1,
 			TextWrapped = true,
+			Visible = (faq.Desc ~= nil and faq.Desc ~= ""),
 		})
 
 		local textCol = ab("Frame", {
@@ -13601,14 +13603,15 @@ end function a.bc()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			ClipsDescendants = false,
-			LayoutOrder = 1,
+			Position = UDim2.new(0, 0, 0, faq.HeaderSize),
+			Visible = faq.Opened,
 			ZIndex = 5,
 		}, {
 			ab("UIPadding", {
 				PaddingLeft = UDim.new(0, padding),
 				PaddingRight = UDim.new(0, padding),
 				PaddingBottom = UDim.new(0, padding),
-				PaddingTop = UDim.new(0, 2),
+				PaddingTop = UDim.new(0, 4),
 			}),
 			ab("UIListLayout", {
 				FillDirection = Enum.FillDirection.Vertical,
@@ -13617,20 +13620,9 @@ end function a.bc()
 			}),
 		})
 
-		local contentClip = ab("Frame", {
-			Name = "ContentClip",
-			Size = UDim2.new(1, 0, 0, 0),
-			BackgroundTransparency = 1,
-			ClipsDescendants = true,
-			LayoutOrder = 2,
-			ZIndex = 5,
-		}, {
-			contentHost,
-		})
-
 		local mainFrame = ac(radius, "Squircle", {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, faq.HeaderSize),
+			AutomaticSize = Enum.AutomaticSize.None,
 			ClipsDescendants = true,
 			Parent = ah.Parent,
 			ThemeTag = {
@@ -13639,13 +13631,8 @@ end function a.bc()
 			},
 			ImageTransparency = (not useNewElements) and 0.93 or nil,
 		}, {
-			ab("UIListLayout", {
-				FillDirection = Enum.FillDirection.Vertical,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, 0),
-			}),
 			headerBtn,
-			contentClip,
+			contentHost,
 		})
 
 		local outline = ac(radius, "SquircleOutline", {
@@ -13670,16 +13657,20 @@ end function a.bc()
 			ah.Tab
 		)
 
+		local function getUIScale()
+			if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
+				return math.max(ah.UIScale.Scale, 0.01)
+			elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
+				return ah.UIScale
+			end
+			return 1
+		end
+
 		local function syncParentCanvas()
 			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
 				local cf = ah.Tab.UIElements.ContainerFrame
 				if cf.AutomaticCanvasSize == Enum.AutomaticSize.None then
-					local scale = 1
-					if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
-						scale = math.max(ah.UIScale.Scale, 0.01)
-					elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
-						scale = ah.UIScale
-					end
+					local scale = getUIScale()
 					local cfLayout = cf:FindFirstChildOfClass("UIListLayout")
 					if cfLayout then
 						local contentH = cfLayout.AbsoluteContentSize.Y / scale
@@ -13690,28 +13681,32 @@ end function a.bc()
 			end
 		end
 
-		local function getUIScale()
-			if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
-				return math.max(ah.UIScale.Scale, 0.01)
-			elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
-				return ah.UIScale
+		local function calcHeaderH()
+			local scale = getUIScale()
+			local h = headerBtn.AbsoluteSize.Y / scale
+			if h <= 0 then
+				local textH = (descLbl.Visible and 38 or 20) + (padding * 2)
+				h = math.max(textH, 48)
 			end
-			return 1
+			return h
 		end
 
 		local heightTween = nil
 		local function updateState(instant)
 			local scale = getUIScale()
-			local contentH = contentHost.AbsoluteSize.Y / scale
+			local headH = calcHeaderH()
+			contentHost.Position = UDim2.new(0, 0, 0, headH)
 
-			if faq.Opened and contentH <= 0 then
-				local layout = contentHost:FindFirstChildOfClass("UIListLayout")
-				if layout then
-					contentH = layout.AbsoluteContentSize.Y / scale
+			local targetH = headH
+			if faq.Opened then
+				contentHost.Visible = true
+				local hostLayout = contentHost:FindFirstChildOfClass("UIListLayout")
+				local innerH = hostLayout and (hostLayout.AbsoluteContentSize.Y / scale) or 0
+				if innerH <= 0 then
+					innerH = contentHost.AbsoluteSize.Y / scale
 				end
+				targetH = headH + innerH + padding + 4
 			end
-
-			local targetClipH = faq.Opened and contentH or 0
 
 			if heightTween and heightTween.Cancel then
 				heightTween:Cancel()
@@ -13719,20 +13714,26 @@ end function a.bc()
 			end
 
 			if instant then
-				contentClip.Size = UDim2.new(1, 0, 0, targetClipH)
+				mainFrame.Size = UDim2.new(1, 0, 0, targetH)
 				arrowIcon.Rotation = faq.Opened and 180 or 0
+				if not faq.Opened then
+					contentHost.Visible = false
+				end
 				task.defer(syncParentCanvas)
 			else
 				ad(arrowIcon, 0.28, {
 					Rotation = faq.Opened and 180 or 0,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
-				heightTween = ad(contentClip, 0.32, {
-					Size = UDim2.new(1, 0, 0, targetClipH),
+				heightTween = ad(mainFrame, 0.32, {
+					Size = UDim2.new(1, 0, 0, targetH),
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 				heightTween.Completed:Connect(function()
 					heightTween = nil
+					if not faq.Opened then
+						contentHost.Visible = false
+					end
 					syncParentCanvas()
 				end)
 				heightTween:Play()
@@ -13741,6 +13742,7 @@ end function a.bc()
 
 		function faq.Open(self, instant)
 			faq.Opened = true
+			contentHost.Visible = true
 			task.defer(function()
 				updateState(instant)
 			end)
@@ -13762,13 +13764,18 @@ end function a.bc()
 		function faq.SetTitle(self, text)
 			faq.Title = text
 			titleLbl.Text = tostring(text or "")
+			task.defer(function()
+				updateState(true)
+			end)
 		end
 
 		function faq.SetDesc(self, text)
 			faq.Desc = text
 			descLbl.Text = tostring(text or "")
 			descLbl.Visible = (text ~= nil and text ~= "")
-			task.defer(syncParentCanvas)
+			task.defer(function()
+				updateState(true)
+			end)
 		end
 
 		function faq.SetIcon(self, iconName)
@@ -13795,12 +13802,16 @@ end function a.bc()
 		if hostLayout then
 			aa.AddSignal(hostLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
 				if faq.Opened and not heightTween then
-					local scale = getUIScale()
-					contentClip.Size = UDim2.new(1, 0, 0, hostLayout.AbsoluteContentSize.Y / scale)
-					syncParentCanvas()
+					updateState(false)
 				end
 			end)
 		end
+
+		aa.AddSignal(headerBtn:GetPropertyChangedSignal("AbsoluteSize"), function()
+			if not heightTween then
+				updateState(true)
+			end
+		end)
 
 		task.defer(function()
 			updateState(true)
