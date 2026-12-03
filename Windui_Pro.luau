@@ -13538,7 +13538,7 @@ end function a.bc()
 			ab("UIListLayout", {
 				FillDirection = Enum.FillDirection.Vertical,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 3),
+				Padding = UDim.new(0, 2),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 			titleLbl,
@@ -13600,22 +13600,32 @@ end function a.bc()
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
-			Visible = faq.Opened,
 			ClipsDescendants = false,
-			LayoutOrder = 2,
+			LayoutOrder = 1,
 			ZIndex = 5,
 		}, {
 			ab("UIPadding", {
 				PaddingLeft = UDim.new(0, padding),
 				PaddingRight = UDim.new(0, padding),
 				PaddingBottom = UDim.new(0, padding),
-				PaddingTop = UDim.new(0, 4),
+				PaddingTop = UDim.new(0, 2),
 			}),
 			ab("UIListLayout", {
 				FillDirection = Enum.FillDirection.Vertical,
 				Padding = UDim.new(0, (ah.Tab and ah.Tab.Gap) or 6),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
+		})
+
+		local contentClip = ab("Frame", {
+			Name = "ContentClip",
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			LayoutOrder = 2,
+			ZIndex = 5,
+		}, {
+			contentHost,
 		})
 
 		local mainFrame = ac(radius, "Squircle", {
@@ -13635,7 +13645,7 @@ end function a.bc()
 				Padding = UDim.new(0, 0),
 			}),
 			headerBtn,
-			contentHost,
+			contentClip,
 		})
 
 		local outline = ac(radius, "SquircleOutline", {
@@ -13664,7 +13674,12 @@ end function a.bc()
 			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
 				local cf = ah.Tab.UIElements.ContainerFrame
 				if cf.AutomaticCanvasSize == Enum.AutomaticSize.None then
-					local scale = (ah.UIScale and type(ah.UIScale) == "number" and ah.UIScale) or 1
+					local scale = 1
+					if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
+						scale = math.max(ah.UIScale.Scale, 0.01)
+					elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
+						scale = ah.UIScale
+					end
 					local cfLayout = cf:FindFirstChildOfClass("UIListLayout")
 					if cfLayout then
 						local contentH = cfLayout.AbsoluteContentSize.Y / scale
@@ -13675,9 +13690,36 @@ end function a.bc()
 			end
 		end
 
+		local function getUIScale()
+			if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
+				return math.max(ah.UIScale.Scale, 0.01)
+			elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
+				return ah.UIScale
+			end
+			return 1
+		end
+
+		local heightTween = nil
 		local function updateState(instant)
+			local scale = getUIScale()
+			local contentH = contentHost.AbsoluteSize.Y / scale
+
+			if faq.Opened and contentH <= 0 then
+				local layout = contentHost:FindFirstChildOfClass("UIListLayout")
+				if layout then
+					contentH = layout.AbsoluteContentSize.Y / scale
+				end
+			end
+
+			local targetClipH = faq.Opened and contentH or 0
+
+			if heightTween and heightTween.Cancel then
+				heightTween:Cancel()
+				heightTween = nil
+			end
+
 			if instant then
-				contentHost.Visible = faq.Opened
+				contentClip.Size = UDim2.new(1, 0, 0, targetClipH)
 				arrowIcon.Rotation = faq.Opened and 180 or 0
 				task.defer(syncParentCanvas)
 			else
@@ -13685,14 +13727,23 @@ end function a.bc()
 					Rotation = faq.Opened and 180 or 0,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
-				contentHost.Visible = faq.Opened
-				task.defer(syncParentCanvas)
+				heightTween = ad(contentClip, 0.32, {
+					Size = UDim2.new(1, 0, 0, targetClipH),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+
+				heightTween.Completed:Connect(function()
+					heightTween = nil
+					syncParentCanvas()
+				end)
+				heightTween:Play()
 			end
 		end
 
 		function faq.Open(self, instant)
 			faq.Opened = true
-			updateState(instant)
+			task.defer(function()
+				updateState(instant)
+			end)
 		end
 
 		function faq.Close(self, instant)
@@ -13740,7 +13791,20 @@ end function a.bc()
 			ad(mainFrame, 0.15, { ImageTransparency = (not useNewElements) and 0.93 or 0 }):Play()
 		end)
 
-		updateState(true)
+		local hostLayout = contentHost:FindFirstChildOfClass("UIListLayout")
+		if hostLayout then
+			aa.AddSignal(hostLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
+				if faq.Opened and not heightTween then
+					local scale = getUIScale()
+					contentClip.Size = UDim2.new(1, 0, 0, hostLayout.AbsoluteContentSize.Y / scale)
+					syncParentCanvas()
+				end
+			end)
+		end
+
+		task.defer(function()
+			updateState(true)
+		end)
 
 		faq.ElementFrame = mainFrame
 		faq.UIElements.Main = mainFrame
@@ -16472,7 +16536,9 @@ an.AddSignal(sidebarBtn.MouseButton1Down,function()
 ap(sidebarBtn.UIScale,0.2,{Scale=0.9},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end)
 an.AddSignal(sidebarBtn.InputEnded,function()
-ap(sidebarBtn,0.15,{Scale=1},Enum.EasingStyle.Quint,Enum.EasingDirection.InOut):Play()
+if sidebarBtn:FindFirstChildOfClass("UIScale") then
+ap(sidebarBtn.UIScale,0.15,{Scale=1},Enum.EasingStyle.Quint,Enum.EasingDirection.InOut):Play()
+end
 end)
 an.AddSignal(sidebarBtn.MouseButton1Click,function()
 aw:ToggleSidebar()
