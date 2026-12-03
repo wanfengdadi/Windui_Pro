@@ -9522,16 +9522,48 @@ end
 RecalculateListSize()
 RecalculateCanvasSize()
 
+--[[
+    Dropdown 弹出/收回动画补丁
+
+    用法：在库文件里搜索  function as.Open(au)
+    把 a.N() 模块里的 as.Open 和 as.Close 两个函数整段替换成下面的版本。
+    （变量名 al / am / an / ap / as 与原模块一致，不需要改别处）
+
+    效果：
+    - 点击 Dropdown 按钮：菜单从按钮右侧/下方弹出，缩放 + 高度展开 + 淡入
+    - 点击空白处：菜单缩放回按钮方向并淡出，再隐藏
+--]]
+
 function as.Open(au)
 if not ap.Locked then
+local mc=ap.UIElements.MenuCanvas
+local pop=mc:FindFirstChild"WindUIPopScale"
+if not pop then
+pop=al("UIScale",{
+Name="WindUIPopScale",
+Scale=1,
+Parent=mc,
+})
+end
+
+mc.Visible=true
+mc.Active=true
 ap.UIElements.Menu.Visible=true
-ap.UIElements.MenuCanvas.Visible=true
-ap.UIElements.MenuCanvas.Active=true
 ap.UIElements.Menu.Size=UDim2.new(1,0,0,0)
+ap.UIElements.Menu.ImageTransparency=1
+
+pop.Scale=1
+UpdatePosition()
+pop.Scale=0.55
+
 am(ap.UIElements.Menu,0.1,{
 Size=UDim2.new(1,0,1,0),
 ImageTransparency=0,
 },Enum.EasingStyle.Quart,Enum.EasingDirection.Out):Play()
+
+am(pop,0.26,{
+Scale=1,
+},Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
 
 if ap.UIElements.Shadow then
 ap.UIElements.Shadow.Visible=true
@@ -9564,23 +9596,29 @@ end
 end
 end
 end)
-
-UpdatePosition()
 end
 end
 
 function as.Close(au)
 ap.Opened=false
 
+local mc=ap.UIElements.MenuCanvas
+local pop=mc:FindFirstChild"WindUIPopScale"
+if pop then
+am(pop,0.2,{
+Scale=0.55,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.In):Play()
+end
+
 if ap.UIElements.Indicator then
 ap.UIElements.Indicator.Visible=false
 ap.UIElements.Indicator.ImageTransparency=1
 end
 
-am(ap.UIElements.Menu,0.25,{
+am(ap.UIElements.Menu,0.22,{
 Size=UDim2.new(1,0,0,0),
 ImageTransparency=1,
-},Enum.EasingStyle.Quart,Enum.EasingDirection.Out):Play()
+},Enum.EasingStyle.Quart,Enum.EasingDirection.In):Play()
 
 if ap.UIElements.Shadow then
 am(ap.UIElements.Shadow,0.2,{
@@ -9594,12 +9632,12 @@ end)
 end
 
 task.spawn(function()
-task.wait(0.1)
+task.wait(0.22)
 ap.UIElements.Menu.Visible=false
 end)
 
 task.spawn(function()
-task.wait(0.25)
+task.wait(0.28)
 ap.UIElements.MenuCanvas.Visible=false
 ap.UIElements.MenuCanvas.Active=false
 end)
