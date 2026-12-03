@@ -13946,94 +13946,6 @@ end function a.bc()
 				Parent = win,
 			})
 
-			local token = (ah.WindUI and ah.WindUI.GenerateGUID and ah.WindUI.GenerateGUID()) or tostring(os.clock())
-			local dragging = false
-			local startInput = nil
-			local startPos = nil
-			local moved = false
-			local wasOutside = false
-
-			local function onBegin(input)
-				if input.UserInputType ~= Enum.UserInputType.MouseButton1
-					and input.UserInputType ~= Enum.UserInputType.Touch then
-					return
-				end
-				if not (faq.Draggable or faq.DragMode) then
-					return
-				end
-				if ah.WindUI then
-					ah.WindUI.CurrentInput = token
-				end
-				dragging = true
-				moved = false
-				wasOutside = not popupInWindow(root)
-				startInput = input.Position
-				startPos = root.Position
-			end
-
-			local function onMove(input)
-				if not dragging or not startInput then
-					return
-				end
-				if input.UserInputType ~= Enum.UserInputType.MouseMovement
-					and input.UserInputType ~= Enum.UserInputType.Touch then
-					return
-				end
-				local delta = (input.Position - startInput) / getUIScale()
-				if delta.Magnitude > 3 then
-					moved = true
-					popupDragSuppressed = true
-				end
-				root.Position = UDim2.new(
-					startPos.X.Scale,
-					startPos.X.Offset + delta.X,
-					startPos.Y.Scale,
-					startPos.Y.Offset + delta.Y
-				)
-				if not popupInWindow(root) then
-					wasOutside = true
-				end
-			end
-
-			local function onEnd(input)
-				if not dragging then
-					return
-				end
-				if input.UserInputType ~= Enum.UserInputType.MouseButton1
-					and input.UserInputType ~= Enum.UserInputType.Touch then
-					return
-				end
-				dragging = false
-				startInput = nil
-				if ah.WindUI and ah.WindUI.CurrentInput == token then
-					ah.WindUI.CurrentInput = nil
-				end
-
-				if moved and wasOutside and popupInWindow(root) then
-					faq:ReturnContent()
-				end
-
-				task.delay(0.2, function()
-					popupDragSuppressed = false
-				end)
-			end
-
-			local handles = { headerBtn, iconContainer, textCol, titleLbl, descLbl }
-			if iconContainer then
-				for _, d in ipairs(iconContainer:GetDescendants()) do
-					if d:IsA("GuiObject") then
-						table.insert(handles, d)
-					end
-				end
-			end
-			for _, obj in ipairs(handles) do
-				if obj then
-					table.insert(popupConns, obj.InputBegan:Connect(onBegin))
-				end
-			end
-			table.insert(popupConns, uis.InputChanged:Connect(onMove))
-			table.insert(popupConns, uis.InputEnded:Connect(onEnd))
-
 			return {
 				root = root,
 				home = home,
@@ -14042,7 +13954,7 @@ end function a.bc()
 			}
 		end
 
-		function faq.PopOut(self)
+		function faq.PopOut(self, instant)
 			if faq.Destroyed or faq.Popped or returningPopup then
 				return
 			end
@@ -14063,16 +13975,19 @@ end function a.bc()
 			mainFrame.Parent = built.root
 			mainFrame.Position = UDim2.new(0, 0, 0, 0)
 
-			built.root.Position = UDim2.new(
-				built.home.X.Scale,
-				built.home.X.Offset,
-				built.home.Y.Scale,
-				built.home.Y.Offset - 24
-			)
-
-			ad(built.root, 0.34, {
-				Position = built.home,
-			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			if instant then
+				built.root.Position = built.home
+			else
+				built.root.Position = UDim2.new(
+					built.home.X.Scale,
+					built.home.X.Offset,
+					built.home.Y.Scale,
+					built.home.Y.Offset - 24
+				)
+				ad(built.root, 0.34, {
+					Position = built.home,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			end
 		end
 
 		function faq.ReturnContent(self, instant)
@@ -14132,6 +14047,148 @@ end function a.bc()
 				task.delay(0.28, finish)
 			end
 		end
+
+		-- ===== 按住表头：开启 Toggle 时直接弹出并跟手拖动 =====
+		local headerDrag = {
+			active = false,
+			moved = false,
+			startInput = nil,
+			startPos = nil,
+			wasOutside = false,
+			token = nil,
+		}
+
+		local function canStartHeaderDrag()
+			if faq.Popped then
+				return faq.Draggable or faq.DragMode
+			end
+			return faq.Draggable
+		end
+
+		local function headerDragBegin(input)
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1
+				and input.UserInputType ~= Enum.UserInputType.Touch then
+				return
+			end
+			if not canStartHeaderDrag() then
+				return
+			end
+
+			headerDrag.active = true
+			headerDrag.moved = false
+			headerDrag.startInput = input.Position
+			headerDrag.token = (ah.WindUI and ah.WindUI.GenerateGUID and ah.WindUI.GenerateGUID())
+				or tostring(os.clock())
+
+			if faq.Popped and popup then
+				headerDrag.startPos = popup.root.Position
+				headerDrag.wasOutside = not popupInWindow(popup.root)
+			else
+				headerDrag.startPos = nil
+				headerDrag.wasOutside = false
+			end
+
+			if ah.WindUI then
+				ah.WindUI.CurrentInput = headerDrag.token
+			end
+			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
+				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = false
+			end
+		end
+
+		local function headerDragMove(input)
+			if not headerDrag.active or not headerDrag.startInput then
+				return
+			end
+			if input.UserInputType ~= Enum.UserInputType.MouseMovement
+				and input.UserInputType ~= Enum.UserInputType.Touch then
+				return
+			end
+
+			local delta = (input.Position - headerDrag.startInput) / getUIScale()
+
+			if not headerDrag.moved then
+				if delta.Magnitude <= 6 then
+					return
+				end
+				headerDrag.moved = true
+				popupDragSuppressed = true
+
+				if not faq.Popped then
+					-- 开启 Toggle 时，按住表头直接弹出，不需要点 icon
+					faq:PopOut(true)
+					if not popup then
+						headerDrag.active = false
+						return
+					end
+					-- 从按下的位置开始跟手，避免跳一下
+					popup.root.Position = popup.home
+					headerDrag.startPos = popup.home
+					headerDrag.startInput = input.Position
+					headerDrag.wasOutside = false
+					delta = (input.Position - headerDrag.startInput) / getUIScale()
+				end
+			end
+
+			if faq.Popped and popup and headerDrag.startPos then
+				popup.root.Position = UDim2.new(
+					headerDrag.startPos.X.Scale,
+					headerDrag.startPos.X.Offset + delta.X,
+					headerDrag.startPos.Y.Scale,
+					headerDrag.startPos.Y.Offset + delta.Y
+				)
+				if not popupInWindow(popup.root) then
+					headerDrag.wasOutside = true
+				end
+			end
+		end
+
+		local function headerDragEnd(input)
+			if not headerDrag.active then
+				return
+			end
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1
+				and input.UserInputType ~= Enum.UserInputType.Touch then
+				return
+			end
+
+			headerDrag.active = false
+			headerDrag.startInput = nil
+
+			if ah.WindUI and ah.WindUI.CurrentInput == headerDrag.token then
+				ah.WindUI.CurrentInput = nil
+			end
+			headerDrag.token = nil
+
+			if faq.Popped and popup and headerDrag.moved
+				and headerDrag.wasOutside and popupInWindow(popup.root) then
+				faq:ReturnContent()
+			end
+
+			headerDrag.startPos = nil
+			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
+				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = true
+			end
+			task.delay(0.2, function()
+				popupDragSuppressed = false
+			end)
+		end
+
+		local headerHandles = { headerBtn, iconContainer, textCol, titleLbl, descLbl }
+		if iconContainer then
+			for _, d in ipairs(iconContainer:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					table.insert(headerHandles, d)
+				end
+			end
+		end
+		for _, obj in ipairs(headerHandles) do
+			if obj then
+				aa.AddSignal(obj.InputBegan, headerDragBegin)
+			end
+		end
+		aa.AddSignal(uis.InputChanged, headerDragMove)
+		aa.AddSignal(uis.InputEnded, headerDragEnd)
 
 		function faq.Open(self, instant)
 			faq.Opened = true
