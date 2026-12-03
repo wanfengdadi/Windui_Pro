@@ -13448,7 +13448,344 @@ return af end function a.bb()
 	end
 
 	return af
-end   function a._()
+end function a.bc()
+	local aa = a.load'd'
+	local ab = aa.New
+	local ac = aa.NewRoundFrame
+	local ad = aa.Tween
+
+	local af = {}
+
+	function af.New(ag, ah)
+		ah = ah or {}
+		local radius = ah.Radius or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UICorner) or 16
+		local padding = ah.Padding or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UIPadding) or 12
+		local useNewElements = ah.Window and ah.Window.NewElements
+
+		local faq = {
+			__type = "FAQ",
+			Title = ah.Title or "Frequently Asked Questions",
+			Desc = ah.Desc or "Click to expand or collapse details",
+			Icon = ah.Icon or "help-circle",
+			IconSize = ah.IconSize or 22,
+			IconThemed = ah.IconThemed ~= false,
+			Opened = ah.Opened or false,
+			Elements = {},
+			UIElements = {},
+		}
+
+		local mainFrame = ac(radius, "Squircle", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.None,
+			ClipsDescendants = true,
+			Parent = ah.Parent,
+			ThemeTag = {
+				ImageColor3 = (useNewElements and "ElementBackground" or "Text"),
+				ImageTransparency = (useNewElements and "ElementBackgroundTransparency" or nil),
+			},
+			ImageTransparency = (not useNewElements) and 0.93 or nil,
+		})
+
+		local outline = ac(radius, "SquircleOutline", {
+			Size = UDim2.new(1, 0, 1, 0),
+			ImageTransparency = 0.92,
+			ThemeTag = { ImageColor3 = "Outline" },
+			ZIndex = 5,
+			Active = false,
+			Parent = mainFrame,
+		})
+
+		local headerBtn = ab("TextButton", {
+			Name = "Header",
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Text = "",
+			Active = true,
+			ZIndex = 6,
+			Parent = mainFrame,
+		}, {
+			ab("UIPadding", {
+				PaddingTop = UDim.new(0, padding),
+				PaddingBottom = UDim.new(0, padding),
+				PaddingLeft = UDim.new(0, padding + 2),
+				PaddingRight = UDim.new(0, padding + 2),
+			}),
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 12),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		local iconContainer = ab("Frame", {
+			Name = "IconContainer",
+			Size = UDim2.new(0, faq.IconSize, 0, faq.IconSize),
+			BackgroundTransparency = 1,
+			LayoutOrder = 1,
+			Parent = headerBtn,
+		})
+
+		local iconObj = nil
+		local function refreshIcon(iconName)
+			if iconObj then iconObj:Destroy() end
+			if iconName and iconName ~= "" then
+				iconObj = aa.Image(
+					iconName,
+					iconName .. ":FAQ",
+					0,
+					ah.Window and ah.Window.Folder,
+					"FAQ",
+					true,
+					faq.IconThemed,
+					"ElementIcon"
+				)
+				iconObj.Size = UDim2.new(1, 0, 1, 0)
+				iconObj.Parent = iconContainer
+			end
+		end
+		refreshIcon(faq.Icon)
+
+		local textCol = ab("Frame", {
+			Name = "TextCol",
+			Size = UDim2.new(1, -faq.IconSize - 20 - 12 - 4, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = 2,
+			Parent = headerBtn,
+		}, {
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 3),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		local titleLbl = ab("TextLabel", {
+			Name = "Title",
+			Text = faq.Title,
+			TextSize = 15,
+			FontFace = Font.new(aa.Font, Enum.FontWeight.SemiBold),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			TextWrapped = true,
+			ThemeTag = { TextColor3 = "ElementTitle" },
+			Parent = textCol,
+		})
+
+		local descLbl = ab("TextLabel", {
+			Name = "Desc",
+			Text = faq.Desc,
+			TextSize = 13,
+			FontFace = Font.new(aa.Font, Enum.FontWeight.Medium),
+			TextColor3 = Color3.fromHex"#8E8E93",
+			TextTransparency = 0.25,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			TextWrapped = true,
+			Parent = textCol,
+		})
+
+		local arrowIcon = ab("ImageLabel", {
+			Name = "Arrow",
+			Size = UDim2.new(0, 18, 0, 18),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, 0, 0.5, 0),
+			BackgroundTransparency = 1,
+			Image = aa.Icon("chevron-down")[1],
+			ImageRectSize = aa.Icon("chevron-down")[2].ImageRectSize,
+			ImageRectOffset = aa.Icon("chevron-down")[2].ImageRectPosition,
+			ThemeTag = { ImageColor3 = "Icon" },
+			ImageTransparency = 0.35,
+		})
+
+		local arrowContainer = ab("Frame", {
+			Name = "ArrowContainer",
+			Size = UDim2.new(0, 20, 0, 20),
+			BackgroundTransparency = 1,
+			LayoutOrder = 3,
+			Parent = headerBtn,
+		}, {
+			arrowIcon,
+		})
+
+		local contentHost = ab("Frame", {
+			Name = "ContentHost",
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Visible = true,
+			Parent = mainFrame,
+		}, {
+			ab("UIPadding", {
+				PaddingLeft = UDim.new(0, padding),
+				PaddingRight = UDim.new(0, padding),
+				PaddingBottom = UDim.new(0, padding),
+				PaddingTop = UDim.new(0, 4),
+			}),
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				Padding = UDim.new(0, (ah.Tab and ah.Tab.Gap) or 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		local elementsModule = ah.ElementsModule
+		elementsModule.Load(
+			faq,
+			contentHost,
+			elementsModule.Elements,
+			ah.Window,
+			ah.WindUI,
+			nil,
+			elementsModule,
+			ah.UIScale,
+			ah.Tab
+		)
+
+		local function syncParentCanvas()
+			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
+				local cf = ah.Tab.UIElements.ContainerFrame
+				if cf.AutomaticCanvasSize == Enum.AutomaticSize.None then
+					local scale = (ah.UIScale and type(ah.UIScale) == "number" and ah.UIScale) or 1
+					local cfLayout = cf:FindFirstChildOfClass("UIListLayout")
+					if cfLayout then
+						local contentH = cfLayout.AbsoluteContentSize.Y / scale
+						local minH = (cf.AbsoluteWindowSize.Y / scale) + 10
+						cf.CanvasSize = UDim2.new(0, 0, 0, math.max(contentH + 40, minH))
+					end
+				end
+			end
+		end
+
+		local function getUIScale()
+			if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
+				return math.max(ah.UIScale.Scale, 0.01)
+			elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
+				return ah.UIScale
+			end
+			return 1
+		end
+
+		local heightTween = nil
+		local function updateHeight(instant)
+			local scale = getUIScale()
+			local headH = headerBtn.AbsoluteSize.Y / scale
+			if headH <= 0 then headH = 46 end
+
+			local targetH = headH
+			if faq.Opened then
+				local contentH = contentHost.AbsoluteSize.Y / scale
+				targetH = headH + contentH
+			end
+
+			if heightTween and heightTween.Cancel then
+				heightTween:Cancel()
+				heightTween = nil
+			end
+
+			if instant then
+				mainFrame.Size = UDim2.new(1, 0, 0, targetH)
+				arrowIcon.Rotation = faq.Opened and 180 or 0
+				task.defer(syncParentCanvas)
+			else
+				ad(arrowIcon, 0.28, {
+					Rotation = faq.Opened and 180 or 0,
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+				heightTween = ad(mainFrame, 0.32, {
+					Size = UDim2.new(1, 0, 0, targetH),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+				
+				heightTween.Completed:Connect(function()
+					heightTween = nil
+					syncParentCanvas()
+				end)
+				heightTween:Play()
+			end
+		end
+
+		function faq.Open(self, instant)
+			faq.Opened = true
+			updateHeight(instant)
+		end
+
+		function faq.Close(self, instant)
+			faq.Opened = false
+			updateHeight(instant)
+		end
+
+		function faq.Toggle(self)
+			if faq.Opened then
+				faq:Close()
+			else
+				faq:Open()
+			end
+		end
+
+		function faq.SetTitle(self, text)
+			faq.Title = text
+			titleLbl.Text = tostring(text or "")
+		end
+
+		function faq.SetDesc(self, text)
+			faq.Desc = text
+			descLbl.Text = tostring(text or "")
+			descLbl.Visible = (text ~= nil and text ~= "")
+			task.defer(function() updateHeight(true) end)
+		end
+
+		function faq.SetIcon(self, iconName)
+			faq.Icon = iconName
+			refreshIcon(iconName)
+		end
+
+		function faq.Destroy(self)
+			mainFrame:Destroy()
+		end
+
+		aa.AddSignal(headerBtn.MouseButton1Click, function()
+			faq:Toggle()
+		end)
+
+		aa.AddSignal(headerBtn.MouseEnter, function()
+			ad(mainFrame, 0.15, { ImageTransparency = (not useNewElements) and 0.88 or 0.05 }):Play()
+		end)
+		aa.AddSignal(headerBtn.MouseLeave, function()
+			ad(mainFrame, 0.15, { ImageTransparency = (not useNewElements) and 0.93 or 0 }):Play()
+		end)
+
+		local hostLayout = contentHost:FindFirstChildOfClass("UIListLayout")
+		if hostLayout then
+			aa.AddSignal(hostLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
+				if faq.Opened then
+					updateHeight(false)
+				end
+			end)
+		end
+
+		aa.AddSignal(headerBtn:GetPropertyChangedSignal("AbsoluteSize"), function()
+			updateHeight(true)
+		end)
+
+		task.defer(function()
+			updateHeight(true)
+		end)
+
+		faq.ElementFrame = mainFrame
+		faq.UIElements.Main = mainFrame
+
+		return faq.__type, faq
+	end
+
+	return af
+end  function a._()
 
 return{
 Elements={
@@ -13472,7 +13809,7 @@ VStack=a.load'Y',
 Viewport=a.load'Z',
 Card=a.load'ba',
 Tabbox=a.load'bb',
-
+FAQ=a.load'bc',
 },
 Load=function(aa,af,ai,ak,al,am,an,ao,ap)
 for aq,ar in next,ai do
