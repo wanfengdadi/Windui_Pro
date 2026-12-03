@@ -9522,41 +9522,16 @@ end
 RecalculateListSize()
 RecalculateCanvasSize()
 
---[[
-    Dropdown 弹出/收回动画补丁 v2
-
-    用法：在库文件里搜索  function as.Open(au)
-    把 a.N() 模块里的 as.Open 和 as.Close 两个函数整段替换成下面的版本。
-    （变量名 al / am / an / ap / as 与原模块一致，不需要改别处）
-
-    效果：
-    - 点击 Dropdown：菜单以自身中线为轴，上下同时拉长，展开显示内容
-    - 点击空白处：上下收回到中线并淡出，再隐藏
-    - 如果之前装过带 WindUIPopScale 的版本，会顺手把它清掉，避免残留缩放
---]]
-
 function as.Open(au)
 if not ap.Locked then
-local mc=ap.UIElements.MenuCanvas
-local old=mc:FindFirstChild"WindUIPopScale"
-if old then
-old:Destroy()
-end
-
-local menu=ap.UIElements.Menu
-menu.AnchorPoint=Vector2.new(0,0.5)
-menu.Position=UDim2.new(0,0,0.5,0)
-menu.Visible=true
-menu.Size=UDim2.new(1,0,0,0)
-menu.ImageTransparency=1
-
-mc.Visible=true
-mc.Active=true
-
-am(menu,0.26,{
+ap.UIElements.Menu.Visible=true
+ap.UIElements.MenuCanvas.Visible=true
+ap.UIElements.MenuCanvas.Active=true
+ap.UIElements.Menu.Size=UDim2.new(1,0,0,0)
+am(ap.UIElements.Menu,0.1,{
 Size=UDim2.new(1,0,1,0),
 ImageTransparency=0,
-},Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
+},Enum.EasingStyle.Quart,Enum.EasingDirection.Out):Play()
 
 if ap.UIElements.Shadow then
 ap.UIElements.Shadow.Visible=true
@@ -9597,21 +9572,15 @@ end
 function as.Close(au)
 ap.Opened=false
 
-local mc=ap.UIElements.MenuCanvas
-local old=mc:FindFirstChild"WindUIPopScale"
-if old then
-old:Destroy()
-end
-
 if ap.UIElements.Indicator then
 ap.UIElements.Indicator.Visible=false
 ap.UIElements.Indicator.ImageTransparency=1
 end
 
-am(ap.UIElements.Menu,0.22,{
+am(ap.UIElements.Menu,0.25,{
 Size=UDim2.new(1,0,0,0),
 ImageTransparency=1,
-},Enum.EasingStyle.Quart,Enum.EasingDirection.In):Play()
+},Enum.EasingStyle.Quart,Enum.EasingDirection.Out):Play()
 
 if ap.UIElements.Shadow then
 am(ap.UIElements.Shadow,0.2,{
@@ -9625,12 +9594,12 @@ end)
 end
 
 task.spawn(function()
-task.wait(0.24)
+task.wait(0.1)
 ap.UIElements.Menu.Visible=false
 end)
 
 task.spawn(function()
-task.wait(0.3)
+task.wait(0.25)
 ap.UIElements.MenuCanvas.Visible=false
 ap.UIElements.MenuCanvas.Active=false
 end)
