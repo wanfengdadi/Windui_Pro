@@ -13954,6 +13954,141 @@ end function a.bc()
 			}
 		end
 
+		local function ensureDropHint(p)
+			if p.hint then
+				return p.hint
+			end
+			if not (p.listParent and p.listParent.Parent and p.listIndex) then
+				return nil
+			end
+
+			local hintH = ah.DropHeight or 110
+			local hint = ab("Frame", {
+				Name = "FAQDropHint",
+				Size = UDim2.new(1, 0, 0, 0),
+				BackgroundTransparency = 1,
+				ClipsDescendants = true,
+				LayoutOrder = p.listIndex or 0,
+				Visible = true,
+				Parent = p.listParent,
+			})
+
+			local body = ab("Frame", {
+				Name = "Body",
+				Size = UDim2.new(1, 0, 0, hintH),
+				BackgroundTransparency = 1,
+				Parent = hint,
+			})
+
+			ac(radius, "Squircle", {
+				Size = UDim2.new(1, 0, 1, 0),
+				ImageTransparency = 0.94,
+				ThemeTag = { ImageColor3 = "Text" },
+				Parent = body,
+			})
+
+			ac(radius, "SquircleOutline", {
+				Size = UDim2.new(1, 0, 1, 0),
+				ImageTransparency = 0.5,
+				ThemeTag = { ImageColor3 = "Outline" },
+				Parent = body,
+			})
+
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Parent = body,
+			})
+
+			local iconName = ah.DropIcon or "undo-2"
+			if not aa.Icon(iconName) then
+				iconName = "move"
+			end
+			local dropIcon = aa.Image(iconName, "FAQ:DropHint", 0, ah.Window and ah.Window.Folder, "FAQ", true, true, "Icon")
+			dropIcon.Size = UDim2.new(0, 20, 0, 20)
+			dropIcon.LayoutOrder = 1
+			dropIcon.Parent = body
+
+			ab("TextLabel", {
+				Text = ah.DropTitle or "放回这里",
+				TextSize = 14,
+				FontFace = Font.new(aa.Font, Enum.FontWeight.SemiBold),
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				ThemeTag = { TextColor3 = "ElementTitle" },
+				LayoutOrder = 2,
+				Parent = body,
+			})
+
+			ab("TextLabel", {
+				Text = ah.DropDesc or "松手恢复 FAQ 位置",
+				TextSize = 12,
+				FontFace = Font.new(aa.Font, Enum.FontWeight.Medium),
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextTransparency = 0.35,
+				ThemeTag = { TextColor3 = "Text" },
+				LayoutOrder = 3,
+				Parent = body,
+			})
+
+			p.hint = hint
+			p.hintH = hintH
+			return hint
+		end
+
+		local function setDropHint(show)
+			local p = popup
+			if not p then
+				return
+			end
+
+			if show then
+				if p.hintShown then
+					return
+				end
+				p.hintShown = true
+				p.hintToken = (p.hintToken or 0) + 1
+				local hint = p.hint or ensureDropHint(p)
+				if not hint then
+					p.hintShown = false
+					return
+				end
+				ad(hint, 0.26, {
+					Size = UDim2.new(1, 0, 0, p.hintH or 110),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+			else
+				if not p.hintShown then
+					return
+				end
+				p.hintShown = false
+				local hint = p.hint
+				if not hint then
+					return
+				end
+				p.hintToken = (p.hintToken or 0) + 1
+				local token = p.hintToken
+				ad(hint, 0.2, {
+					Size = UDim2.new(1, 0, 0, 0),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				task.delay(0.24, function()
+					if p.hintToken == token and p.hint == hint and not p.hintShown then
+						p.hint = nil
+						if hint.Parent then
+							hint:Destroy()
+						end
+					end
+				end)
+			end
+		end
+
 		function faq.PopOut(self, instant)
 			if faq.Destroyed or faq.Popped or returningPopup then
 				return
@@ -14018,6 +14153,13 @@ end function a.bc()
 				popCloseIcon.Visible = false
 				updateDragVisual()
 
+				if p and p.hint then
+					pcall(function()
+						p.hint:Destroy()
+					end)
+					p.hint = nil
+				end
+
 				if p and p.listParent and p.listParent.Parent then
 					mainFrame.Parent = p.listParent
 					mainFrame.LayoutOrder = p.listIndex or 0
@@ -14058,11 +14200,22 @@ end function a.bc()
 			token = nil,
 		}
 
-		local function canStartHeaderDrag()
-			if faq.Popped then
-				return faq.Draggable or faq.DragMode
+		local function isDragAllowed()
+			local t = faq.DragToggle
+			if t then
+				return t.Value == true
 			end
-			return faq.Draggable
+			return faq.Draggable == true
+		end
+
+		local function canStartHeaderDrag()
+			if isDragAllowed() then
+				return true
+			end
+			if faq.Popped and faq.DragMode then
+				return true
+			end
+			return false
 		end
 
 		local function headerDragBegin(input)
@@ -14137,9 +14290,11 @@ end function a.bc()
 					headerDrag.startPos.Y.Scale,
 					headerDrag.startPos.Y.Offset + delta.Y
 				)
-				if not popupInWindow(popup.root) then
+				local inside = popupInWindow(popup.root)
+				if not inside then
 					headerDrag.wasOutside = true
 				end
+				setDropHint(inside)
 			end
 		end
 
@@ -14160,9 +14315,13 @@ end function a.bc()
 			end
 			headerDrag.token = nil
 
-			if faq.Popped and popup and headerDrag.moved
-				and headerDrag.wasOutside and popupInWindow(popup.root) then
+			local dropInside = faq.Popped and popup and headerDrag.moved
+				and headerDrag.wasOutside and popupInWindow(popup.root)
+
+			if dropInside then
 				faq:ReturnContent()
+			else
+				setDropHint(false)
 			end
 
 			headerDrag.startPos = nil
@@ -14234,6 +14393,11 @@ end function a.bc()
 			return faq
 		end
 
+		function faq.SetDragToggle(self, toggle)
+			faq.DragToggle = toggle
+			return faq
+		end
+
 		function faq.SetTitle(self, text)
 			faq.Title = text
 			titleLbl.Text = tostring(text or "")
@@ -14261,6 +14425,11 @@ end function a.bc()
 			faq.Popped = false
 			returningPopup = false
 			disconnectPopup()
+			if popup and popup.hint then
+				pcall(function()
+					popup.hint:Destroy()
+				end)
+			end
 			if popup and popup.root then
 				pcall(function()
 					popup.root:Destroy()
