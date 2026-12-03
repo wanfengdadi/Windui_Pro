@@ -13961,9 +13961,6 @@ end function a.bc()
 				if not (faq.Draggable or faq.DragMode) then
 					return
 				end
-				if ah.WindUI and ah.WindUI.CurrentInput and ah.WindUI.CurrentInput ~= token then
-					return
-				end
 				if ah.WindUI then
 					ah.WindUI.CurrentInput = token
 				end
@@ -14021,7 +14018,19 @@ end function a.bc()
 				end)
 			end
 
-			table.insert(popupConns, headerBtn.InputBegan:Connect(onBegin))
+			local handles = { headerBtn, iconContainer, textCol, titleLbl, descLbl }
+			if iconContainer then
+				for _, d in ipairs(iconContainer:GetDescendants()) do
+					if d:IsA("GuiObject") then
+						table.insert(handles, d)
+					end
+				end
+			end
+			for _, obj in ipairs(handles) do
+				if obj then
+					table.insert(popupConns, obj.InputBegan:Connect(onBegin))
+				end
+			end
 			table.insert(popupConns, uis.InputChanged:Connect(onMove))
 			table.insert(popupConns, uis.InputEnded:Connect(onEnd))
 
