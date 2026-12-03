@@ -13603,14 +13603,17 @@ end function a.bc()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			ClipsDescendants = false,
-			Visible = faq.Opened,
+			Position = UDim2.new(0, 0, 0, faq.HeaderSize),
+			-- 关键：内容始终可见，靠 mainFrame 的 ClipsDescendants 负责“收起”。
+			-- 折叠时也保持布局，展开时才能量到真实高度。
+			Visible = true,
 			ZIndex = 5,
 		}, {
 			ab("UIPadding", {
 				PaddingLeft = UDim.new(0, padding),
 				PaddingRight = UDim.new(0, padding),
 				PaddingBottom = UDim.new(0, padding),
-				PaddingTop = UDim.new(0, 2),
+				PaddingTop = UDim.new(0, 4),
 			}),
 			ab("UIListLayout", {
 				FillDirection = Enum.FillDirection.Vertical,
@@ -13619,20 +13622,9 @@ end function a.bc()
 			}),
 		})
 
-		local contentClip = ab("Frame", {
-			Name = "ContentClip",
-			Size = UDim2.new(1, 0, 0, 0),
-			BackgroundTransparency = 1,
-			ClipsDescendants = true,
-			LayoutOrder = 2,
-			ZIndex = 5,
-		}, {
-			contentHost,
-		})
-
 		local mainFrame = ac(radius, "Squircle", {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, faq.HeaderSize),
+			AutomaticSize = Enum.AutomaticSize.None,
 			ClipsDescendants = true,
 			Parent = ah.Parent,
 			ThemeTag = {
@@ -13641,13 +13633,8 @@ end function a.bc()
 			},
 			ImageTransparency = (not useNewElements) and 0.93 or nil,
 		}, {
-			ab("UIListLayout", {
-				FillDirection = Enum.FillDirection.Vertical,
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, 0),
-			}),
 			headerBtn,
-			contentClip,
+			contentHost,
 		})
 
 		local outline = ac(radius, "SquircleOutline", {
@@ -13659,7 +13646,6 @@ end function a.bc()
 			Parent = mainFrame,
 		})
 
-		local targetTab = ah.Tab or (ah.ParentConfig and ah.ParentConfig.Tab)
 		local elementsModule = ah.ElementsModule
 		elementsModule.Load(
 			faq,
@@ -13670,7 +13656,7 @@ end function a.bc()
 			nil,
 			elementsModule,
 			ah.UIScale,
-			targetTab
+			ah.Tab
 		)
 
 		local function getUIScale()
@@ -13683,9 +13669,8 @@ end function a.bc()
 		end
 
 		local function syncParentCanvas()
-			local activeTab = targetTab
-			if activeTab and activeTab.UIElements and activeTab.UIElements.ContainerFrame then
-				local cf = activeTab.UIElements.ContainerFrame
+			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
+				local cf = ah.Tab.UIElements.ContainerFrame
 				if cf.AutomaticCanvasSize == Enum.AutomaticSize.None then
 					local scale = getUIScale()
 					local cfLayout = cf:FindFirstChildOfClass("UIListLayout")
@@ -13698,16 +13683,47 @@ end function a.bc()
 			end
 		end
 
-		local heightTween = nil
-		local function updateState(instant)
+		local function calcHeaderH()
 			local scale = getUIScale()
-			local hostLayout = contentHost:FindFirstChildOfClass("UIListLayout")
-			local innerH = hostLayout and (hostLayout.AbsoluteContentSize.Y / scale) or 0
-			if innerH <= 0 then
-				innerH = contentHost.AbsoluteSize.Y / scale
+			local h = headerBtn.AbsoluteSize.Y / scale
+			if h <= 0 then
+				local textH = (descLbl.Visible and 38 or 20) + (padding * 2)
+				h = math.max(textH, 48)
+			end
+			return h
+		end
+
+		-- 内容高度：contentHost 自带上下内边距，直接用它的实际高度；
+		-- 万一还没布局出来，再退回 UIListLayout 的内容尺寸手动补内边距。
+		local function measureContentH()
+			local scale = getUIScale()
+			local h = contentHost.AbsoluteSize.Y / scale
+			if h > 0 then
+				return h
+			end
+			local lay = contentHost:FindFirstChildOfClass("UIListLayout")
+			if lay and lay.AbsoluteContentSize.Y > 0 then
+				return lay.AbsoluteContentSize.Y / scale + padding + 4
+			end
+			return 0
+		end
+
+		local heightTween = nil
+		local animToken = 0
+
+		local function updateState(instant)
+			local headH = calcHeaderH()
+			contentHost.Position = UDim2.new(0, 0, 0, headH)
+			contentHost.Visible = true
+
+			local targetH = headH
+			if faq.Opened then
+				targetH = headH + measureContentH()
 			end
 
-			local targetClipH = faq.Opened and innerH or 0
+			-- 每次更新递增 token，旧补间的 Completed 回来时直接作废
+			animToken = animToken + 1
+			local myToken = animToken
 
 			if heightTween and heightTween.Cancel then
 				heightTween:Cancel()
@@ -13715,36 +13731,49 @@ end function a.bc()
 			end
 
 			if instant then
-				contentClip.Size = UDim2.new(1, 0, 0, targetClipH)
+				mainFrame.Size = UDim2.new(1, 0, 0, targetH)
 				arrowIcon.Rotation = faq.Opened and 180 or 0
-				contentHost.Visible = (targetClipH > 0)
 				task.defer(syncParentCanvas)
 			else
 				ad(arrowIcon, 0.28, {
 					Rotation = faq.Opened and 180 or 0,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
-				contentHost.Visible = true
-
-				heightTween = ad(contentClip, 0.32, {
-					Size = UDim2.new(1, 0, 0, targetClipH),
+				local tw = ad(mainFrame, 0.32, {
+					Size = UDim2.new(1, 0, 0, targetH),
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
-				heightTween.Completed:Connect(function()
+				heightTween = tw
+				tw.Completed:Connect(function()
+					if myToken ~= animToken then
+						return
+					end
 					heightTween = nil
-					if not faq.Opened then
-						contentHost.Visible = false
+
+					-- 补一次校准：动画期间内容如果才完成布局，这里直接贴合，不会停在半开状态
+					local wantH = calcHeaderH() + (faq.Opened and measureContentH() or 0)
+					if math.abs(mainFrame.Size.Y.Offset - wantH) > 0.5 then
+						mainFrame.Size = UDim2.new(1, 0, 0, wantH)
 					end
 					syncParentCanvas()
 				end)
-				heightTween:Play()
+				tw:Play()
 			end
 		end
 
 		function faq.Open(self, instant)
 			faq.Opened = true
+			contentHost.Visible = true
 			task.defer(function()
 				updateState(instant)
+				-- 首次展开若还没量到内容（布局未完成），下一帧再量一次
+				if faq.Opened and measureContentH() <= 0 then
+					task.defer(function()
+						if faq.Opened then
+							updateState(true)
+						end
+					end)
+				end
 			end)
 		end
 
@@ -13764,13 +13793,18 @@ end function a.bc()
 		function faq.SetTitle(self, text)
 			faq.Title = text
 			titleLbl.Text = tostring(text or "")
+			task.defer(function()
+				updateState(true)
+			end)
 		end
 
 		function faq.SetDesc(self, text)
 			faq.Desc = text
 			descLbl.Text = tostring(text or "")
 			descLbl.Visible = (text ~= nil and text ~= "")
-			task.defer(syncParentCanvas)
+			task.defer(function()
+				updateState(true)
+			end)
 		end
 
 		function faq.SetIcon(self, iconName)
@@ -13797,12 +13831,16 @@ end function a.bc()
 		if hostLayout then
 			aa.AddSignal(hostLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
 				if faq.Opened and not heightTween then
-					local scale = getUIScale()
-					contentClip.Size = UDim2.new(1, 0, 0, hostLayout.AbsoluteContentSize.Y / scale)
-					syncParentCanvas()
+					updateState(false)
 				end
 			end)
 		end
+
+		aa.AddSignal(headerBtn:GetPropertyChangedSignal("AbsoluteSize"), function()
+			if not heightTween then
+				updateState(true)
+			end
+		end)
 
 		task.defer(function()
 			updateState(true)
