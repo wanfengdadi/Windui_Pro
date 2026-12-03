@@ -13979,13 +13979,13 @@ end function a.bc()
 			})
 			local resizeHandle = ab("Frame", {
 				Name = "FAQResize",
-				Size = UDim2.new(0, 34, 0, 34),
-				Position = UDim2.new(1, -2, 1, -2),
-				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.new(0, 30, 0, 30),
+				Position = UDim2.new(1, -5, 1, -5),
+				AnchorPoint = Vector2.new(1, 1),
 				BackgroundTransparency = 1,
 				Active = true,
-				ZIndex = 50003,
-				Parent = root,
+				ZIndex = 9,
+				Parent = mainFrame,
 			}, {
 				resizeLines,
 			})
@@ -14071,6 +14071,7 @@ end function a.bc()
 				home = home,
 				listParent = listParent,
 				listIndex = listIndex,
+				handle = resizeHandle,
 			}
 		end
 
@@ -14293,6 +14294,10 @@ end function a.bc()
 
 			local function finish(grow)
 				faq._popup = nil
+				if p and p.handle then
+					p.handle:Destroy()
+					p.handle = nil
+				end
 				if faq.Destroyed then
 					if p then
 						pcall(function()
