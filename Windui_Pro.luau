@@ -13454,6 +13454,8 @@ end function a.bc()
 	local ac = aa.NewRoundFrame
 	local ad = aa.Tween
 
+	local uis = game:GetService("UserInputService")
+
 	local af = {}
 
 	function af.New(ag, ah)
@@ -13470,6 +13472,10 @@ end function a.bc()
 			IconSize = ah.IconSize or 20,
 			IconThemed = ah.IconThemed ~= false,
 			Opened = ah.Opened or false,
+			Popped = false,
+			Destroyed = false,
+			PopupIcon = ah.PopupIcon or "expand",
+			PopupWidth = ah.PopupWidth,
 			HeaderSize = 48,
 			Elements = {},
 			UIElements = {},
@@ -13530,9 +13536,10 @@ end function a.bc()
 			Visible = (faq.Desc ~= nil and faq.Desc ~= ""),
 		})
 
+		-- 表头：icon + 文字 + 「弹出」小按钮 + 箭头，所以文字列要再扣掉 20 + 12
 		local textCol = ab("Frame", {
 			Name = "TextCol",
-			Size = UDim2.new(1, -faq.IconSize - 20 - 24, 0, 0),
+			Size = UDim2.new(1, -faq.IconSize - 76, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			LayoutOrder = 2,
@@ -13565,9 +13572,43 @@ end function a.bc()
 			Name = "ArrowContainer",
 			Size = UDim2.new(0, 20, 0, 20),
 			BackgroundTransparency = 1,
-			LayoutOrder = 3,
+			LayoutOrder = 4,
 		}, {
 			arrowIcon,
+		})
+
+		-- 箭头左侧的弹出按钮
+		local popIcon = aa.Image(
+			faq.PopupIcon,
+			"FAQ:Popout",
+			0,
+			ah.Window and ah.Window.Folder,
+			"FAQ",
+			true,
+			faq.IconThemed,
+			"ElementIcon"
+		)
+		popIcon.Size = UDim2.new(0, 14, 0, 14)
+		popIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+		popIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+
+		local popoutBtn = ab("TextButton", {
+			Name = "Popout",
+			Size = UDim2.new(0, 20, 0, 20),
+			BackgroundTransparency = 1,
+			Text = "",
+			Active = true,
+			LayoutOrder = 3,
+		}, {
+			popIcon,
+		})
+
+		local popBg = ac(999, "Squircle", {
+			Size = UDim2.new(1, 0, 1, 0),
+			ImageTransparency = 1,
+			ZIndex = 0,
+			ThemeTag = { ImageColor3 = "Text" },
+			Parent = popoutBtn,
 		})
 
 		local headerBtn = ab("TextButton", {
@@ -13594,6 +13635,7 @@ end function a.bc()
 			}),
 			iconContainer,
 			textCol,
+			popoutBtn,
 			arrowContainer,
 		})
 
@@ -13660,6 +13702,14 @@ end function a.bc()
 		)
 
 		local function getUIScale()
+			-- 优先读窗口上真实的 UIScale，避免 ah.UIScale 是旧数字导致弹窗坐标偏移
+			local win = ah.Window and ah.Window.UIElements and ah.Window.UIElements.Main
+			if win then
+				local sc = win:FindFirstChildOfClass("UIScale")
+				if sc and sc.Scale and sc.Scale > 0 then
+					return sc.Scale
+				end
+			end
 			if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
 				return math.max(ah.UIScale.Scale, 0.01)
 			elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
@@ -13713,11 +13763,13 @@ end function a.bc()
 
 		local function updateState(instant)
 			local headH = calcHeaderH()
-			contentHost.Position = UDim2.new(0, 0, 0, headH)
-			contentHost.Visible = true
+			if not faq.Popped then
+				contentHost.Position = UDim2.new(0, 0, 0, headH)
+				contentHost.Visible = true
+			end
 
 			local targetH = headH
-			if faq.Opened then
+			if faq.Opened and not faq.Popped then
 				targetH = headH + measureContentH()
 			end
 
@@ -13751,7 +13803,10 @@ end function a.bc()
 					heightTween = nil
 
 					-- 补一次校准：动画期间内容如果才完成布局，这里直接贴合，不会停在半开状态
-					local wantH = calcHeaderH() + (faq.Opened and measureContentH() or 0)
+					local wantH = calcHeaderH()
+					if faq.Opened and not faq.Popped then
+						wantH = wantH + measureContentH()
+					end
 					if math.abs(mainFrame.Size.Y.Offset - wantH) > 0.5 then
 						mainFrame.Size = UDim2.new(1, 0, 0, wantH)
 					end
@@ -13761,7 +13816,352 @@ end function a.bc()
 			end
 		end
 
+		-- ===== 弹出式 FAQ 面板 =====
+		local popup = nil
+		local popupConns = {}
+		local returningPopup = false
+
+		local function windowPart()
+			local win = ah.Window and ah.Window.UIElements and ah.Window.UIElements.Main
+			return win
+		end
+
+		local function pointInWindow(x, y)
+			local win = windowPart()
+			if not win then
+				return false
+			end
+			local wp = win.AbsolutePosition
+			local ws = win.AbsoluteSize
+			return x >= wp.X and x <= wp.X + ws.X and y >= wp.Y and y <= wp.Y + ws.Y
+		end
+
+		local function popupInWindow(root)
+			local pos = root.AbsolutePosition
+			local size = root.AbsoluteSize
+			return pointInWindow(pos.X + size.X * 0.5, pos.Y + size.Y * 0.5)
+		end
+
+		local function disconnectPopup()
+			for _, conn in ipairs(popupConns) do
+				pcall(function()
+					conn:Disconnect()
+				end)
+			end
+			popupConns = {}
+		end
+
+		local function buildPopup()
+			local win = windowPart()
+			if not win then
+				return nil
+			end
+
+			local scale = getUIScale()
+			local cardW = mainFrame.AbsoluteSize.X / scale
+			local popupW = faq.PopupWidth or math.clamp(cardW, 260, 420)
+
+			local winPos = win.AbsolutePosition
+			local winSize = win.AbsoluteSize
+			local cardPos = mainFrame.AbsolutePosition
+			local headH = calcHeaderH()
+
+			local homeX = (cardPos.X - winPos.X) / scale
+			homeX = math.clamp(homeX, 6, math.max(6, (winSize.X / scale) - popupW - 6))
+			local homeY = (cardPos.Y - winPos.Y) / scale + headH + 6
+			homeY = math.max(6, math.min(homeY, (winSize.Y / scale) - 90))
+
+			local home = UDim2.new(0, homeX, 0, homeY)
+
+			local root = ab("Frame", {
+				Name = "FAQPopup",
+				Size = UDim2.new(0, popupW, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				Position = home,
+				ZIndex = 50000,
+				Parent = win,
+			})
+
+			local bg = ac(radius, "Squircle", {
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				ImageTransparency = (not useNewElements) and 0.93 or nil,
+				ThemeTag = {
+					ImageColor3 = (useNewElements and "ElementBackground" or "Text"),
+					ImageTransparency = (useNewElements and "ElementBackgroundTransparency" or nil),
+				},
+				Parent = root,
+			})
+
+			ab("UIStroke", {
+				Thickness = 1,
+				Transparency = 0.92,
+				ThemeTag = { Color = "Outline" },
+				Parent = bg,
+			})
+
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				Padding = UDim.new(0, 0),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Parent = bg,
+			})
+
+			local closeIcon = aa.Image(
+				"x",
+				"FAQ:Close",
+				0,
+				ah.Window and ah.Window.Folder,
+				"FAQ",
+				true,
+				true,
+				"Icon"
+			)
+			closeIcon.Size = UDim2.new(0, 12, 0, 12)
+			closeIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+			closeIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
+
+			local bar = ab("TextButton", {
+				Name = "Bar",
+				Size = UDim2.new(1, 0, 0, 40),
+				BackgroundTransparency = 1,
+				Text = "",
+				Active = true,
+				LayoutOrder = 1,
+				Parent = bg,
+			}, {
+				ab("UIPadding", {
+					PaddingLeft = UDim.new(0, padding + 2),
+					PaddingRight = UDim.new(0, padding),
+				}),
+				ab("UIListLayout", {
+					FillDirection = Enum.FillDirection.Horizontal,
+					VerticalAlignment = Enum.VerticalAlignment.Center,
+					Padding = UDim.new(0, 8),
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				ab("TextLabel", {
+					Name = "Title",
+					Text = tostring(faq.Title),
+					TextSize = 15,
+					FontFace = Font.new(aa.Font, Enum.FontWeight.SemiBold),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, -(padding * 2 + 32), 0, 0),
+					AutomaticSize = Enum.AutomaticSize.Y,
+					TextWrapped = false,
+					TextTruncate = Enum.TextTruncate.AtEnd,
+					ThemeTag = { TextColor3 = "ElementTitle" },
+					LayoutOrder = 1,
+				}),
+				ab("TextButton", {
+					Name = "Close",
+					Size = UDim2.new(0, 22, 0, 22),
+					BackgroundTransparency = 1,
+					Text = "",
+					Active = true,
+					LayoutOrder = 2,
+				}, {
+					closeIcon,
+				}),
+			})
+
+			local host = ab("Frame", {
+				Name = "Host",
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundTransparency = 1,
+				LayoutOrder = 2,
+				Parent = bg,
+			})
+
+			local closeBtn = bar:FindFirstChild("Close")
+			if closeBtn then
+				table.insert(popupConns, aa.AddSignal(closeBtn.MouseButton1Click, function()
+					faq:ReturnContent()
+				end))
+			end
+
+			-- 拖动（父级带 UIScale，位移要除以缩放）
+			local token = (ah.WindUI and ah.WindUI.GenerateGUID and ah.WindUI.GenerateGUID()) or tostring(os.clock())
+			local dragging = false
+			local startInput = nil
+			local startPos = nil
+			local moved = false
+			local wasOutside = false
+
+			local function onBegin(input)
+				if input.UserInputType ~= Enum.UserInputType.MouseButton1
+					and input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
+				if ah.WindUI and ah.WindUI.CurrentInput and ah.WindUI.CurrentInput ~= token then
+					return
+				end
+				if ah.WindUI then
+					ah.WindUI.CurrentInput = token
+				end
+				dragging = true
+				moved = false
+				wasOutside = not popupInWindow(root)
+				startInput = input.Position
+				startPos = root.Position
+			end
+
+			local function onMove(input)
+				if not dragging or not startInput then
+					return
+				end
+				if input.UserInputType ~= Enum.UserInputType.MouseMovement
+					and input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
+				local delta = (input.Position - startInput) / getUIScale()
+				if delta.Magnitude > 2 then
+					moved = true
+				end
+				root.Position = UDim2.new(
+					startPos.X.Scale,
+					startPos.X.Offset + delta.X,
+					startPos.Y.Scale,
+					startPos.Y.Offset + delta.Y
+				)
+				if not popupInWindow(root) then
+					wasOutside = true
+				end
+			end
+
+			local function onEnd(input)
+				if not dragging then
+					return
+				end
+				if input.UserInputType ~= Enum.UserInputType.MouseButton1
+					and input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
+				dragging = false
+				startInput = nil
+				if ah.WindUI and ah.WindUI.CurrentInput == token then
+					ah.WindUI.CurrentInput = nil
+				end
+				if moved and wasOutside and popupInWindow(root) then
+					faq:ReturnContent()
+				end
+			end
+
+			for _, handle in ipairs({ bar, bar:FindFirstChild("Title") }) do
+				if handle then
+					table.insert(popupConns, handle.InputBegan:Connect(onBegin))
+				end
+			end
+			table.insert(popupConns, uis.InputChanged:Connect(onMove))
+			table.insert(popupConns, uis.InputEnded:Connect(onEnd))
+
+			return {
+				root = root,
+				bg = bg,
+				bar = bar,
+				host = host,
+				home = home,
+				title = bar:FindFirstChild("Title"),
+			}
+		end
+
+		function faq.PopOut(self)
+			if faq.Destroyed or faq.Popped or returningPopup then
+				return
+			end
+
+			local built = buildPopup()
+			if not built then
+				return
+			end
+
+			popup = built
+			faq.Popped = true
+			faq.Opened = true
+
+			contentHost.Visible = true
+			contentHost.Parent = built.host
+			contentHost.Position = UDim2.new(0, 0, 0, 0)
+			contentHost.Size = UDim2.new(1, 0, 0, 0)
+
+			built.root.Position = UDim2.new(
+				built.home.X.Scale,
+				built.home.X.Offset,
+				built.home.Y.Scale,
+				built.home.Y.Offset - 26
+			)
+
+			updateState(false)
+
+			ad(built.root, 0.34, {
+				Position = built.home,
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		end
+
+		function faq.ReturnContent(self, instant)
+			if not faq.Popped or returningPopup then
+				return
+			end
+			returningPopup = true
+
+			local p = popup
+			popup = nil
+			disconnectPopup()
+
+			local function finish()
+				if faq.Destroyed then
+					if p then
+						pcall(function()
+							p.root:Destroy()
+						end)
+					end
+					return
+				end
+
+				returningPopup = false
+				faq.Popped = false
+
+				contentHost.Parent = mainFrame
+				contentHost.Position = UDim2.new(0, 0, 0, calcHeaderH())
+				contentHost.Size = UDim2.new(1, 0, 0, 0)
+				contentHost.Visible = true
+
+				if p then
+					pcall(function()
+						p.root:Destroy()
+					end)
+				end
+
+				task.defer(function()
+					updateState(instant == true)
+				end)
+			end
+
+			if instant or not p then
+				finish()
+			else
+				ad(p.root, 0.24, {
+					Position = UDim2.new(
+						p.home.X.Scale,
+						p.home.X.Offset,
+						p.home.Y.Scale,
+						p.home.Y.Offset - 20
+					),
+				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				task.delay(0.26, finish)
+			end
+		end
+
 		function faq.Open(self, instant)
+			if faq.Popped then
+				faq.Opened = true
+				faq:ReturnContent(instant)
+				return
+			end
+
 			faq.Opened = true
 			contentHost.Visible = true
 			task.defer(function()
@@ -13779,7 +14179,11 @@ end function a.bc()
 
 		function faq.Close(self, instant)
 			faq.Opened = false
-			updateState(instant)
+			if faq.Popped then
+				faq:ReturnContent(instant)
+			else
+				updateState(instant)
+			end
 		end
 
 		-- 注意：这里不能叫 faq.Toggle。
@@ -13799,6 +14203,9 @@ end function a.bc()
 		function faq.SetTitle(self, text)
 			faq.Title = text
 			titleLbl.Text = tostring(text or "")
+			if popup and popup.title then
+				popup.title.Text = tostring(text or "")
+			end
 			task.defer(function()
 				updateState(true)
 			end)
@@ -13819,11 +14226,40 @@ end function a.bc()
 		end
 
 		function faq.Destroy(self)
+			faq.Destroyed = true
+			faq.Popped = false
+			returningPopup = false
+			disconnectPopup()
+			if popup and popup.root then
+				pcall(function()
+					popup.root:Destroy()
+				end)
+			end
+			popup = nil
 			mainFrame:Destroy()
 		end
 
+		aa.AddSignal(popoutBtn.MouseButton1Click, function()
+			if faq.Popped then
+				faq:ReturnContent()
+			else
+				faq:PopOut()
+			end
+		end)
+
+		aa.AddSignal(popoutBtn.MouseEnter, function()
+			ad(popBg, 0.12, { ImageTransparency = 0.9 }):Play()
+		end)
+		aa.AddSignal(popoutBtn.MouseLeave, function()
+			ad(popBg, 0.12, { ImageTransparency = 1 }):Play()
+		end)
+
 		aa.AddSignal(headerBtn.MouseButton1Click, function()
-			faq:SetOpened()
+			if faq.Popped then
+				faq:ReturnContent()
+			else
+				faq:SetOpened()
+			end
 		end)
 
 		aa.AddSignal(headerBtn.MouseEnter, function()
@@ -13836,6 +14272,9 @@ end function a.bc()
 		local hostLayout = contentHost:FindFirstChildOfClass("UIListLayout")
 		if hostLayout then
 			aa.AddSignal(hostLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
+				if faq.Popped then
+					return
+				end
 				if faq.Opened and not heightTween then
 					updateState(false)
 				end
@@ -13859,7 +14298,7 @@ end function a.bc()
 	end
 
 	return af
-end  function a._()
+end function a._()
 
 return{
 Elements={
