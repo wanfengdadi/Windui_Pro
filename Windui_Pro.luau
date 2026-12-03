@@ -9523,46 +9523,39 @@ RecalculateListSize()
 RecalculateCanvasSize()
 
 --[[
-    Dropdown 弹出/收回动画补丁
+    Dropdown 弹出/收回动画补丁 v2
 
     用法：在库文件里搜索  function as.Open(au)
     把 a.N() 模块里的 as.Open 和 as.Close 两个函数整段替换成下面的版本。
     （变量名 al / am / an / ap / as 与原模块一致，不需要改别处）
 
     效果：
-    - 点击 Dropdown 按钮：菜单从按钮右侧/下方弹出，缩放 + 高度展开 + 淡入
-    - 点击空白处：菜单缩放回按钮方向并淡出，再隐藏
+    - 点击 Dropdown：菜单以自身中线为轴，上下同时拉长，展开显示内容
+    - 点击空白处：上下收回到中线并淡出，再隐藏
+    - 如果之前装过带 WindUIPopScale 的版本，会顺手把它清掉，避免残留缩放
 --]]
 
 function as.Open(au)
 if not ap.Locked then
 local mc=ap.UIElements.MenuCanvas
-local pop=mc:FindFirstChild"WindUIPopScale"
-if not pop then
-pop=al("UIScale",{
-Name="WindUIPopScale",
-Scale=1,
-Parent=mc,
-})
+local old=mc:FindFirstChild"WindUIPopScale"
+if old then
+old:Destroy()
 end
+
+local menu=ap.UIElements.Menu
+menu.AnchorPoint=Vector2.new(0,0.5)
+menu.Position=UDim2.new(0,0,0.5,0)
+menu.Visible=true
+menu.Size=UDim2.new(1,0,0,0)
+menu.ImageTransparency=1
 
 mc.Visible=true
 mc.Active=true
-ap.UIElements.Menu.Visible=true
-ap.UIElements.Menu.Size=UDim2.new(1,0,0,0)
-ap.UIElements.Menu.ImageTransparency=1
 
-pop.Scale=1
-UpdatePosition()
-pop.Scale=0.55
-
-am(ap.UIElements.Menu,0.1,{
+am(menu,0.26,{
 Size=UDim2.new(1,0,1,0),
 ImageTransparency=0,
-},Enum.EasingStyle.Quart,Enum.EasingDirection.Out):Play()
-
-am(pop,0.26,{
-Scale=1,
 },Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
 
 if ap.UIElements.Shadow then
@@ -9596,6 +9589,8 @@ end
 end
 end
 end)
+
+UpdatePosition()
 end
 end
 
@@ -9603,11 +9598,9 @@ function as.Close(au)
 ap.Opened=false
 
 local mc=ap.UIElements.MenuCanvas
-local pop=mc:FindFirstChild"WindUIPopScale"
-if pop then
-am(pop,0.2,{
-Scale=0.55,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.In):Play()
+local old=mc:FindFirstChild"WindUIPopScale"
+if old then
+old:Destroy()
 end
 
 if ap.UIElements.Indicator then
@@ -9632,12 +9625,12 @@ end)
 end
 
 task.spawn(function()
-task.wait(0.22)
+task.wait(0.24)
 ap.UIElements.Menu.Visible=false
 end)
 
 task.spawn(function()
-task.wait(0.28)
+task.wait(0.3)
 ap.UIElements.MenuCanvas.Visible=false
 ap.UIElements.MenuCanvas.Active=false
 end)
