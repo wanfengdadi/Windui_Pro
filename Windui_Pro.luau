@@ -13448,7 +13448,346 @@ return af end function a.bb()
 	end
 
 	return af
-end function a._()
+end function a.bc()
+	local aa = a.load'd'
+	local ab = aa.New
+	local ac = aa.NewRoundFrame
+	local ad = aa.Tween
+
+	local af = {}
+
+	local function parseColor(c, default)
+		if not c then return default end
+		if typeof(c) == "Color3" then return c end
+		if typeof(c) == "string" then
+			if string.sub(c, 1, 1) == "#" then
+				local s, res = pcall(Color3.fromHex, c)
+				if s and res then return res end
+			end
+			if aa.Colors and aa.Colors[c] then
+				local s, res = pcall(Color3.fromHex, aa.Colors[c])
+				if s and res then return res end
+			end
+		end
+		return default
+	end
+
+	function af.New(ag, ah)
+		ah = ah or {}
+		local radius = ah.Radius or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UICorner) or 16
+		local padding = ah.Padding or (ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UIPadding) or 12
+		local mapImg = ah.Image or ""
+		local mapBg = ah.Background or mapImg
+		local bgColor = parseColor(ah.BackgroundColor, Color3.fromHex"#131316")
+
+		local carstab = {
+			__type = "CarsTab",
+			Title = ah.Title or "Map Detected",
+			Desc = ah.Desc or "Map Description",
+			Image = mapImg,
+			Background = mapBg,
+			Tags = {},
+			UIElements = {},
+		}
+
+		-- 1. 主卡片容器：外层圆角、纯色底
+		local cardMain = ac(radius, "Squircle", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Parent = ah.Parent,
+			ClipsDescendants = true,
+			ImageColor3 = bgColor,
+			ImageTransparency = 0,
+		})
+
+		-- 2. 右侧渐变背景图（静态渐变，左侧全透露出纯底色，右侧半透呈现地图背景）
+		local bgImage = ab("ImageLabel", {
+			Name = "GradientBg",
+			Size = UDim2.new(0.68, 0, 1, 0),
+			Position = UDim2.new(1, 0, 0, 0),
+			AnchorPoint = Vector2.new(1, 0),
+			BackgroundTransparency = 1,
+			Image = mapBg,
+			ScaleType = Enum.ScaleType.Crop,
+			ImageTransparency = 0.22,
+			ZIndex = 1,
+			Parent = cardMain,
+		}, {
+			ab("UIGradient", {
+				Rotation = 0,
+				Transparency = NumberSequence.new{
+					NumberSequenceKeypoint.new(0.0, 1.0),   -- 左侧全透明
+					NumberSequenceKeypoint.new(0.4, 0.75),  -- 过渡段
+					NumberSequenceKeypoint.new(1.0, 0.15),  -- 右侧清晰显示
+				},
+			}),
+		})
+
+		-- 边框修饰（增加质感）
+		local outline = ac(radius, "SquircleOutline", {
+			Size = UDim2.new(1, 0, 1, 0),
+			ImageTransparency = 0.9,
+			ThemeTag = { ImageColor3 = "Outline" },
+			ZIndex = 4,
+			Active = false,
+			Parent = cardMain,
+		})
+
+		-- 3. 前景内容布局（水平排列：左侧地图图 + 右侧文本与胶囊）
+		local contentRow = ab("Frame", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			ZIndex = 3,
+			Parent = cardMain,
+		}, {
+			ab("UIPadding", {
+				PaddingTop = UDim.new(0, padding),
+				PaddingBottom = UDim.new(0, padding),
+				PaddingLeft = UDim.new(0, padding),
+				PaddingRight = UDim.new(0, padding),
+			}),
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 12),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		-- 4. 左侧进入地图缩略图（圆角）
+		local leftThumbCorner = math.max(radius - 6, 8)
+		local thumbW, thumbH = ah.ImageWidth or 84, ah.ImageHeight or 64
+		local thumbFrame = ab("Frame", {
+			Name = "ThumbContainer",
+			Size = UDim2.new(0, thumbW, 0, thumbH),
+			BackgroundTransparency = 1,
+			LayoutOrder = 1,
+			Parent = contentRow,
+		}, {
+			ab("UICorner", {
+				CornerRadius = UDim.new(0, leftThumbCorner),
+			}),
+		})
+
+		local thumbImg = ab("ImageLabel", {
+			Name = "MapImage",
+			Size = UDim2.new(1, 0, 1, 0),
+			BackgroundTransparency = 1,
+			Image = mapImg,
+			ScaleType = Enum.ScaleType.Crop,
+			Parent = thumbFrame,
+		}, {
+			ab("UICorner", {
+				CornerRadius = UDim.new(0, leftThumbCorner),
+			}),
+		})
+
+		-- 5. 右侧信息容器
+		local rightCol = ab("Frame", {
+			Name = "InfoCol",
+			Size = UDim2.new(1, -thumbW - 12, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = 2,
+			Parent = contentRow,
+		}, {
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 4),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		-- 标题
+		local titleLbl = ab("TextLabel", {
+			Name = "Title",
+			Text = carstab.Title,
+			TextSize = 16,
+			FontFace = Font.new(aa.Font, Enum.FontWeight.SemiBold),
+			TextColor3 = Color3.fromHex"#FFFFFF",
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			TextWrapped = true,
+			LayoutOrder = 1,
+			Parent = rightCol,
+		})
+
+		-- 描述（灰色字）
+		local descLbl = ab("TextLabel", {
+			Name = "Desc",
+			Text = carstab.Desc,
+			TextSize = 13,
+			FontFace = Font.new(aa.Font, Enum.FontWeight.Medium),
+			TextColor3 = Color3.fromHex"#9E9EA7",
+			TextTransparency = 0.2,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			TextWrapped = true,
+			LayoutOrder = 2,
+			Parent = rightCol,
+		})
+
+		-- 胶囊标签放置栏（可容纳多个胶囊）
+		local tagBar = ab("Frame", {
+			Name = "TagBar",
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = 3,
+			Parent = rightCol,
+		}, {
+			ab("UIPadding", {
+				PaddingTop = UDim.new(0, 3),
+			}),
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Horizontal,
+				VerticalAlignment = Enum.VerticalAlignment.Center,
+				Padding = UDim.new(0, 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		-- 方法：创建单个胶囊 UI
+		function carstab.AddTag(self, tagCfg)
+			tagCfg = tagCfg or {}
+			local tagTitle = tagCfg.Title or "Tag"
+			local textColor = parseColor(tagCfg.TextColor, Color3.fromHex"#FFFFFF")
+			local tagBgColor = parseColor(tagCfg.Color, Color3.fromHex"#2A2A32")
+			local tagTrans = tagCfg.Transparency or 0.2
+
+			local pillMain = ab("Frame", {
+				Size = UDim2.new(0, 0, 0, 22),
+				AutomaticSize = Enum.AutomaticSize.X,
+				BackgroundColor3 = tagBgColor,
+				BackgroundTransparency = tagTrans,
+				Parent = tagBar,
+			}, {
+				ab("UICorner", {
+					CornerRadius = UDim.new(1, 0), -- 胶囊药丸形状
+				}),
+				ab("UIPadding", {
+					PaddingLeft = UDim.new(0, 9),
+					PaddingRight = UDim.new(0, 9),
+					PaddingTop = UDim.new(0, 2),
+					PaddingBottom = UDim.new(0, 2),
+				}),
+			})
+
+			local tagTextLbl = ab("TextLabel", {
+				Text = tagTitle,
+				TextSize = 11,
+				FontFace = Font.new(aa.Font, Enum.FontWeight.Medium),
+				TextColor3 = textColor,
+				TextTransparency = 0,
+				BackgroundTransparency = 1,
+				AutomaticSize = Enum.AutomaticSize.XY,
+				TextXAlignment = Enum.TextXAlignment.Center,
+				TextYAlignment = Enum.TextYAlignment.Center,
+				Parent = pillMain,
+			})
+
+			local tagObj = {
+				Frame = pillMain,
+				Label = tagTextLbl,
+			}
+
+			function tagObj.SetTitle(s, str)
+				tagTextLbl.Text = str or ""
+				return tagObj
+			end
+
+			function tagObj.SetTextColor(s, col)
+				local c = parseColor(col, Color3.new(1, 1, 1))
+				tagTextLbl.TextColor3 = c
+				return tagObj
+			end
+
+			function tagObj.SetColor(s, col, trans)
+				local c = parseColor(col, Color3.fromHex"#2A2A32")
+				pillMain.BackgroundColor3 = c
+				if trans then
+					pillMain.BackgroundTransparency = trans
+				end
+				return tagObj
+			end
+
+			function tagObj.Destroy(s)
+				for i, v in ipairs(carstab.Tags) do
+					if v == tagObj then
+						table.remove(carstab.Tags, i)
+						break
+					end
+				end
+				pillMain:Destroy()
+			end
+
+			table.insert(carstab.Tags, tagObj)
+			return tagObj
+		end
+
+		function carstab.ClearTags(self)
+			for _, t in ipairs(carstab.Tags) do
+				if t.Frame and t.Frame.Parent then
+					t.Frame:Destroy()
+				end
+			end
+			carstab.Tags = {}
+		end
+
+		function carstab.SetTitle(self, text)
+			carstab.Title = text
+			titleLbl.Text = text or ""
+		end
+
+		function carstab.SetDesc(self, text)
+			carstab.Desc = text
+			descLbl.Text = text or ""
+			descLbl.Visible = (text ~= nil and text ~= "")
+		end
+
+		function carstab.SetImage(self, img)
+			carstab.Image = img
+			thumbImg.Image = img or ""
+			if not ah.Background then
+				carstab:SetBackground(img)
+			end
+		end
+
+		function carstab.SetBackground(self, img)
+			carstab.Background = img
+			bgImage.Image = img or ""
+		end
+
+		function carstab.SetBackgroundColor(self, col)
+			local c = parseColor(col, Color3.fromHex"#131316")
+			cardMain.ImageColor3 = c
+		end
+
+		function carstab.Destroy(self)
+			cardMain:Destroy()
+		end
+
+		-- 批量预创建传入的 Tags
+		if ah.Tags and type(ah.Tags) == "table" then
+			for _, tData in ipairs(ah.Tags) do
+				carstab:AddTag(tData)
+			end
+		end
+
+		carstab.ElementFrame = cardMain
+		carstab.UIElements.Main = cardMain
+
+		return carstab.__type, carstab
+	end
+
+	return af
+end  function a._()
 
 return{
 Elements={
@@ -13472,7 +13811,7 @@ VStack=a.load'Y',
 Viewport=a.load'Z',
 Card=a.load'ba',
 Tabbox=a.load'bb',
-
+CarsTab=a.load'bc',
 },
 Load=function(aa,af,ai,ak,al,am,an,ao,ap)
 for aq,ar in next,ai do
