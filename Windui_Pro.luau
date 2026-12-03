@@ -13603,7 +13603,6 @@ end function a.bc()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			ClipsDescendants = false,
-			Position = UDim2.new(0, 0, 0, faq.HeaderSize),
 			Visible = faq.Opened,
 			ZIndex = 5,
 		}, {
@@ -13611,7 +13610,7 @@ end function a.bc()
 				PaddingLeft = UDim.new(0, padding),
 				PaddingRight = UDim.new(0, padding),
 				PaddingBottom = UDim.new(0, padding),
-				PaddingTop = UDim.new(0, 4),
+				PaddingTop = UDim.new(0, 2),
 			}),
 			ab("UIListLayout", {
 				FillDirection = Enum.FillDirection.Vertical,
@@ -13620,9 +13619,20 @@ end function a.bc()
 			}),
 		})
 
+		local contentClip = ab("Frame", {
+			Name = "ContentClip",
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			LayoutOrder = 2,
+			ZIndex = 5,
+		}, {
+			contentHost,
+		})
+
 		local mainFrame = ac(radius, "Squircle", {
-			Size = UDim2.new(1, 0, 0, faq.HeaderSize),
-			AutomaticSize = Enum.AutomaticSize.None,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
 			ClipsDescendants = true,
 			Parent = ah.Parent,
 			ThemeTag = {
@@ -13631,8 +13641,13 @@ end function a.bc()
 			},
 			ImageTransparency = (not useNewElements) and 0.93 or nil,
 		}, {
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 0),
+			}),
 			headerBtn,
-			contentHost,
+			contentClip,
 		})
 
 		local outline = ac(radius, "SquircleOutline", {
@@ -13644,6 +13659,7 @@ end function a.bc()
 			Parent = mainFrame,
 		})
 
+		local targetTab = ah.Tab or (ah.ParentConfig and ah.ParentConfig.Tab)
 		local elementsModule = ah.ElementsModule
 		elementsModule.Load(
 			faq,
@@ -13654,7 +13670,7 @@ end function a.bc()
 			nil,
 			elementsModule,
 			ah.UIScale,
-			ah.Tab
+			targetTab
 		)
 
 		local function getUIScale()
@@ -13667,8 +13683,9 @@ end function a.bc()
 		end
 
 		local function syncParentCanvas()
-			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
-				local cf = ah.Tab.UIElements.ContainerFrame
+			local activeTab = targetTab
+			if activeTab and activeTab.UIElements and activeTab.UIElements.ContainerFrame then
+				local cf = activeTab.UIElements.ContainerFrame
 				if cf.AutomaticCanvasSize == Enum.AutomaticSize.None then
 					local scale = getUIScale()
 					local cfLayout = cf:FindFirstChildOfClass("UIListLayout")
@@ -13681,32 +13698,16 @@ end function a.bc()
 			end
 		end
 
-		local function calcHeaderH()
-			local scale = getUIScale()
-			local h = headerBtn.AbsoluteSize.Y / scale
-			if h <= 0 then
-				local textH = (descLbl.Visible and 38 or 20) + (padding * 2)
-				h = math.max(textH, 48)
-			end
-			return h
-		end
-
 		local heightTween = nil
 		local function updateState(instant)
 			local scale = getUIScale()
-			local headH = calcHeaderH()
-			contentHost.Position = UDim2.new(0, 0, 0, headH)
-
-			local targetH = headH
-			if faq.Opened then
-				contentHost.Visible = true
-				local hostLayout = contentHost:FindFirstChildOfClass("UIListLayout")
-				local innerH = hostLayout and (hostLayout.AbsoluteContentSize.Y / scale) or 0
-				if innerH <= 0 then
-					innerH = contentHost.AbsoluteSize.Y / scale
-				end
-				targetH = headH + innerH + padding + 4
+			local hostLayout = contentHost:FindFirstChildOfClass("UIListLayout")
+			local innerH = hostLayout and (hostLayout.AbsoluteContentSize.Y / scale) or 0
+			if innerH <= 0 then
+				innerH = contentHost.AbsoluteSize.Y / scale
 			end
+
+			local targetClipH = faq.Opened and innerH or 0
 
 			if heightTween and heightTween.Cancel then
 				heightTween:Cancel()
@@ -13714,19 +13715,19 @@ end function a.bc()
 			end
 
 			if instant then
-				mainFrame.Size = UDim2.new(1, 0, 0, targetH)
+				contentClip.Size = UDim2.new(1, 0, 0, targetClipH)
 				arrowIcon.Rotation = faq.Opened and 180 or 0
-				if not faq.Opened then
-					contentHost.Visible = false
-				end
+				contentHost.Visible = (targetClipH > 0)
 				task.defer(syncParentCanvas)
 			else
 				ad(arrowIcon, 0.28, {
 					Rotation = faq.Opened and 180 or 0,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
-				heightTween = ad(mainFrame, 0.32, {
-					Size = UDim2.new(1, 0, 0, targetH),
+				contentHost.Visible = true
+
+				heightTween = ad(contentClip, 0.32, {
+					Size = UDim2.new(1, 0, 0, targetClipH),
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 				heightTween.Completed:Connect(function()
@@ -13742,7 +13743,6 @@ end function a.bc()
 
 		function faq.Open(self, instant)
 			faq.Opened = true
-			contentHost.Visible = true
 			task.defer(function()
 				updateState(instant)
 			end)
@@ -13764,18 +13764,13 @@ end function a.bc()
 		function faq.SetTitle(self, text)
 			faq.Title = text
 			titleLbl.Text = tostring(text or "")
-			task.defer(function()
-				updateState(true)
-			end)
 		end
 
 		function faq.SetDesc(self, text)
 			faq.Desc = text
 			descLbl.Text = tostring(text or "")
 			descLbl.Visible = (text ~= nil and text ~= "")
-			task.defer(function()
-				updateState(true)
-			end)
+			task.defer(syncParentCanvas)
 		end
 
 		function faq.SetIcon(self, iconName)
@@ -13802,16 +13797,12 @@ end function a.bc()
 		if hostLayout then
 			aa.AddSignal(hostLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
 				if faq.Opened and not heightTween then
-					updateState(false)
+					local scale = getUIScale()
+					contentClip.Size = UDim2.new(1, 0, 0, hostLayout.AbsoluteContentSize.Y / scale)
+					syncParentCanvas()
 				end
 			end)
 		end
-
-		aa.AddSignal(headerBtn:GetPropertyChangedSignal("AbsoluteSize"), function()
-			if not heightTween then
-				updateState(true)
-			end
-		end)
 
 		task.defer(function()
 			updateState(true)
