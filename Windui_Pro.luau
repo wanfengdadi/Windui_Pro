@@ -13519,7 +13519,8 @@ end function a.bc()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.new(1, 0, 0, 0),
 			BackgroundTransparency = 1,
-			TextWrapped = true,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			ThemeTag = { TextColor3 = "ElementTitle" },
 		})
 
@@ -13534,7 +13535,8 @@ end function a.bc()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.new(1, 0, 0, 0),
 			BackgroundTransparency = 1,
-			TextWrapped = true,
+			TextWrapped = false,
+			TextTruncate = Enum.TextTruncate.AtEnd,
 			Visible = (faq.Desc ~= nil and faq.Desc ~= ""),
 		})
 
@@ -13993,6 +13995,8 @@ end function a.bc()
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
 			local resizeState = nil
+			local resizeTargetW = nil
+			local resizeTargetH = nil
 
 			local function resizeBegan(input)
 				if input.UserInputType ~= Enum.UserInputType.MouseButton1
@@ -14004,6 +14008,8 @@ end function a.bc()
 					w = root.Size.X.Offset,
 					h = math.max(mainFrame.Size.Y.Offset, calcHeaderH()),
 				}
+				resizeTargetW = resizeState.w
+				resizeTargetH = resizeState.h
 			end
 
 			local function resizeMove(input)
@@ -14020,7 +14026,7 @@ end function a.bc()
 				local winW = win and (win.AbsoluteSize.X / sc) or 420
 				local winH = win and (win.AbsoluteSize.Y / sc) or 560
 				local headH = calcHeaderH()
-				local minW = 210
+				local minW = 260
 				local minH = headH + 60
 				local maxW = math.max(minW, math.min(520, winW - 24))
 				local maxH = math.max(minH, math.min(620, winH - 24))
@@ -14030,14 +14036,12 @@ end function a.bc()
 				end
 				local w = math.clamp(resizeState.w + delta.X, minW, maxW)
 				local h = math.clamp(resizeState.h + delta.Y, minH, maxH)
-				root.Size = UDim2.new(0, w, 0, mainFrame.Size.Y.Offset)
+				resizeTargetW = w
+				resizeTargetH = h
 				local pp = faq._popup
 				if pp then
 					pp.userW = w
 					pp.userH = h
-				end
-				if faq.Opened then
-					mainFrame.Size = UDim2.new(1, 0, 0, h)
 				end
 			end
 
@@ -14045,8 +14049,37 @@ end function a.bc()
 				if input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch then
 					resizeState = nil
+					if resizeTargetW and resizeTargetH then
+						root.Size = UDim2.new(0, resizeTargetW, 0, resizeTargetH)
+						if faq.Opened then
+							mainFrame.Size = UDim2.new(1, 0, 0, resizeTargetH)
+						end
+					end
+					resizeTargetW = nil
+					resizeTargetH = nil
 				end
 			end
+
+			table.insert(popupConns, game:GetService("RunService").RenderStepped:Connect(function(dt)
+				if not resizeState or not resizeTargetW then
+					return
+				end
+				local curW = root.Size.X.Offset
+				local curH = mainFrame.Size.Y.Offset
+				local a = math.clamp(dt * 22, 0, 1)
+				local w = curW + (resizeTargetW - curW) * a
+				local h = curH + (resizeTargetH - curH) * a
+				if math.abs(w - resizeTargetW) < 0.5 then
+					w = resizeTargetW
+				end
+				if math.abs(h - resizeTargetH) < 0.5 then
+					h = resizeTargetH
+				end
+				root.Size = UDim2.new(0, w, 0, h)
+				if faq.Opened then
+					mainFrame.Size = UDim2.new(1, 0, 0, h)
+				end
+			end))
 
 			table.insert(popupConns, resizeHandle.InputBegan:Connect(resizeBegan))
 			table.insert(popupConns, uis.InputChanged:Connect(resizeMove))
