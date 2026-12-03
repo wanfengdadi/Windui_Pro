@@ -14010,6 +14010,9 @@ end function a.bc()
 				}
 				resizeTargetW = resizeState.w
 				resizeTargetH = resizeState.h
+				if outline then
+					outline.ImageTransparency = 1
+				end
 			end
 
 			local function resizeMove(input)
@@ -14049,19 +14052,11 @@ end function a.bc()
 				if input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch then
 					resizeState = nil
-					if resizeTargetW and resizeTargetH then
-						root.Size = UDim2.new(0, resizeTargetW, 0, resizeTargetH)
-						if faq.Opened then
-							mainFrame.Size = UDim2.new(1, 0, 0, resizeTargetH)
-						end
-					end
-					resizeTargetW = nil
-					resizeTargetH = nil
 				end
 			end
 
 			table.insert(popupConns, game:GetService("RunService").RenderStepped:Connect(function(dt)
-				if not resizeState or not resizeTargetW then
+				if not resizeTargetW or not resizeTargetH then
 					return
 				end
 				local curW = root.Size.X.Offset
@@ -14069,15 +14064,26 @@ end function a.bc()
 				local a = math.clamp(dt * 22, 0, 1)
 				local w = curW + (resizeTargetW - curW) * a
 				local h = curH + (resizeTargetH - curH) * a
-				if math.abs(w - resizeTargetW) < 0.5 then
+				local doneW = math.abs(w - resizeTargetW) < 0.5
+				local doneH = math.abs(h - resizeTargetH) < 0.5
+				if doneW then
 					w = resizeTargetW
 				end
-				if math.abs(h - resizeTargetH) < 0.5 then
+				if doneH then
 					h = resizeTargetH
 				end
 				root.Size = UDim2.new(0, w, 0, h)
 				if faq.Opened then
 					mainFrame.Size = UDim2.new(1, 0, 0, h)
+				end
+				if doneW and doneH then
+					resizeTargetW = nil
+					resizeTargetH = nil
+					if outline then
+						ad(outline, 0.18, {
+							ImageTransparency = 0.92,
+						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+					end
 				end
 			end))
 
@@ -14337,6 +14343,9 @@ end function a.bc()
 
 			local function finish(grow)
 				faq._popup = nil
+				if outline then
+					outline.ImageTransparency = 0.92
+				end
 				if p and p.handle then
 					p.handle:Destroy()
 					p.handle = nil
