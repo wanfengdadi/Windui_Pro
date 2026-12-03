@@ -13782,11 +13782,17 @@ end function a.bc()
 			updateState(instant)
 		end
 
-		function faq.Toggle(self)
-			if faq.Opened then
-				faq:Close()
+		-- 注意：这里不能叫 faq.Toggle。
+		-- elementsModule.Load 会在 faq 上注入各元素的构造器，其中 faq.Toggle 是“开关”元素；
+		-- 再定义 faq.Toggle 会把它覆盖掉，导致 :Toggle{} 变成展开/收起，开关元素永远建不出来。
+		function faq.SetOpened(self, opened, instant)
+			if opened == nil then
+				opened = not faq.Opened
+			end
+			if opened then
+				faq:Open(instant)
 			else
-				faq:Open()
+				faq:Close(instant)
 			end
 		end
 
@@ -13817,7 +13823,7 @@ end function a.bc()
 		end
 
 		aa.AddSignal(headerBtn.MouseButton1Click, function()
-			faq:Toggle()
+			faq:SetOpened()
 		end)
 
 		aa.AddSignal(headerBtn.MouseEnter, function()
