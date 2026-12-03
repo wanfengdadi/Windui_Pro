@@ -13474,7 +13474,7 @@ end function a.bc()
 			Opened = ah.Opened or false,
 			Popped = false,
 			DragMode = false,
-			Draggable = ah.Draggable ~= false,
+			Draggable = ah.Draggable == true,
 			Destroyed = false,
 			PopupIcon = ah.PopupIcon or "expand",
 			PopupWidth = ah.PopupWidth,
@@ -13755,6 +13755,17 @@ end function a.bc()
 			return 1
 		end
 
+		local function popupScale(root)
+			if root then
+				local sx = root.Size.X.Offset
+				local ax = root.AbsoluteSize.X
+				if sx > 0 and ax > 0 then
+					return ax / sx
+				end
+			end
+			return getUIScale()
+		end
+
 		local function syncParentCanvas()
 			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
 				local cf = ah.Tab.UIElements.ContainerFrame
@@ -13960,7 +13971,7 @@ end function a.bc()
 				if dx == 0 and dy == 0 then
 					return
 				end
-				local sc = getUIScale()
+				local sc = popupScale(p.root)
 				local pos = p.root.Position
 				p.root.Position = UDim2.new(
 					pos.X.Scale,
@@ -14232,14 +14243,26 @@ end function a.bc()
 
 			if instant or not p then
 				finish(false)
-			elseif not p.dragged then
-				-- 没拖动就收回：立刻插回并按高度展开，避免浮窗停在下方内容上
-				finish(true)
 			else
-				ad(p.root, 0.26, {
+				-- 收回：移动到原位置 + 渐变消失，最后插回列表
+				if p.root and p.root.Parent then
+					local fade = ab("CanvasGroup", {
+						Size = UDim2.new(0, p.root.Size.X.Offset, 0, mainFrame.Size.Y.Offset),
+						BackgroundTransparency = 1,
+						GroupTransparency = 0,
+						Parent = p.root,
+					})
+					mainFrame.Parent = fade
+					mainFrame.Position = UDim2.new(0, 0, 0, 0)
+					ad(fade, 0.24, {
+						GroupTransparency = 1,
+					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+				end
+
+				ad(p.root, 0.24, {
 					Position = p.home,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-				task.delay(0.28, function()
+				task.delay(0.26, function()
 					finish(false)
 				end)
 			end
@@ -14264,13 +14287,7 @@ end function a.bc()
 		end
 
 		local function canStartHeaderDrag()
-			if isDragAllowed() then
-				return true
-			end
-			if faq.Popped and faq.DragMode then
-				return true
-			end
-			return false
+			return isDragAllowed()
 		end
 
 		local function headerDragBegin(input)
@@ -14284,6 +14301,7 @@ end function a.bc()
 
 			headerDrag.active = true
 			headerDrag.moved = false
+			headerDrag.startedPopped = faq.Popped
 			headerDrag.startInput = input.Position
 			headerDrag.token = (ah.WindUI and ah.WindUI.GenerateGUID and ah.WindUI.GenerateGUID())
 				or tostring(os.clock())
@@ -14313,7 +14331,8 @@ end function a.bc()
 				return
 			end
 
-			local delta = (input.Position - headerDrag.startInput) / getUIScale()
+			local dragScale = (faq.Popped and popup and popupScale(popup.root)) or getUIScale()
+			local delta = (input.Position - headerDrag.startInput) / dragScale
 
 			if not headerDrag.moved then
 				if delta.Magnitude <= 6 then
@@ -14334,7 +14353,7 @@ end function a.bc()
 					headerDrag.startPos = popup.home
 					headerDrag.startInput = input.Position
 					headerDrag.wasOutside = false
-					delta = (input.Position - headerDrag.startInput) / getUIScale()
+					delta = (input.Position - headerDrag.startInput) / ((popup and popupScale(popup.root)) or getUIScale())
 				end
 			end
 
@@ -14372,7 +14391,7 @@ end function a.bc()
 			headerDrag.token = nil
 
 			local dropInside = faq.Popped and popup and headerDrag.moved
-				and headerDrag.wasOutside and popupInWindow(popup.root)
+				and headerDrag.startedPopped and popupInWindow(popup.root)
 
 			if dropInside then
 				faq:ReturnContent()
@@ -14496,12 +14515,7 @@ end function a.bc()
 		end
 
 		aa.AddSignal(arrowBtn.MouseButton1Click, function()
-			if faq.Popped and not faq.Draggable then
-				faq.DragMode = not faq.DragMode
-				updateDragVisual()
-			else
-				faq:SetOpened()
-			end
+			faq:SetOpened()
 		end)
 
 		aa.AddSignal(popoutBtn.MouseButton1Click, function()
