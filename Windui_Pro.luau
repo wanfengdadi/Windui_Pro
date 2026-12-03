@@ -13971,7 +13971,7 @@ end function a.bc()
 			-- 右下角拉伸手柄（只在弹出时存在，渐变出现）
 			local resizeLines = ab("ImageLabel", {
 				Name = "Lines",
-				Size = UDim2.new(0, 48, 0, 48),
+				Size = UDim2.new(0, 30, 0, 30),
 				BackgroundTransparency = 1,
 				Image = "rbxassetid://120997033468887",
 				ImageTransparency = 1,
@@ -13981,7 +13981,7 @@ end function a.bc()
 			local resizeHandle = ab("Frame", {
 				Name = "FAQResize",
 				Size = UDim2.new(0, 30, 0, 30),
-				Position = UDim2.new(1, -5, 1, -5),
+				Position = UDim2.new(1, -6, 1, -6),
 				AnchorPoint = Vector2.new(1, 1),
 				BackgroundTransparency = 1,
 				Active = true,
@@ -13995,8 +13995,6 @@ end function a.bc()
 			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
 			local resizeState = nil
-			local resizeTargetW = nil
-			local resizeTargetH = nil
 
 			local function resizeBegan(input)
 				if input.UserInputType ~= Enum.UserInputType.MouseButton1
@@ -14008,8 +14006,8 @@ end function a.bc()
 					w = root.Size.X.Offset,
 					h = math.max(mainFrame.Size.Y.Offset, calcHeaderH()),
 				}
-				resizeTargetW = resizeState.w
-				resizeTargetH = resizeState.h
+				mainFrame.ClipsDescendants = true
+				contentHost.Visible = false
 				if outline then
 					outline.ImageTransparency = 1
 				end
@@ -14039,8 +14037,10 @@ end function a.bc()
 				end
 				local w = math.clamp(resizeState.w + delta.X, minW, maxW)
 				local h = math.clamp(resizeState.h + delta.Y, minH, maxH)
-				resizeTargetW = w
-				resizeTargetH = h
+				root.Size = UDim2.new(0, w, 0, root.Size.Y.Offset)
+				if faq.Opened then
+					mainFrame.Size = UDim2.new(1, 0, 0, h)
+				end
 				local pp = faq._popup
 				if pp then
 					pp.userW = w
@@ -14052,40 +14052,14 @@ end function a.bc()
 				if input.UserInputType == Enum.UserInputType.MouseButton1
 					or input.UserInputType == Enum.UserInputType.Touch then
 					resizeState = nil
-				end
-			end
-
-			table.insert(popupConns, game:GetService("RunService").RenderStepped:Connect(function(dt)
-				if not resizeTargetW or not resizeTargetH then
-					return
-				end
-				local curW = root.Size.X.Offset
-				local curH = mainFrame.Size.Y.Offset
-				local a = math.clamp(dt * 22, 0, 1)
-				local w = curW + (resizeTargetW - curW) * a
-				local h = curH + (resizeTargetH - curH) * a
-				local doneW = math.abs(w - resizeTargetW) < 0.5
-				local doneH = math.abs(h - resizeTargetH) < 0.5
-				if doneW then
-					w = resizeTargetW
-				end
-				if doneH then
-					h = resizeTargetH
-				end
-				root.Size = UDim2.new(0, w, 0, h)
-				if faq.Opened then
-					mainFrame.Size = UDim2.new(1, 0, 0, h)
-				end
-				if doneW and doneH then
-					resizeTargetW = nil
-					resizeTargetH = nil
+					contentHost.Visible = true
 					if outline then
 						ad(outline, 0.18, {
 							ImageTransparency = 0.92,
 						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 					end
 				end
-			end))
+			end
 
 			table.insert(popupConns, resizeHandle.InputBegan:Connect(resizeBegan))
 			table.insert(popupConns, uis.InputChanged:Connect(resizeMove))
