@@ -13816,7 +13816,12 @@ end function a.bc()
 
 			local targetH = headH
 			if faq.Opened then
-				targetH = headH + measureContentH()
+				local pp = faq._popup
+				if faq.Popped and pp and pp.userH then
+					targetH = math.max(headH, pp.userH)
+				else
+					targetH = headH + measureContentH()
+				end
 			end
 
 			-- 每次更新递增 token，旧补间的 Completed 回来时直接作废
@@ -13851,7 +13856,12 @@ end function a.bc()
 					-- 补一次校准：动画期间内容如果才完成布局，这里直接贴合，不会停在半开状态
 					local wantH = calcHeaderH()
 					if faq.Opened then
-						wantH = wantH + measureContentH()
+						local pp = faq._popup
+						if faq.Popped and pp and pp.userH then
+							wantH = math.max(wantH, pp.userH)
+						else
+							wantH = wantH + measureContentH()
+						end
 					end
 					if math.abs(mainFrame.Size.Y.Offset - wantH) > 0.5 then
 						mainFrame.Size = UDim2.new(1, 0, 0, wantH)
@@ -13956,6 +13966,88 @@ end function a.bc()
 				ZIndex = 50000,
 				Parent = win,
 			})
+
+			-- 右下角拉伸手柄（只在弹出时存在，渐变出现）
+			local resizeLines = ab("ImageLabel", {
+				Name = "Lines",
+				Size = UDim2.new(0, 48, 0, 48),
+				BackgroundTransparency = 1,
+				Image = "rbxassetid://120997033468887",
+				ImageTransparency = 1,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 0.5, 0),
+			})
+			local resizeHandle = ab("Frame", {
+				Name = "FAQResize",
+				Size = UDim2.new(0, 34, 0, 34),
+				Position = UDim2.new(1, -2, 1, -2),
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundTransparency = 1,
+				Active = true,
+				ZIndex = 50003,
+				Parent = root,
+			}, {
+				resizeLines,
+			})
+			ad(resizeLines, 0.25, {
+				ImageTransparency = 0.45,
+			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+
+			local resizeState = nil
+
+			local function resizeBegan(input)
+				if input.UserInputType ~= Enum.UserInputType.MouseButton1
+					and input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
+				resizeState = {
+					input = input.Position,
+					w = root.Size.X.Offset,
+					h = math.max(mainFrame.Size.Y.Offset, calcHeaderH()),
+				}
+			end
+
+			local function resizeMove(input)
+				if not resizeState then
+					return
+				end
+				if input.UserInputType ~= Enum.UserInputType.MouseMovement
+					and input.UserInputType ~= Enum.UserInputType.Touch then
+					return
+				end
+				local sc = getUIScale()
+				local delta = (input.Position - resizeState.input) / sc
+				local win = ah.Window and ah.Window.UIElements and ah.Window.UIElements.Main
+				local winW = win and (win.AbsoluteSize.X / sc) or 420
+				local winH = win and (win.AbsoluteSize.Y / sc) or 560
+				local headH = calcHeaderH()
+				local minW = 210
+				local minH = headH + 60
+				local maxW = math.max(minW, math.min(520, winW - 24))
+				local maxH = math.max(minH, math.min(620, winH - 24))
+				local w = math.clamp(resizeState.w + delta.X, minW, maxW)
+				local h = math.clamp(resizeState.h + delta.Y, minH, maxH)
+				root.Size = UDim2.new(0, w, 0, 0)
+				local pp = faq._popup
+				if pp then
+					pp.userW = w
+					pp.userH = h
+				end
+				if faq.Opened then
+					mainFrame.Size = UDim2.new(1, 0, 0, h)
+				end
+			end
+
+			local function resizeEnded(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch then
+					resizeState = nil
+				end
+			end
+
+			table.insert(popupConns, resizeHandle.InputBegan:Connect(resizeBegan))
+			table.insert(popupConns, uis.InputChanged:Connect(resizeMove))
+			table.insert(popupConns, uis.InputEnded:Connect(resizeEnded))
 
 			-- 用屏幕坐标钉住弹窗：窗口拖动时每帧把它拉回原位（不会跟随）
 			local runService = game:GetService("RunService")
@@ -14155,6 +14247,7 @@ end function a.bc()
 			end
 
 			popup = built
+			faq._popup = built
 			faq.Popped = true
 
 			faq.DragMode = false
@@ -14195,9 +14288,11 @@ end function a.bc()
 
 			local p = popup
 			popup = nil
+			faq._popup = nil
 			disconnectPopup()
 
 			local function finish(grow)
+				faq._popup = nil
 				if faq.Destroyed then
 					if p then
 						pcall(function()
