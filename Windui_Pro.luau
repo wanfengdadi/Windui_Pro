@@ -13957,28 +13957,21 @@ end function a.bc()
 				Parent = win,
 			})
 
-			-- 拖动 WindUI 本体时，弹窗留在屏幕原处（与窗口分离）
-			local lastWinPos = win.AbsolutePosition
-			table.insert(popupConns, win:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
+			-- 用屏幕坐标钉住弹窗：窗口拖动时每帧把它拉回原位（不会跟随）
+			local runService = game:GetService("RunService")
+			table.insert(popupConns, runService.RenderStepped:Connect(function()
 				local p = popup
-				if not p or not p.root then
+				if not p or not p.root or not p.fixed then
 					return
 				end
-				local now = win.AbsolutePosition
-				local dx = now.X - lastWinPos.X
-				local dy = now.Y - lastWinPos.Y
-				lastWinPos = now
-				if dx == 0 and dy == 0 then
+				local cur = p.root.AbsolutePosition
+				local dx = cur.X - p.fixed.X
+				local dy = cur.Y - p.fixed.Y
+				if math.abs(dx) < 0.5 and math.abs(dy) < 0.5 then
 					return
 				end
 				local sc = popupScale(p.root)
-				local pos = p.root.Position
-				p.root.Position = UDim2.new(
-					pos.X.Scale,
-					pos.X.Offset - dx / sc,
-					pos.Y.Scale,
-					pos.Y.Offset - dy / sc
-				)
+				p.root.Position = p.root.Position - UDim2.fromOffset(dx / sc, dy / sc)
 			end))
 
 			return {
@@ -14185,6 +14178,13 @@ end function a.bc()
 					Position = built.home,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 			end
+
+			built.fixed = nil
+			task.delay(0.38, function()
+				if popup == built and built.root and not built.dragged then
+					built.fixed = built.root.AbsolutePosition
+				end
+			end)
 		end
 
 		function faq.ReturnContent(self, instant)
@@ -14287,6 +14287,9 @@ end function a.bc()
 		end
 
 		local function canStartHeaderDrag()
+			if faq.Popped then
+				return true
+			end
 			return isDragAllowed()
 		end
 
@@ -14307,6 +14310,7 @@ end function a.bc()
 				or tostring(os.clock())
 
 			if faq.Popped and popup then
+				popup.fixed = nil
 				headerDrag.startPos = popup.root.Position
 				headerDrag.wasOutside = not popupInWindow(popup.root)
 			else
@@ -14400,6 +14404,9 @@ end function a.bc()
 			end
 
 			headerDrag.startPos = nil
+			if popup and popup.root then
+				popup.fixed = popup.root.AbsolutePosition
+			end
 			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
 				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = true
 			end
