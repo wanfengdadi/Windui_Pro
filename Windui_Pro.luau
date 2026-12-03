@@ -13474,27 +13474,6 @@ end function a.bc()
 			UIElements = {},
 		}
 
-		local mainFrame = ac(radius, "Squircle", {
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.None,
-			ClipsDescendants = true,
-			Parent = ah.Parent,
-			ThemeTag = {
-				ImageColor3 = (useNewElements and "ElementBackground" or "Text"),
-				ImageTransparency = (useNewElements and "ElementBackgroundTransparency" or nil),
-			},
-			ImageTransparency = (not useNewElements) and 0.93 or nil,
-		})
-
-		local outline = ac(radius, "SquircleOutline", {
-			Size = UDim2.new(1, 0, 1, 0),
-			ImageTransparency = 0.92,
-			ThemeTag = { ImageColor3 = "Outline" },
-			ZIndex = 5,
-			Active = false,
-			Parent = mainFrame,
-		})
-
 		local headerBtn = ab("TextButton", {
 			Name = "Header",
 			Size = UDim2.new(1, 0, 0, 0),
@@ -13502,8 +13481,8 @@ end function a.bc()
 			BackgroundTransparency = 1,
 			Text = "",
 			Active = true,
+			LayoutOrder = 1,
 			ZIndex = 6,
-			Parent = mainFrame,
 		}, {
 			ab("UIPadding", {
 				PaddingTop = UDim.new(0, padding),
@@ -13517,6 +13496,58 @@ end function a.bc()
 				Padding = UDim.new(0, 12),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
+		})
+
+		local contentHost = ab("Frame", {
+			Name = "ContentHost",
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			Visible = faq.Opened,
+			ClipsDescendants = true,
+			LayoutOrder = 2,
+			ZIndex = 5,
+		}, {
+			ab("UIPadding", {
+				PaddingLeft = UDim.new(0, padding),
+				PaddingRight = UDim.new(0, padding),
+				PaddingBottom = UDim.new(0, padding),
+				PaddingTop = UDim.new(0, 4),
+			}),
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				Padding = UDim.new(0, (ah.Tab and ah.Tab.Gap) or 6),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+
+		local mainFrame = ac(radius, "Squircle", {
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.None,
+			ClipsDescendants = true,
+			Parent = ah.Parent,
+			ThemeTag = {
+				ImageColor3 = (useNewElements and "ElementBackground" or "Text"),
+				ImageTransparency = (useNewElements and "ElementBackgroundTransparency" or nil),
+			},
+			ImageTransparency = (not useNewElements) and 0.93 or nil,
+		}, {
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 0),
+			}),
+			headerBtn,
+			contentHost,
+		})
+
+		local outline = ac(radius, "SquircleOutline", {
+			Size = UDim2.new(1, 0, 1, 0),
+			ImageTransparency = 0.92,
+			ThemeTag = { ImageColor3 = "Outline" },
+			ZIndex = 8,
+			Active = false,
+			Parent = mainFrame,
 		})
 
 		local iconContainer = ab("Frame", {
@@ -13549,7 +13580,7 @@ end function a.bc()
 
 		local textCol = ab("Frame", {
 			Name = "TextCol",
-			Size = UDim2.new(1, -faq.IconSize - 20 - 12 - 4, 0, 0),
+			Size = UDim2.new(1, -faq.IconSize - 20 - 24, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			LayoutOrder = 2,
@@ -13558,7 +13589,7 @@ end function a.bc()
 			ab("UIListLayout", {
 				FillDirection = Enum.FillDirection.Vertical,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 3),
+				Padding = UDim.new(0, 2),
 				SortOrder = Enum.SortOrder.LayoutOrder,
 			}),
 		})
@@ -13580,7 +13611,7 @@ end function a.bc()
 		local descLbl = ab("TextLabel", {
 			Name = "Desc",
 			Text = faq.Desc,
-			TextSize = 13,
+			TextSize = 12,
 			FontFace = Font.new(aa.Font, Enum.FontWeight.Medium),
 			TextColor3 = Color3.fromHex"#8E8E93",
 			TextTransparency = 0.25,
@@ -13594,7 +13625,7 @@ end function a.bc()
 
 		local arrowIcon = ab("ImageLabel", {
 			Name = "Arrow",
-			Size = UDim2.new(0, 18, 0, 18),
+			Size = UDim2.new(0, 16, 0, 16),
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, 0.5, 0),
 			BackgroundTransparency = 1,
@@ -13603,6 +13634,7 @@ end function a.bc()
 			ImageRectOffset = aa.Icon("chevron-down")[2].ImageRectPosition,
 			ThemeTag = { ImageColor3 = "Icon" },
 			ImageTransparency = 0.35,
+			Rotation = faq.Opened and 180 or 0,
 		})
 
 		local arrowContainer = ab("Frame", {
@@ -13613,27 +13645,6 @@ end function a.bc()
 			Parent = headerBtn,
 		}, {
 			arrowIcon,
-		})
-
-		local contentHost = ab("Frame", {
-			Name = "ContentHost",
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundTransparency = 1,
-			Visible = true,
-			Parent = mainFrame,
-		}, {
-			ab("UIPadding", {
-				PaddingLeft = UDim.new(0, padding),
-				PaddingRight = UDim.new(0, padding),
-				PaddingBottom = UDim.new(0, padding),
-				PaddingTop = UDim.new(0, 4),
-			}),
-			ab("UIListLayout", {
-				FillDirection = Enum.FillDirection.Vertical,
-				Padding = UDim.new(0, (ah.Tab and ah.Tab.Gap) or 6),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
 		})
 
 		local elementsModule = ah.ElementsModule
@@ -13679,11 +13690,13 @@ end function a.bc()
 			local headH = headerBtn.AbsoluteSize.Y / scale
 			if headH <= 0 then headH = 46 end
 
-			local targetH = headH
+			local contentH = 0
 			if faq.Opened then
-				local contentH = contentHost.AbsoluteSize.Y / scale
-				targetH = headH + contentH
+				contentHost.Visible = true
+				contentH = contentHost.AbsoluteSize.Y / scale
 			end
+
+			local targetH = headH + (faq.Opened and contentH or 0)
 
 			if heightTween and heightTween.Cancel then
 				heightTween:Cancel()
@@ -13693,18 +13706,24 @@ end function a.bc()
 			if instant then
 				mainFrame.Size = UDim2.new(1, 0, 0, targetH)
 				arrowIcon.Rotation = faq.Opened and 180 or 0
+				if not faq.Opened then
+					contentHost.Visible = false
+				end
 				task.defer(syncParentCanvas)
 			else
-				ad(arrowIcon, 0.28, {
+				ad(arrowIcon, 0.26, {
 					Rotation = faq.Opened and 180 or 0,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
-				heightTween = ad(mainFrame, 0.32, {
+				heightTween = ad(mainFrame, 0.3, {
 					Size = UDim2.new(1, 0, 0, targetH),
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-				
+
 				heightTween.Completed:Connect(function()
 					heightTween = nil
+					if not faq.Opened then
+						contentHost.Visible = false
+					end
 					syncParentCanvas()
 				end)
 				heightTween:Play()
@@ -13713,7 +13732,10 @@ end function a.bc()
 
 		function faq.Open(self, instant)
 			faq.Opened = true
-			updateHeight(instant)
+			contentHost.Visible = true
+			task.defer(function()
+				updateHeight(instant)
+			end)
 		end
 
 		function faq.Close(self, instant)
