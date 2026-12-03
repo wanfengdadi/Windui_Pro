@@ -13956,13 +13956,22 @@ end function a.bc()
 
 		local function ensureDropHint(p)
 			if p.hint then
+				local h = p.hintH or 110
+				local border = p.hint:FindFirstChild("Border")
+				local content = p.hint:FindFirstChild("Content")
+				if border then
+					border.Size = UDim2.new(1, 0, 0, h)
+				end
+				if content then
+					content.Size = UDim2.new(1, 0, 0, h)
+				end
 				return p.hint
 			end
 			if not (p.listParent and p.listParent.Parent and p.listIndex) then
 				return nil
 			end
 
-			local hintH = ah.DropHeight or 110
+			local hintH = p.hintH or 110
 			local hint = ab("Frame", {
 				Name = "FAQDropHint",
 				Size = UDim2.new(1, 0, 0, 0),
@@ -13973,10 +13982,12 @@ end function a.bc()
 				Parent = p.listParent,
 			})
 
-			local body = ab("Frame", {
-				Name = "Body",
+			-- 边框单独放，避免被内容的 UIListLayout 当成列表项
+			local border = ab("Frame", {
+				Name = "Border",
 				Size = UDim2.new(1, 0, 0, hintH),
 				BackgroundTransparency = 1,
+				ZIndex = 1,
 				Parent = hint,
 			})
 
@@ -13984,14 +13995,22 @@ end function a.bc()
 				Size = UDim2.new(1, 0, 1, 0),
 				ImageTransparency = 0.94,
 				ThemeTag = { ImageColor3 = "Text" },
-				Parent = body,
+				Parent = border,
 			})
 
 			ac(radius, "SquircleOutline", {
 				Size = UDim2.new(1, 0, 1, 0),
 				ImageTransparency = 0.5,
 				ThemeTag = { ImageColor3 = "Outline" },
-				Parent = body,
+				Parent = border,
+			})
+
+			local content = ab("Frame", {
+				Name = "Content",
+				Size = UDim2.new(1, 0, 0, hintH),
+				BackgroundTransparency = 1,
+				ZIndex = 2,
+				Parent = hint,
 			})
 
 			ab("UIListLayout", {
@@ -14000,7 +14019,7 @@ end function a.bc()
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 4),
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Parent = body,
+				Parent = content,
 			})
 
 			local iconName = ah.DropIcon or "undo-2"
@@ -14010,7 +14029,7 @@ end function a.bc()
 			local dropIcon = aa.Image(iconName, "FAQ:DropHint", 0, ah.Window and ah.Window.Folder, "FAQ", true, true, "Icon")
 			dropIcon.Size = UDim2.new(0, 20, 0, 20)
 			dropIcon.LayoutOrder = 1
-			dropIcon.Parent = body
+			dropIcon.Parent = content
 
 			ab("TextLabel", {
 				Text = ah.DropTitle or "放回这里",
@@ -14022,7 +14041,7 @@ end function a.bc()
 				TextXAlignment = Enum.TextXAlignment.Center,
 				ThemeTag = { TextColor3 = "ElementTitle" },
 				LayoutOrder = 2,
-				Parent = body,
+				Parent = content,
 			})
 
 			ab("TextLabel", {
@@ -14036,7 +14055,7 @@ end function a.bc()
 				TextTransparency = 0.35,
 				ThemeTag = { TextColor3 = "Text" },
 				LayoutOrder = 3,
-				Parent = body,
+				Parent = content,
 			})
 
 			p.hint = hint
@@ -14056,6 +14075,14 @@ end function a.bc()
 				end
 				p.hintShown = true
 				p.hintToken = (p.hintToken or 0) + 1
+
+				-- 占位高度按卡片当前高度来，展开时间长就高、收起就矮，并受窗口高度限制
+				local scale = getUIScale()
+				local win = windowPart()
+				local cardH = mainFrame.AbsoluteSize.Y / scale
+				local maxH = win and (win.AbsoluteSize.Y / scale) * 0.45 or 240
+				p.hintH = math.clamp(cardH, 90, math.max(90, math.min(maxH, 260)))
+
 				local hint = p.hint or ensureDropHint(p)
 				if not hint then
 					p.hintShown = false
