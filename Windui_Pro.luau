@@ -13454,8 +13454,6 @@ end function a.bc()
 	local ac = aa.NewRoundFrame
 	local ad = aa.Tween
 
-	local uis = game:GetService("UserInputService")
-
 	local af = {}
 
 	function af.New(ag, ah)
@@ -13466,19 +13464,12 @@ end function a.bc()
 
 		local faq = {
 			__type = "FAQ",
-			Title = ah.Title or "FAQ",
-			Desc = ah.Desc or nil,
+			Title = ah.Title or "Frequently Asked Questions",
+			Desc = ah.Desc or "Click to expand or collapse details",
 			Icon = ah.Icon or "help-circle",
-			IconSize = ah.IconSize or 20,
+			IconSize = ah.IconSize or 22,
 			IconThemed = ah.IconThemed ~= false,
 			Opened = ah.Opened or false,
-			Popped = false,
-			DragMode = false,
-			Draggable = ah.Draggable == true,
-			Destroyed = false,
-			PopupIcon = ah.PopupIcon or "expand",
-			PopupWidth = ah.PopupWidth,
-			HeaderSize = 48,
 			Elements = {},
 			UIElements = {},
 		}
@@ -13519,14 +13510,13 @@ end function a.bc()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.new(1, 0, 0, 0),
 			BackgroundTransparency = 1,
-			TextWrapped = false,
-			TextTruncate = Enum.TextTruncate.AtEnd,
+			TextWrapped = true,
 			ThemeTag = { TextColor3 = "ElementTitle" },
 		})
 
 		local descLbl = ab("TextLabel", {
 			Name = "Desc",
-			Text = faq.Desc or "",
+			Text = faq.Desc,
 			TextSize = 12,
 			FontFace = Font.new(aa.Font, Enum.FontWeight.Medium),
 			TextColor3 = Color3.fromHex"#8E8E93",
@@ -13535,15 +13525,12 @@ end function a.bc()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Size = UDim2.new(1, 0, 0, 0),
 			BackgroundTransparency = 1,
-			TextWrapped = false,
-			TextTruncate = Enum.TextTruncate.AtEnd,
-			Visible = (faq.Desc ~= nil and faq.Desc ~= ""),
+			TextWrapped = true,
 		})
 
-		-- 表头：icon + 文字 + 「弹出」小按钮 + 箭头，所以文字列要再扣掉 20 + 12
 		local textCol = ab("Frame", {
 			Name = "TextCol",
-			Size = UDim2.new(1, -faq.IconSize - 76, 0, 0),
+			Size = UDim2.new(1, -faq.IconSize - 20 - 24, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			LayoutOrder = 2,
@@ -13576,79 +13563,10 @@ end function a.bc()
 			Name = "ArrowContainer",
 			Size = UDim2.new(0, 20, 0, 20),
 			BackgroundTransparency = 1,
-			LayoutOrder = 4,
+			LayoutOrder = 3,
 		}, {
 			arrowIcon,
 		})
-
-		-- 拖动模式的提示底色
-		local dragGlow = ac(999, "Squircle", {
-			Size = UDim2.new(1, 0, 1, 0),
-			ImageTransparency = 1,
-			ThemeTag = { ImageColor3 = "Text" },
-			ZIndex = 0,
-			Parent = arrowContainer,
-		})
-
-		-- 箭头本身也是一个按钮：锁住拖动时，点它进入/退出拖动模式
-		local arrowBtn = ab("TextButton", {
-			Name = "ArrowBtn",
-			Size = UDim2.new(1, 0, 1, 0),
-			BackgroundTransparency = 1,
-			Text = "",
-			Active = true,
-			ZIndex = 3,
-			Parent = arrowContainer,
-		})
-
-		local function updateDragVisual()
-			if dragGlow then
-				local active = faq.Popped and not faq.Draggable and faq.DragMode
-				dragGlow.ImageTransparency = active and 0.8 or 1
-			end
-		end
-
-		-- 箭头左侧的弹出按钮
-		local popIcon = aa.Image(
-			faq.PopupIcon,
-			"FAQ:Popout",
-			0,
-			ah.Window and ah.Window.Folder,
-			"FAQ",
-			true,
-			faq.IconThemed,
-			"ElementIcon"
-		)
-		popIcon.Size = UDim2.new(0, 14, 0, 14)
-		popIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-		popIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-
-		local popoutBtn = ab("TextButton", {
-			Name = "Popout",
-			Size = UDim2.new(0, 20, 0, 20),
-			BackgroundTransparency = 1,
-			Text = "",
-			Active = true,
-			LayoutOrder = 3,
-		}, {
-			popIcon,
-		})
-
-		local popBg = ac(999, "Squircle", {
-			Size = UDim2.new(1, 0, 1, 0),
-			ImageTransparency = 1,
-			ZIndex = 0,
-			ThemeTag = { ImageColor3 = "Text" },
-			Parent = popoutBtn,
-		})
-
-		local popCloseIcon = aa.Image("x", "FAQ:Close", 0, ah.Window and ah.Window.Folder, "FAQ", true, true, "Icon")
-		popCloseIcon.Size = UDim2.new(0, 14, 0, 14)
-		popCloseIcon.AnchorPoint = Vector2.new(0.5, 0.5)
-		popCloseIcon.Position = UDim2.new(0.5, 0, 0.5, 0)
-		popCloseIcon.ZIndex = 2
-		popCloseIcon.Visible = false
-		popCloseIcon.Parent = popoutBtn
 
 		local headerBtn = ab("TextButton", {
 			Name = "Header",
@@ -13674,7 +13592,6 @@ end function a.bc()
 			}),
 			iconContainer,
 			textCol,
-			popoutBtn,
 			arrowContainer,
 		})
 
@@ -13684,17 +13601,14 @@ end function a.bc()
 			AutomaticSize = Enum.AutomaticSize.Y,
 			BackgroundTransparency = 1,
 			ClipsDescendants = false,
-			Position = UDim2.new(0, 0, 0, faq.HeaderSize),
-			-- 关键：内容始终可见，靠 mainFrame 的 ClipsDescendants 负责“收起”。
-			-- 折叠时也保持布局，展开时才能量到真实高度。
-			Visible = true,
+			LayoutOrder = 1,
 			ZIndex = 5,
 		}, {
 			ab("UIPadding", {
 				PaddingLeft = UDim.new(0, padding),
 				PaddingRight = UDim.new(0, padding),
 				PaddingBottom = UDim.new(0, padding),
-				PaddingTop = UDim.new(0, 4),
+				PaddingTop = UDim.new(0, 2),
 			}),
 			ab("UIListLayout", {
 				FillDirection = Enum.FillDirection.Vertical,
@@ -13703,9 +13617,20 @@ end function a.bc()
 			}),
 		})
 
+		local contentClip = ab("Frame", {
+			Name = "ContentClip",
+			Size = UDim2.new(1, 0, 0, 0),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			LayoutOrder = 2,
+			ZIndex = 5,
+		}, {
+			contentHost,
+		})
+
 		local mainFrame = ac(radius, "Squircle", {
-			Size = UDim2.new(1, 0, 0, faq.HeaderSize),
-			AutomaticSize = Enum.AutomaticSize.None,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
 			ClipsDescendants = true,
 			Parent = ah.Parent,
 			ThemeTag = {
@@ -13714,8 +13639,13 @@ end function a.bc()
 			},
 			ImageTransparency = (not useNewElements) and 0.93 or nil,
 		}, {
+			ab("UIListLayout", {
+				FillDirection = Enum.FillDirection.Vertical,
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				Padding = UDim.new(0, 0),
+			}),
 			headerBtn,
-			contentHost,
+			contentClip,
 		})
 
 		local outline = ac(radius, "SquircleOutline", {
@@ -13740,39 +13670,16 @@ end function a.bc()
 			ah.Tab
 		)
 
-		local function getUIScale()
-			-- 优先读窗口上真实的 UIScale，避免 ah.UIScale 是旧数字导致弹窗坐标偏移
-			local win = ah.Window and ah.Window.UIElements and ah.Window.UIElements.Main
-			if win then
-				local sc = win:FindFirstChildOfClass("UIScale")
-				if sc and sc.Scale and sc.Scale > 0 then
-					return sc.Scale
-				end
-			end
-			if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
-				return math.max(ah.UIScale.Scale, 0.01)
-			elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
-				return ah.UIScale
-			end
-			return 1
-		end
-
-		local function popupScale(root)
-			if root then
-				local sx = root.Size.X.Offset
-				local ax = root.AbsoluteSize.X
-				if sx > 0 and ax > 0 then
-					return ax / sx
-				end
-			end
-			return getUIScale()
-		end
-
 		local function syncParentCanvas()
 			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
 				local cf = ah.Tab.UIElements.ContainerFrame
 				if cf.AutomaticCanvasSize == Enum.AutomaticSize.None then
-					local scale = getUIScale()
+					local scale = 1
+					if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
+						scale = math.max(ah.UIScale.Scale, 0.01)
+					elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
+						scale = ah.UIScale
+					end
 					local cfLayout = cf:FindFirstChildOfClass("UIListLayout")
 					if cfLayout then
 						local contentH = cfLayout.AbsoluteContentSize.Y / scale
@@ -13783,52 +13690,28 @@ end function a.bc()
 			end
 		end
 
-		local function calcHeaderH()
-			local scale = getUIScale()
-			local h = headerBtn.AbsoluteSize.Y / scale
-			if h <= 0 then
-				local textH = (descLbl.Visible and 38 or 20) + (padding * 2)
-				h = math.max(textH, 48)
+		local function getUIScale()
+			if typeof(ah.UIScale) == "Instance" and ah.UIScale:IsA("UIScale") then
+				return math.max(ah.UIScale.Scale, 0.01)
+			elseif type(ah.UIScale) == "number" and ah.UIScale > 0 then
+				return ah.UIScale
 			end
-			return h
-		end
-
-		-- 内容高度：contentHost 自带上下内边距，直接用它的实际高度；
-		-- 万一还没布局出来，再退回 UIListLayout 的内容尺寸手动补内边距。
-		local function measureContentH()
-			local scale = getUIScale()
-			local h = contentHost.AbsoluteSize.Y / scale
-			if h > 0 then
-				return h
-			end
-			local lay = contentHost:FindFirstChildOfClass("UIListLayout")
-			if lay and lay.AbsoluteContentSize.Y > 0 then
-				return lay.AbsoluteContentSize.Y / scale + padding + 4
-			end
-			return 0
+			return 1
 		end
 
 		local heightTween = nil
-		local animToken = 0
-
 		local function updateState(instant)
-			local headH = calcHeaderH()
-			contentHost.Position = UDim2.new(0, 0, 0, headH)
-			contentHost.Visible = true
+			local scale = getUIScale()
+			local contentH = contentHost.AbsoluteSize.Y / scale
 
-			local targetH = headH
-			if faq.Opened then
-				local pp = faq._popup
-				if faq.Popped and pp and pp.userH then
-					targetH = math.max(headH, pp.userH)
-				else
-					targetH = headH + measureContentH()
+			if faq.Opened and contentH <= 0 then
+				local layout = contentHost:FindFirstChildOfClass("UIListLayout")
+				if layout then
+					contentH = layout.AbsoluteContentSize.Y / scale
 				end
 			end
 
-			-- 每次更新递增 token，旧补间的 Completed 回来时直接作废
-			animToken = animToken + 1
-			local myToken = animToken
+			local targetClipH = faq.Opened and contentH or 0
 
 			if heightTween and heightTween.Cancel then
 				heightTween:Cancel()
@@ -13836,7 +13719,7 @@ end function a.bc()
 			end
 
 			if instant then
-				mainFrame.Size = UDim2.new(1, 0, 0, targetH)
+				contentClip.Size = UDim2.new(1, 0, 0, targetClipH)
 				arrowIcon.Rotation = faq.Opened and 180 or 0
 				task.defer(syncParentCanvas)
 			else
@@ -13844,732 +13727,22 @@ end function a.bc()
 					Rotation = faq.Opened and 180 or 0,
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 
-				local tw = ad(mainFrame, 0.32, {
-					Size = UDim2.new(1, 0, 0, targetH),
+				heightTween = ad(contentClip, 0.32, {
+					Size = UDim2.new(1, 0, 0, targetClipH),
 				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
-				heightTween = tw
-				tw.Completed:Connect(function()
-					if myToken ~= animToken then
-						return
-					end
+				heightTween.Completed:Connect(function()
 					heightTween = nil
-
-					-- 补一次校准：动画期间内容如果才完成布局，这里直接贴合，不会停在半开状态
-					local wantH = calcHeaderH()
-					if faq.Opened then
-						local pp = faq._popup
-						if faq.Popped and pp and pp.userH then
-							wantH = math.max(wantH, pp.userH)
-						else
-							wantH = wantH + measureContentH()
-						end
-					end
-					if math.abs(mainFrame.Size.Y.Offset - wantH) > 0.5 then
-						mainFrame.Size = UDim2.new(1, 0, 0, wantH)
-					end
 					syncParentCanvas()
 				end)
-				tw:Play()
+				heightTween:Play()
 			end
 		end
-
-		-- ===== 整张卡片弹出成浮窗 =====
-		local popup = nil
-		local popupConns = {}
-		local returningPopup = false
-		local popupDragSuppressed = false
-
-		local function windowPart()
-			local win = ah.Window and ah.Window.UIElements and ah.Window.UIElements.Main
-			return win
-		end
-
-		local function pointInWindow(x, y)
-			local win = windowPart()
-			if not win then
-				return false
-			end
-			local wp = win.AbsolutePosition
-			local ws = win.AbsoluteSize
-			return x >= wp.X and x <= wp.X + ws.X and y >= wp.Y and y <= wp.Y + ws.Y
-		end
-
-		local function popupInWindow(root)
-			local pos = root.AbsolutePosition
-			local size = root.AbsoluteSize
-			return pointInWindow(pos.X + size.X * 0.5, pos.Y + size.Y * 0.5)
-		end
-
-		local function disconnectPopup()
-			for _, conn in ipairs(popupConns) do
-				pcall(function()
-					conn:Disconnect()
-				end)
-			end
-			popupConns = {}
-		end
-
-		-- 把当前显示顺序写进 LayoutOrder，卡片飞回来时才能插回原位置
-		local function bakeListOrder(parent, card)
-			if not parent then
-				return nil
-			end
-			local kids = parent:GetChildren()
-			local list = {}
-			for _, c in ipairs(kids) do
-				if c:IsA("GuiObject") then
-					table.insert(list, c)
-				end
-			end
-			table.sort(list, function(a, b)
-				if a.LayoutOrder ~= b.LayoutOrder then
-					return a.LayoutOrder < b.LayoutOrder
-				end
-				return table.find(kids, a) < table.find(kids, b)
-			end)
-			local idx = nil
-			for i, c in ipairs(list) do
-				if c == card then
-					idx = i
-				end
-				c.LayoutOrder = i
-			end
-			return idx
-		end
-
-		local function buildPopup()
-			local win = windowPart()
-			if not win then
-				return nil
-			end
-
-			local scale = getUIScale()
-			local cardW = math.max(mainFrame.AbsoluteSize.X / scale, 120)
-			local winPos = win.AbsolutePosition
-			local winSize = win.AbsoluteSize
-			local cardPos = mainFrame.AbsolutePosition
-
-			local homeX = (cardPos.X - winPos.X) / scale
-			homeX = math.clamp(homeX, 6, math.max(6, (winSize.X / scale) - cardW - 6))
-			local homeY = (cardPos.Y - winPos.Y) / scale
-			homeY = math.max(6, math.min(homeY, (winSize.Y / scale) - 90))
-			local home = UDim2.new(0, homeX, 0, homeY)
-
-			local listParent = mainFrame.Parent
-			local listIndex = bakeListOrder(listParent, mainFrame)
-
-			local root = ab("Frame", {
-				Name = "FAQPopup",
-				Size = UDim2.new(0, cardW, 0, mainFrame.Size.Y.Offset),
-				BackgroundTransparency = 1,
-				Position = home,
-				ZIndex = 50000,
-				Parent = win,
-			})
-
-			-- 右下角拉伸手柄（只在弹出时存在，渐变出现）
-			local resizeLines = ab("ImageLabel", {
-				Name = "Lines",
-				Size = UDim2.new(0, 30, 0, 30),
-				BackgroundTransparency = 1,
-				Image = "rbxassetid://120997033468887",
-				ImageTransparency = 1,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, 0, 0.5, 0),
-			})
-			local resizeHandle = ab("Frame", {
-				Name = "FAQResize",
-				Size = UDim2.new(0, 30, 0, 30),
-				Position = UDim2.new(1, -6, 1, -6),
-				AnchorPoint = Vector2.new(1, 1),
-				BackgroundTransparency = 1,
-				Active = true,
-				ZIndex = 9,
-				Parent = mainFrame,
-			}, {
-				resizeLines,
-			})
-			ad(resizeLines, 0.25, {
-				ImageTransparency = 0.45,
-			}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-
-			local resizeState = nil
-
-			local function resizeBegan(input)
-				if input.UserInputType ~= Enum.UserInputType.MouseButton1
-					and input.UserInputType ~= Enum.UserInputType.Touch then
-					return
-				end
-				resizeState = {
-					input = input.Position,
-					w = root.Size.X.Offset,
-					h = math.max(mainFrame.Size.Y.Offset, calcHeaderH()),
-				}
-				mainFrame.ClipsDescendants = true
-				contentHost.Visible = false
-				if outline then
-					outline.ImageTransparency = 1
-				end
-			end
-
-			local function resizeMove(input)
-				if not resizeState then
-					return
-				end
-				if input.UserInputType ~= Enum.UserInputType.MouseMovement
-					and input.UserInputType ~= Enum.UserInputType.Touch then
-					return
-				end
-				local sc = getUIScale()
-				local delta = (input.Position - resizeState.input) / sc
-				local win = ah.Window and ah.Window.UIElements and ah.Window.UIElements.Main
-				local winW = win and (win.AbsoluteSize.X / sc) or 420
-				local winH = win and (win.AbsoluteSize.Y / sc) or 560
-				local headH = calcHeaderH()
-				local minW = 260
-				local minH = headH + 60
-				local maxW = math.max(minW, math.min(520, winW - 24))
-				local maxH = math.max(minH, math.min(620, winH - 24))
-				local fitH = headH + measureContentH()
-				if fitH > headH + 20 and fitH < maxH then
-					maxH = math.max(minH, fitH)
-				end
-				local w = math.clamp(resizeState.w + delta.X, minW, maxW)
-				local h = math.clamp(resizeState.h + delta.Y, minH, maxH)
-				root.Size = UDim2.new(0, w, 0, root.Size.Y.Offset)
-				if faq.Opened then
-					mainFrame.Size = UDim2.new(1, 0, 0, h)
-				end
-				local pp = faq._popup
-				if pp then
-					pp.userW = w
-					pp.userH = h
-				end
-			end
-
-			local function resizeEnded(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1
-					or input.UserInputType == Enum.UserInputType.Touch then
-					resizeState = nil
-					contentHost.Visible = true
-					if outline then
-						ad(outline, 0.18, {
-							ImageTransparency = 0.92,
-						}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-					end
-				end
-			end
-
-			table.insert(popupConns, resizeHandle.InputBegan:Connect(resizeBegan))
-			table.insert(popupConns, uis.InputChanged:Connect(resizeMove))
-			table.insert(popupConns, uis.InputEnded:Connect(resizeEnded))
-
-			table.insert(popupConns, mainFrame:GetPropertyChangedSignal("Size"):Connect(function()
-				local p = popup
-				if p and p.root then
-					p.root.Size = UDim2.new(0, p.root.Size.X.Offset, 0, mainFrame.Size.Y.Offset)
-				end
-			end))
-
-			-- 用屏幕坐标钉住弹窗：窗口拖动时每帧把它拉回原位（不会跟随）
-			local runService = game:GetService("RunService")
-			table.insert(popupConns, runService.RenderStepped:Connect(function()
-				local p = popup
-				if not p or not p.root or not p.fixed then
-					return
-				end
-				local cur = p.root.AbsolutePosition
-				local dx = cur.X - p.fixed.X
-				local dy = cur.Y - p.fixed.Y
-				if math.abs(dx) < 0.5 and math.abs(dy) < 0.5 then
-					return
-				end
-				local sc = popupScale(p.root)
-				p.root.Position = p.root.Position - UDim2.fromOffset(dx / sc, dy / sc)
-			end))
-
-			return {
-				root = root,
-				home = home,
-				listParent = listParent,
-				listIndex = listIndex,
-				handle = resizeHandle,
-			}
-		end
-
-		local function ensureDropHint(p)
-			if p.hint then
-				local h = p.hintH or 110
-				local border = p.hint:FindFirstChild("Border")
-				local content = p.hint:FindFirstChild("Content")
-				if border then
-					border.Size = UDim2.new(1, 0, 0, h)
-				end
-				if content then
-					content.Size = UDim2.new(1, 0, 0, h)
-				end
-				return p.hint
-			end
-			if not (p.listParent and p.listParent.Parent and p.listIndex) then
-				return nil
-			end
-
-			local hintH = p.hintH or 110
-			local hint = ab("Frame", {
-				Name = "FAQDropHint",
-				Size = UDim2.new(1, 0, 0, 0),
-				BackgroundTransparency = 1,
-				ClipsDescendants = true,
-				LayoutOrder = p.listIndex or 0,
-				Visible = true,
-				Parent = p.listParent,
-			})
-
-			-- 边框单独放，避免被内容的 UIListLayout 当成列表项
-			local border = ab("Frame", {
-				Name = "Border",
-				Size = UDim2.new(1, 0, 0, hintH),
-				BackgroundTransparency = 1,
-				ZIndex = 1,
-				Parent = hint,
-			})
-
-			ac(radius, "Squircle", {
-				Size = UDim2.new(1, 0, 1, 0),
-				ImageTransparency = 0.94,
-				ThemeTag = { ImageColor3 = "Text" },
-				Parent = border,
-			})
-
-			ac(radius, "SquircleOutline", {
-				Size = UDim2.new(1, 0, 1, 0),
-				ImageTransparency = 0.5,
-				ThemeTag = { ImageColor3 = "Outline" },
-				Parent = border,
-			})
-
-			local content = ab("Frame", {
-				Name = "Content",
-				Size = UDim2.new(1, 0, 0, hintH),
-				BackgroundTransparency = 1,
-				ZIndex = 2,
-				Parent = hint,
-			})
-
-			ab("UIListLayout", {
-				FillDirection = Enum.FillDirection.Vertical,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-				VerticalAlignment = Enum.VerticalAlignment.Center,
-				Padding = UDim.new(0, 4),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				Parent = content,
-			})
-
-			local iconName = ah.DropIcon or "undo-2"
-			if not aa.Icon(iconName) then
-				iconName = "move"
-			end
-			local dropIcon = aa.Image(iconName, "FAQ:DropHint", 0, ah.Window and ah.Window.Folder, "FAQ", true, true, "Icon")
-			dropIcon.Size = UDim2.new(0, 20, 0, 20)
-			dropIcon.LayoutOrder = 1
-			dropIcon.Parent = content
-
-			ab("TextLabel", {
-				Text = ah.DropTitle or "放回这里",
-				TextSize = 14,
-				FontFace = Font.new(aa.Font, Enum.FontWeight.SemiBold),
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				ThemeTag = { TextColor3 = "ElementTitle" },
-				LayoutOrder = 2,
-				Parent = content,
-			})
-
-			ab("TextLabel", {
-				Text = ah.DropDesc or "松手恢复 FAQ 位置",
-				TextSize = 12,
-				FontFace = Font.new(aa.Font, Enum.FontWeight.Medium),
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				TextXAlignment = Enum.TextXAlignment.Center,
-				TextTransparency = 0.35,
-				ThemeTag = { TextColor3 = "Text" },
-				LayoutOrder = 3,
-				Parent = content,
-			})
-
-			p.hint = hint
-			p.hintH = hintH
-			return hint
-		end
-
-		local function setDropHint(show)
-			local p = popup
-			if not p then
-				return
-			end
-
-			if show then
-				if p.hintShown then
-					return
-				end
-				p.hintShown = true
-				p.hintToken = (p.hintToken or 0) + 1
-
-				-- 占位高度按卡片当前高度来，展开时间长就高、收起就矮，并受窗口高度限制
-				local scale = getUIScale()
-				local win = windowPart()
-				local cardH = mainFrame.AbsoluteSize.Y / scale
-				local maxH = win and (win.AbsoluteSize.Y / scale) * 0.45 or 240
-				p.hintH = math.clamp(cardH, 90, math.max(90, math.min(maxH, 260)))
-
-				local hint = p.hint or ensureDropHint(p)
-				if not hint then
-					p.hintShown = false
-					return
-				end
-				ad(hint, 0.26, {
-					Size = UDim2.new(1, 0, 0, p.hintH or 110),
-				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-			else
-				if not p.hintShown then
-					return
-				end
-				p.hintShown = false
-				local hint = p.hint
-				if not hint then
-					return
-				end
-				p.hintToken = (p.hintToken or 0) + 1
-				local token = p.hintToken
-				ad(hint, 0.2, {
-					Size = UDim2.new(1, 0, 0, 0),
-				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-				task.delay(0.24, function()
-					if p.hintToken == token and p.hint == hint and not p.hintShown then
-						p.hint = nil
-						if hint.Parent then
-							hint:Destroy()
-						end
-					end
-				end)
-			end
-		end
-
-		function faq.PopOut(self, instant)
-			if faq.Destroyed or faq.Popped or returningPopup then
-				return
-			end
-
-			local built = buildPopup()
-			if not built then
-				return
-			end
-
-			popup = built
-			faq._popup = built
-			faq.Popped = true
-
-			faq.DragMode = false
-			popIcon.Visible = false
-			popCloseIcon.Visible = true
-			updateDragVisual()
-
-			mainFrame.Parent = built.root
-			mainFrame.Position = UDim2.new(0, 0, 0, 0)
-
-			if instant then
-				built.root.Position = built.home
-			else
-				built.root.Position = UDim2.new(
-					built.home.X.Scale,
-					built.home.X.Offset,
-					built.home.Y.Scale,
-					built.home.Y.Offset - 24
-				)
-				ad(built.root, 0.34, {
-					Position = built.home,
-				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-			end
-
-			built.fixed = nil
-			task.delay(0.38, function()
-				if popup == built and built.root and not built.dragged then
-					built.fixed = built.root.AbsolutePosition
-				end
-			end)
-		end
-
-		function faq.ReturnContent(self, instant)
-			if not faq.Popped or returningPopup then
-				return
-			end
-			returningPopup = true
-
-			local p = popup
-			popup = nil
-			faq._popup = nil
-			disconnectPopup()
-
-			local function finish(grow)
-				faq._popup = nil
-				if outline then
-					outline.ImageTransparency = 0.92
-				end
-				if p and p.handle then
-					p.handle:Destroy()
-					p.handle = nil
-				end
-				if faq.Destroyed then
-					if p then
-						pcall(function()
-							p.root:Destroy()
-						end)
-					end
-					return
-				end
-
-				returningPopup = false
-				faq.Popped = false
-
-				faq.DragMode = false
-				popIcon.Visible = true
-				popCloseIcon.Visible = false
-				updateDragVisual()
-
-				if p and p.hint then
-					pcall(function()
-						p.hint:Destroy()
-					end)
-					p.hint = nil
-				end
-
-				if p and p.listParent and p.listParent.Parent then
-					mainFrame.Parent = p.listParent
-					mainFrame.LayoutOrder = p.listIndex or 0
-					if grow then
-						mainFrame.Size = UDim2.new(1, 0, 0, 0)
-					end
-				end
-
-				if p then
-					pcall(function()
-						p.root:Destroy()
-					end)
-				end
-
-				task.defer(function()
-					updateState(instant == true)
-				end)
-			end
-
-			if instant or not p then
-				finish(false)
-			else
-				-- 收回：移动到原位置 + 渐变消失，最后插回列表
-				if p.root and p.root.Parent then
-					local fade = ab("CanvasGroup", {
-						Size = UDim2.new(0, p.root.Size.X.Offset, 0, mainFrame.Size.Y.Offset),
-						BackgroundTransparency = 1,
-						GroupTransparency = 0,
-						Parent = p.root,
-					})
-					mainFrame.Parent = fade
-					mainFrame.Position = UDim2.new(0, 0, 0, 0)
-					ad(fade, 0.24, {
-						GroupTransparency = 1,
-					}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-				end
-
-				ad(p.root, 0.24, {
-					Position = p.home,
-				}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
-				task.delay(0.26, function()
-					finish(false)
-				end)
-			end
-		end
-
-		-- ===== 按住表头：开启 Toggle 时直接弹出并跟手拖动 =====
-		local headerDrag = {
-			active = false,
-			moved = false,
-			startInput = nil,
-			startPos = nil,
-			wasOutside = false,
-			token = nil,
-		}
-
-		local function isDragAllowed()
-			local t = faq.DragToggle
-			if t then
-				return t.Value == true
-			end
-			return faq.Draggable == true
-		end
-
-		local function canStartHeaderDrag()
-			if faq.Popped then
-				return true
-			end
-			return isDragAllowed()
-		end
-
-		local function headerDragBegin(input)
-			if input.UserInputType ~= Enum.UserInputType.MouseButton1
-				and input.UserInputType ~= Enum.UserInputType.Touch then
-				return
-			end
-			if not canStartHeaderDrag() then
-				return
-			end
-
-			headerDrag.active = true
-			headerDrag.moved = false
-			headerDrag.startedPopped = faq.Popped
-			headerDrag.startInput = input.Position
-			headerDrag.token = (ah.WindUI and ah.WindUI.GenerateGUID and ah.WindUI.GenerateGUID())
-				or tostring(os.clock())
-
-			if faq.Popped and popup then
-				popup.fixed = nil
-				headerDrag.startPos = popup.root.Position
-				headerDrag.wasOutside = not popupInWindow(popup.root)
-			else
-				headerDrag.startPos = nil
-				headerDrag.wasOutside = false
-			end
-
-			if ah.WindUI then
-				ah.WindUI.CurrentInput = headerDrag.token
-			end
-			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
-				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = false
-			end
-		end
-
-		local function headerDragMove(input)
-			if not headerDrag.active or not headerDrag.startInput then
-				return
-			end
-			if input.UserInputType ~= Enum.UserInputType.MouseMovement
-				and input.UserInputType ~= Enum.UserInputType.Touch then
-				return
-			end
-
-			local dragScale = (faq.Popped and popup and popupScale(popup.root)) or getUIScale()
-			local delta = (input.Position - headerDrag.startInput) / dragScale
-
-			if not headerDrag.moved then
-				if delta.Magnitude <= 6 then
-					return
-				end
-				headerDrag.moved = true
-				popupDragSuppressed = true
-
-				if not faq.Popped then
-					-- 开启 Toggle 时，按住表头直接弹出，不需要点 icon
-					faq:PopOut(true)
-					if not popup then
-						headerDrag.active = false
-						return
-					end
-					-- 从按下的位置开始跟手，避免跳一下
-					popup.root.Position = popup.home
-					headerDrag.startPos = popup.home
-					headerDrag.startInput = input.Position
-					headerDrag.wasOutside = false
-					delta = (input.Position - headerDrag.startInput) / ((popup and popupScale(popup.root)) or getUIScale())
-				end
-			end
-
-			if faq.Popped and popup and headerDrag.startPos then
-				popup.dragged = true
-				popup.root.Position = UDim2.new(
-					headerDrag.startPos.X.Scale,
-					headerDrag.startPos.X.Offset + delta.X,
-					headerDrag.startPos.Y.Scale,
-					headerDrag.startPos.Y.Offset + delta.Y
-				)
-				local inside = popupInWindow(popup.root)
-				if not inside then
-					headerDrag.wasOutside = true
-				end
-				setDropHint(inside)
-			end
-		end
-
-		local function headerDragEnd(input)
-			if not headerDrag.active then
-				return
-			end
-			if input.UserInputType ~= Enum.UserInputType.MouseButton1
-				and input.UserInputType ~= Enum.UserInputType.Touch then
-				return
-			end
-
-			headerDrag.active = false
-			headerDrag.startInput = nil
-
-			if ah.WindUI and ah.WindUI.CurrentInput == headerDrag.token then
-				ah.WindUI.CurrentInput = nil
-			end
-			headerDrag.token = nil
-
-			local dropInside = faq.Popped and popup and headerDrag.moved
-				and headerDrag.startedPopped and popupInWindow(popup.root)
-
-			if dropInside then
-				faq:ReturnContent()
-			else
-				setDropHint(false)
-			end
-
-			headerDrag.startPos = nil
-			if popup and popup.root then
-				popup.fixed = popup.root.AbsolutePosition
-			end
-			if ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.ContainerFrame then
-				ah.Tab.UIElements.ContainerFrame.ScrollingEnabled = true
-			end
-			task.delay(0.2, function()
-				popupDragSuppressed = false
-			end)
-		end
-
-		local headerHandles = { headerBtn, iconContainer, textCol, titleLbl, descLbl }
-		if iconContainer then
-			for _, d in ipairs(iconContainer:GetDescendants()) do
-				if d:IsA("GuiObject") then
-					table.insert(headerHandles, d)
-				end
-			end
-		end
-		for _, obj in ipairs(headerHandles) do
-			if obj then
-				aa.AddSignal(obj.InputBegan, headerDragBegin)
-			end
-		end
-		aa.AddSignal(uis.InputChanged, headerDragMove)
-		aa.AddSignal(uis.InputEnded, headerDragEnd)
 
 		function faq.Open(self, instant)
 			faq.Opened = true
-			contentHost.Visible = true
 			task.defer(function()
 				updateState(instant)
-				-- 首次展开若还没量到内容（布局未完成），下一帧再量一次
-				if faq.Opened and measureContentH() <= 0 then
-					task.defer(function()
-						if faq.Opened then
-							updateState(true)
-						end
-					end)
-				end
 			end)
 		end
 
@@ -14578,49 +13751,24 @@ end function a.bc()
 			updateState(instant)
 		end
 
-		-- 注意：这里不能叫 faq.Toggle。
-		-- elementsModule.Load 会在 faq 上注入各元素的构造器，其中 faq.Toggle 是“开关”元素；
-		-- 再定义 faq.Toggle 会把它覆盖掉，导致 :Toggle{} 变成展开/收起，开关元素永远建不出来。
-		function faq.SetOpened(self, opened, instant)
-			if opened == nil then
-				opened = not faq.Opened
-			end
-			if opened then
-				faq:Open(instant)
+		function faq.Toggle(self)
+			if faq.Opened then
+				faq:Close()
 			else
-				faq:Close(instant)
+				faq:Open()
 			end
-		end
-
-		function faq.SetDraggable(self, value)
-			faq.Draggable = value and true or false
-			if faq.Draggable then
-				faq.DragMode = false
-			end
-			updateDragVisual()
-			return faq
-		end
-
-		function faq.SetDragToggle(self, toggle)
-			faq.DragToggle = toggle
-			return faq
 		end
 
 		function faq.SetTitle(self, text)
 			faq.Title = text
 			titleLbl.Text = tostring(text or "")
-			task.defer(function()
-				updateState(true)
-			end)
 		end
 
 		function faq.SetDesc(self, text)
 			faq.Desc = text
 			descLbl.Text = tostring(text or "")
 			descLbl.Visible = (text ~= nil and text ~= "")
-			task.defer(function()
-				updateState(true)
-			end)
+			task.defer(syncParentCanvas)
 		end
 
 		function faq.SetIcon(self, iconName)
@@ -14629,49 +13777,11 @@ end function a.bc()
 		end
 
 		function faq.Destroy(self)
-			faq.Destroyed = true
-			faq.Popped = false
-			returningPopup = false
-			disconnectPopup()
-			if popup and popup.hint then
-				pcall(function()
-					popup.hint:Destroy()
-				end)
-			end
-			if popup and popup.root then
-				pcall(function()
-					popup.root:Destroy()
-				end)
-			end
-			popup = nil
 			mainFrame:Destroy()
 		end
 
-		aa.AddSignal(arrowBtn.MouseButton1Click, function()
-			faq:SetOpened()
-		end)
-
-		aa.AddSignal(popoutBtn.MouseButton1Click, function()
-			if faq.Popped then
-				faq:ReturnContent()
-			else
-				faq:PopOut()
-			end
-		end)
-
-		aa.AddSignal(popoutBtn.MouseEnter, function()
-			ad(popBg, 0.12, { ImageTransparency = 0.9 }):Play()
-		end)
-		aa.AddSignal(popoutBtn.MouseLeave, function()
-			ad(popBg, 0.12, { ImageTransparency = 1 }):Play()
-		end)
-
 		aa.AddSignal(headerBtn.MouseButton1Click, function()
-			if popupDragSuppressed then
-				popupDragSuppressed = false
-				return
-			end
-			faq:SetOpened()
+			faq:Toggle()
 		end)
 
 		aa.AddSignal(headerBtn.MouseEnter, function()
@@ -14685,16 +13795,12 @@ end function a.bc()
 		if hostLayout then
 			aa.AddSignal(hostLayout:GetPropertyChangedSignal("AbsoluteContentSize"), function()
 				if faq.Opened and not heightTween then
-					updateState(false)
+					local scale = getUIScale()
+					contentClip.Size = UDim2.new(1, 0, 0, hostLayout.AbsoluteContentSize.Y / scale)
+					syncParentCanvas()
 				end
 			end)
 		end
-
-		aa.AddSignal(headerBtn:GetPropertyChangedSignal("AbsoluteSize"), function()
-			if not heightTween then
-				updateState(true)
-			end
-		end)
 
 		task.defer(function()
 			updateState(true)
@@ -14707,7 +13813,7 @@ end function a.bc()
 	end
 
 	return af
-end function a._()
+end  function a._()
 
 return{
 Elements={
