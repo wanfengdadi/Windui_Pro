@@ -14784,13 +14784,26 @@ LayoutOrder=2,
 Parent=content,
 })
 
-local metaRow=ab("Frame",{
-Name="Meta",
-Size=UDim2.new(1,0,0,0),
-AutomaticSize="Y",
+local metaScroll=ab("ScrollingFrame",{
+Name="MetaScroll",
+Size=UDim2.new(1,0,0,18),
 BackgroundTransparency=1,
+BorderSizePixel=0,
+ScrollBarThickness=0,
+ScrollingDirection=Enum.ScrollingDirection.X,
+CanvasSize=UDim2.new(0,0,0,0),
+AutomaticCanvasSize=Enum.AutomaticSize.X,
+ClipsDescendants=true,
+ScrollingEnabled=true,
 LayoutOrder=3,
 Parent=content,
+})
+local metaRow=ab("Frame",{
+Name="Meta",
+Size=UDim2.new(0,0,1,0),
+AutomaticSize="X",
+BackgroundTransparency=1,
+Parent=metaScroll,
 },{
 ab("UIListLayout",{
 FillDirection="Horizontal",
