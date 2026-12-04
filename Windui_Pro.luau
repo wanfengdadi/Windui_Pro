@@ -14731,11 +14731,7 @@ if mapShown then
 return
 end
 mapShown=true
-task.spawn(function()
-pcall(function()
-game:GetService("ContentProvider"):PreloadAsync({mapImage})
-end)
-task.wait(0.15)
+task.delay(0.2,function()
 if mapImage and mapImage.Parent then
 ad(mapImage,0.9,{
 ImageTransparency=0,
