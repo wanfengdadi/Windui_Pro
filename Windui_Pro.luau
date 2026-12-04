@@ -14714,7 +14714,7 @@ BackgroundColor3=Color3.fromHex"#0B0B10",
 BackgroundTransparency=0,
 BorderSizePixel=0,
 ZIndex=2,
-Parent=cardFrame,
+Parent=mapGroup,
 },{
 ab("UIGradient",{
 Transparency=NumberSequence.new({
