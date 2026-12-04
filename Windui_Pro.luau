@@ -14680,15 +14680,16 @@ Parent=ah.Parent,
 
 local shadow=ab("Frame",{
 Name="Shadow",
-Size=UDim2.new(1,0,1,0),
-Position=UDim2.new(0,0,0,2),
+Size=UDim2.new(1,10,1,10),
+Position=UDim2.new(0.5,0,0.5,3),
+AnchorPoint=Vector2.new(0.5,0.5),
 BackgroundColor3=Color3.new(0,0,0),
-BackgroundTransparency=0.8,
+BackgroundTransparency=0.82,
 BorderSizePixel=0,
 ZIndex=0,
 Parent=holder,
 },{
-ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
+ab("UICorner",{CornerRadius=UDim.new(0,radius+4)}),
 })
 
 local cardFrame=ac(radius,"Squircle",{
@@ -14857,7 +14858,8 @@ Rotation=0,
 local rightFade=ab("Frame",{
 Name="FadeRight",
 Size=UDim2.new(0,14,1,0),
-Position=UDim2.new(1,-14,0,0),
+Position=UDim2.new(1,0,0,0),
+AnchorPoint=Vector2.new(1,0),
 BackgroundColor3=Color3.fromHex"#0B0B10",
 BackgroundTransparency=0,
 BorderSizePixel=0,
@@ -14882,6 +14884,28 @@ rightFade.BackgroundColor3=c
 end
 cardFrame:GetPropertyChangedSignal("ImageColor3"):Connect(syncFadeColor)
 task.defer(syncFadeColor)
+end
+
+local function updateEdgeFades()
+if not(metaScroll and leftFade and rightFade)then
+return
+end
+local maxX=metaScroll.AbsoluteCanvasSize.X-metaScroll.AbsoluteWindowSize.X
+local x=metaScroll.CanvasPosition.X
+local showLeft=maxX>0.5 and x>0.5
+local showRight=maxX>0.5 and x<maxX-0.5
+ad(leftFade,0.18,{
+Size=UDim2.new(0,showLeft and 14 or 0,1,0),
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ad(rightFade,0.18,{
+Size=UDim2.new(0,showRight and 14 or 0,1,0),
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+if metaScroll then
+metaScroll:GetPropertyChangedSignal("CanvasPosition"):Connect(updateEdgeFades)
+metaScroll:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(updateEdgeFades)
+metaScroll:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(updateEdgeFades)
+task.defer(updateEdgeFades)
 end
 local metaRow=ab("Frame",{
 Name="Meta",
