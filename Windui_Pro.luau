@@ -14858,50 +14858,24 @@ Rotation=0,
 }),
 })
 
-local rightFade=ab("Frame",{
-Name="FadeRight",
-Size=UDim2.new(0,14,1,0),
-Position=UDim2.new(1,0,0,0),
-AnchorPoint=Vector2.new(1,0),
-BackgroundColor3=Color3.fromHex"#0B0B10",
-BackgroundTransparency=0,
-BorderSizePixel=0,
-ZIndex=4,
-Active=false,
-Parent=metaWrap,
-},{
-ab("UIGradient",{
-Transparency=NumberSequence.new({
-NumberSequenceKeypoint.new(0,1),
-NumberSequenceKeypoint.new(1,0.05),
-}),
-Rotation=0,
-}),
-})
-
 if leftFade and cardFrame then
 local function syncFadeColor()
 local c=cardFrame.ImageColor3
 leftFade.BackgroundColor3=c
-rightFade.BackgroundColor3=c
 end
 cardFrame:GetPropertyChangedSignal("ImageColor3"):Connect(syncFadeColor)
 task.defer(syncFadeColor)
 end
 
 local function updateEdgeFades()
-if not(metaScroll and leftFade and rightFade)then
+if not(metaScroll and leftFade)then
 return
 end
 local maxX=metaScroll.AbsoluteCanvasSize.X-metaScroll.AbsoluteWindowSize.X
 local x=metaScroll.CanvasPosition.X
 local showLeft=maxX>0.5 and x>0.5
-local showRight=maxX>0.5 and x<maxX-0.5
 ad(leftFade,0.18,{
 Size=UDim2.new(0,showLeft and 14 or 0,1,0),
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-ad(rightFade,0.18,{
-Size=UDim2.new(0,showRight and 14 or 0,1,0),
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end
 if metaScroll then
