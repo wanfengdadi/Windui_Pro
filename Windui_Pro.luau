@@ -14654,7 +14654,7 @@ local window=ah.Window
 local useNewElements=window and window.NewElements
 local config=window and window.ElementConfig
 local radius=ah.Radius or(config and config.UICorner)or 14
-local height=ah.Height or 92
+local height=ah.Height or 86
 
 local element={
 __type="GameCard",
@@ -14689,9 +14689,8 @@ end)
 
 local mapGroup=ab("CanvasGroup",{
 Name="MapGroup",
-Size=UDim2.new(0.68,0,1,0),
-Position=UDim2.new(1,0,0,0),
-AnchorPoint=Vector2.new(1,0),
+Size=UDim2.new(1,0,1,0),
+Position=UDim2.new(0,0,0,0),
 BackgroundTransparency=1,
 ZIndex=1,
 Parent=cardFrame,
@@ -14707,11 +14706,11 @@ ScaleType=Enum.ScaleType.Crop,
 })
 local mapImage=mapGroup:FindFirstChild("MapImage")
 
-local fadeOverlay=ab("Frame",{
-Name="Fade",
-Size=UDim2.new(0.62,0,1,0),
+local shade=ab("Frame",{
+Name="Shade",
+Size=UDim2.new(0.68,0,1,0),
 Position=UDim2.new(0,0,0,0),
-BackgroundColor3=Color3.fromHex"#111114",
+BackgroundColor3=Color3.fromHex"#0B0B10",
 BackgroundTransparency=0,
 BorderSizePixel=0,
 ZIndex=2,
@@ -14719,29 +14718,14 @@ Parent=cardFrame,
 },{
 ab("UIGradient",{
 Transparency=NumberSequence.new({
-NumberSequenceKeypoint.new(0,0),
-NumberSequenceKeypoint.new(0.2,0.15),
-NumberSequenceKeypoint.new(0.4,0.35),
-NumberSequenceKeypoint.new(0.6,0.62),
-NumberSequenceKeypoint.new(0.8,0.86),
+NumberSequenceKeypoint.new(0,0.02),
+NumberSequenceKeypoint.new(0.5,0.35),
+NumberSequenceKeypoint.new(0.8,0.8),
 NumberSequenceKeypoint.new(1,1),
 }),
 Rotation=0,
 }),
 })
-
-if fadeOverlay then
-cardFrame:GetPropertyChangedSignal("ImageColor3"):Connect(function()
-if fadeOverlay and fadeOverlay.Parent then
-fadeOverlay.BackgroundColor3=cardFrame.ImageColor3
-end
-end)
-task.defer(function()
-if fadeOverlay and fadeOverlay.Parent then
-fadeOverlay.BackgroundColor3=cardFrame.ImageColor3
-end
-end)
-end
 
 local iconGroup=ab("CanvasGroup",{
 Name="IconGroup",
