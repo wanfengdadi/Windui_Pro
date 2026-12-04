@@ -14571,6 +14571,7 @@ function a.bd()
 local aa=a.load'd'
 local ab=aa.New
 local ac=aa.NewRoundFrame
+local ad=aa.Tween
 
 local bdModule={}
 
@@ -14722,6 +14723,11 @@ Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
 })
+
+mapImage.ImageTransparency=1
+ad(mapImage,0.7,{
+ImageTransparency=0,
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 
 local shade=ab("Frame",{
 Name="Shade",
