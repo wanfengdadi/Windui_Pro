@@ -14709,7 +14709,7 @@ local mapImage=mapGroup:FindFirstChild("MapImage")
 
 local fadeOverlay=ab("Frame",{
 Name="Fade",
-Size=UDim2.new(0.72,0,1,0),
+Size=UDim2.new(0.62,0,1,0),
 Position=UDim2.new(0,0,0,0),
 BackgroundColor3=Color3.fromHex"#111114",
 BackgroundTransparency=0,
