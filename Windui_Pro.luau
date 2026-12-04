@@ -14670,11 +14670,32 @@ Destroyed=false,
 }
 element.Icon=element.Icon or element.Thumbnail
 
-local cardFrame=ac(radius,"Squircle",{
+local holder=ab("Frame",{
+Name="GameCardHolder",
 Size=UDim2.new(1,0,0,height),
+BackgroundTransparency=1,
+Parent=ah.Parent,
+})
+
+local shadow=ab("Frame",{
+Name="Shadow",
+Size=UDim2.new(1,0,1,0),
+Position=UDim2.new(0,0,0,2),
+BackgroundColor3=Color3.new(0,0,0),
+BackgroundTransparency=0.8,
+BorderSizePixel=0,
+ZIndex=0,
+Parent=holder,
+},{
+ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
+})
+
+local cardFrame=ac(radius,"Squircle",{
+Size=UDim2.new(1,0,1,0),
 AutomaticSize=Enum.AutomaticSize.None,
 ClipsDescendants=true,
-Parent=ah.Parent,
+ZIndex=1,
+Parent=holder,
 ThemeTag={
 ImageColor3=useNewElements and"ElementBackground"or"Text",
 ImageTransparency=useNewElements and"ElementBackgroundTransparency"or nil,
@@ -14683,9 +14704,10 @@ ImageTransparency=(not useNewElements)and 0.93 or nil,
 })
 
 task.defer(function()
-if cardFrame and cardFrame.Parent then
+if holder and holder.Parent and cardFrame then
+holder.Size=UDim2.new(1,0,0,height)
 cardFrame.AutomaticSize=Enum.AutomaticSize.None
-cardFrame.Size=UDim2.new(1,0,0,height)
+cardFrame.Size=UDim2.new(1,0,1,0)
 end
 end)
 
@@ -14876,7 +14898,7 @@ local defaultInfo=element.Info or{
 }
 buildInfo(defaultInfo)
 
-element.ElementFrame=cardFrame
+element.ElementFrame=holder
 element.UIElements.Main=cardFrame
 element.UIElements.Card=cardFrame
 element.UIElements.Title=titleLbl
@@ -14929,7 +14951,9 @@ end
 
 function element:Destroy()
 element.Destroyed=true
-if cardFrame then
+if holder then
+holder:Destroy()
+elseif cardFrame then
 cardFrame:Destroy()
 end
 end
