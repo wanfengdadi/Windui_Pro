@@ -14680,8 +14680,8 @@ Parent=ah.Parent,
 
 local shadow=ab("Frame",{
 Name="Shadow",
-Size=UDim2.new(1,0,0,16),
-Position=UDim2.new(0,0,1,-6),
+Size=UDim2.new(1,-16,0,16),
+Position=UDim2.new(0,8,1,-6),
 BackgroundColor3=Color3.new(0,0,0),
 BackgroundTransparency=0.8,
 BorderSizePixel=0,
