@@ -14570,7 +14570,7 @@ local aa=a.load'd'
 local ab=aa.New
 local ac=aa.NewRoundFrame
 
-local af={}
+local bdModule={}
 
 local function parseColorInput(input)
 if typeof(input)=="Color3"then
@@ -14629,13 +14629,12 @@ end
 return str
 end
 
-function af.New(ag,ah)
+local function build(ag,ah)
 ah=ah or{}
 local window=ah.Window
 local useNewElements=window and window.NewElements
 local config=window and window.ElementConfig
 local radius=ah.Radius or(config and config.UICorner)or 14
-local padding=ah.Padding or(config and config.UIPadding)or 12
 local height=ah.Height or 86
 
 local element={
@@ -14643,10 +14642,12 @@ __type="GameCard",
 Title=ah.Title or game.Name,
 Author=ah.Author,
 Thumbnail=ah.Thumbnail or("rbxthumb://type=GameIcon&id="..tostring(game.PlaceId).."&w=300&h=300"),
+Icon=ah.Icon,
 Info=ah.Info,
 UIElements={},
 Destroyed=false,
 }
+element.Icon=element.Icon or element.Thumbnail
 
 local cardFrame=ac(radius,"Squircle",{
 Size=UDim2.new(1,0,0,height),
@@ -14682,19 +14683,28 @@ Rotation=0,
 }),
 })
 
+local iconImage=ab("ImageLabel",{
+Name="Icon",
+Size=UDim2.new(0,56,0,56),
+Position=UDim2.new(0,14,0.5,0),
+AnchorPoint=Vector2.new(0,0.5),
+BackgroundTransparency=1,
+Image=element.Icon,
+ScaleType=Enum.ScaleType.Crop,
+ZIndex=3,
+Parent=cardFrame,
+},{
+ab("UICorner",{CornerRadius=UDim.new(0,10)}),
+})
+
 local content=ab("Frame",{
 Name="Content",
-Size=UDim2.new(1,0,1,0),
+Size=UDim2.new(1,-94,1,-16),
+Position=UDim2.new(0,80,0,8),
 BackgroundTransparency=1,
 ZIndex=3,
 Parent=cardFrame,
 },{
-ab("UIPadding",{
-PaddingTop=UDim.new(0,10),
-PaddingLeft=UDim.new(0,14),
-PaddingRight=UDim.new(0,14),
-PaddingBottom=UDim.new(0,10),
-}),
 ab("UIListLayout",{
 FillDirection="Vertical",
 VerticalAlignment="Top",
@@ -14743,7 +14753,7 @@ Parent=content,
 ab("UIListLayout",{
 FillDirection="Horizontal",
 VerticalAlignment="Center",
-Padding=UDim.new(0,10),
+Padding=UDim.new(0,6),
 SortOrder="LayoutOrder",
 }),
 })
@@ -14757,28 +14767,51 @@ Active=false,
 Parent=cardFrame,
 })
 
+local function makePill(text,color,order)
+local pill=ac(999,"Squircle",{
+Size=UDim2.new(0,0,0,16),
+AutomaticSize="X",
+BackgroundTransparency=1,
+ImageTransparency=0.9,
+ThemeTag={ImageColor3="ElementBackground"},
+LayoutOrder=order,
+Parent=metaRow,
+},{
+ab("UIPadding",{
+PaddingLeft=UDim.new(0,6),
+PaddingRight=UDim.new(0,6),
+}),
+ab("TextLabel",{
+Text=text,
+TextSize=10,
+FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
+TextColor3=color or Color3.fromHex"#8E8E93",
+TextTransparency=0.1,
+TextXAlignment=Enum.TextXAlignment.Left,
+TextYAlignment=Enum.TextYAlignment.Center,
+Size=UDim2.new(0,0,1,0),
+AutomaticSize="X",
+BackgroundTransparency=1,
+}),
+})
+return pill
+end
+
 local function buildInfo(info)
 for _,c in ipairs(metaRow:GetChildren())do
-if c:IsA("TextLabel")then
+if c~=metaRow:FindFirstChildOfClass("UIListLayout")then
+if c:IsA("GuiObject")then
 c:Destroy()
 end
 end
-for i,item in ipairs(info or{})do
+end
+local i=0
+for _,item in ipairs(info or{})do
+i=i+1
 local label=tostring(item[1]or"")
 local value=tostring(item[2]or"")
 local color=parseColorInput(item[3])or Color3.fromHex"#8E8E93"
-ab("TextLabel",{
-Text=label..": "..value,
-TextSize=10,
-FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
-TextColor3=color,
-TextTransparency=0.1,
-TextXAlignment=Enum.TextXAlignment.Left,
-AutomaticSize=Enum.AutomaticSize.XY,
-BackgroundTransparency=1,
-LayoutOrder=i,
-Parent=metaRow,
-})
+makePill(label..": "..value,color,i)
 end
 end
 
@@ -14793,6 +14826,7 @@ element.UIElements.Card=cardFrame
 element.UIElements.Title=titleLbl
 element.UIElements.Author=authorLbl
 element.UIElements.Thumbnail=mapImage
+element.UIElements.Icon=iconImage
 element.UIElements.Meta=metaRow
 
 if not element.Author then
@@ -14825,6 +14859,13 @@ mapImage.Image=url
 end
 end
 
+function element:SetIcon(url)
+element.Icon=url
+if iconImage and url then
+iconImage.Image=url
+end
+end
+
 function element:SetInfo(info)
 element.Info=info
 buildInfo(info or defaultInfo)
@@ -14840,7 +14881,22 @@ end
 return element
 end
 
-return af
+function bdModule.New(ag,ah)
+local ok,result=pcall(build,ag,ah)
+if ok and result then
+return result
+end
+warn("[WindUI GameCard] "..tostring(result))
+return{
+__type="GameCard",
+UIElements={},
+Elements={},
+Destroyed=true,
+Destroy=function()end,
+}
+end
+
+return bdModule
 end function a._()
 
 return{
