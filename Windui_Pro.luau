@@ -14681,7 +14681,9 @@ ImageTransparency=(not useNewElements)and 0.93 or nil,
 
 local mapGroup=ab("CanvasGroup",{
 Name="MapGroup",
-Size=UDim2.new(1,0,1,0),
+Size=UDim2.new(0.68,0,1,0),
+Position=UDim2.new(1,0,0,0),
+AnchorPoint=Vector2.new(1,0),
 BackgroundTransparency=1,
 ZIndex=1,
 Parent=cardFrame,
@@ -14707,45 +14709,6 @@ Rotation=0,
 })
 local mapImage=mapGroup:FindFirstChild("MapImage")
 
-local shade=ab("Frame",{
-Name="Shade",
-Size=UDim2.new(0.68,0,1,0),
-Position=UDim2.new(0,0,0,0),
-BackgroundColor3=Color3.fromHex"#0B0B10",
-BackgroundTransparency=0,
-BorderSizePixel=0,
-ZIndex=2,
-Parent=cardFrame,
-},{
-ab("UIGradient",{
-Transparency=NumberSequence.new({
-NumberSequenceKeypoint.new(0,0.02),
-NumberSequenceKeypoint.new(0.5,0.35),
-NumberSequenceKeypoint.new(0.8,0.8),
-NumberSequenceKeypoint.new(1,1),
-}),
-Rotation=0,
-}),
-})
-
-local iconGroup=ab("CanvasGroup",{
-Name="IconGroup",
-Size=UDim2.new(0,56,0,56),
-Position=UDim2.new(0,14,0.5,0),
-AnchorPoint=Vector2.new(0,0.5),
-BackgroundTransparency=1,
-ZIndex=3,
-Parent=cardFrame,
-},{
-ab("UICorner",{CornerRadius=UDim.new(0,10)}),
-ab("ImageLabel",{
-Name="IconImage",
-Size=UDim2.new(1,0,1,0),
-BackgroundTransparency=1,
-Image=element.Icon,
-ScaleType=Enum.ScaleType.Crop,
-}),
-})
 local iconImage=iconGroup:FindFirstChild("IconImage")
 
 local content=ab("Frame",{
