@@ -14749,8 +14749,10 @@ local iconImage=iconGroup:FindFirstChild("IconImage")
 
 local content=ab("Frame",{
 Name="Content",
-Size=UDim2.new(1,-94,1,-16),
-Position=UDim2.new(0,80,0,8),
+Size=UDim2.new(1,-94,0,0),
+AutomaticSize=Enum.AutomaticSize.Y,
+Position=UDim2.new(0,80,0.5,0),
+AnchorPoint=Vector2.new(0,0.5),
 BackgroundTransparency=1,
 ZIndex=3,
 Parent=cardFrame,
@@ -14871,6 +14873,8 @@ local defaultInfo=element.Info or{
 }
 buildInfo(defaultInfo)
 
+element.ElementFrame=cardFrame
+element.UIElements.Main=cardFrame
 element.UIElements.Card=cardFrame
 element.UIElements.Title=titleLbl
 element.UIElements.Author=authorLbl
