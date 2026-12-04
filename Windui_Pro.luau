@@ -14565,7 +14565,9 @@ end function a.bc()
 	end
 
 	return af
-end function a.bd()
+end
+
+function a.bd()
 local aa=a.load'd'
 local ab=aa.New
 local ac=aa.NewRoundFrame
@@ -14687,24 +14689,17 @@ cardFrame.Size=UDim2.new(1,0,0,height)
 end
 end)
 
-local mapGroup=ab("CanvasGroup",{
-Name="MapGroup",
-Size=UDim2.new(1,0,1,0),
-Position=UDim2.new(0,0,0,0),
-BackgroundTransparency=1,
-ZIndex=1,
-Parent=cardFrame,
-},{
-ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
-ab("ImageLabel",{
+local mapImage=ab("ImageLabel",{
 Name="MapImage",
 Size=UDim2.new(1,0,1,0),
 BackgroundTransparency=1,
 Image=element.Thumbnail,
 ScaleType=Enum.ScaleType.Crop,
-}),
+ZIndex=1,
+Parent=cardFrame,
+},{
+ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
 })
-local mapImage=mapGroup:FindFirstChild("MapImage")
 
 local shade=ab("Frame",{
 Name="Shade",
@@ -14714,8 +14709,9 @@ BackgroundColor3=Color3.fromHex"#0B0B10",
 BackgroundTransparency=0,
 BorderSizePixel=0,
 ZIndex=2,
-Parent=mapGroup,
+Parent=cardFrame,
 },{
+ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
 ab("UIGradient",{
 Transparency=NumberSequence.new({
 NumberSequenceKeypoint.new(0,0.02),
@@ -14727,25 +14723,19 @@ Rotation=0,
 }),
 })
 
-local iconGroup=ab("CanvasGroup",{
-Name="IconGroup",
+local iconImage=ab("ImageLabel",{
+Name="IconImage",
 Size=UDim2.new(0,56,0,56),
 Position=UDim2.new(0,14,0.5,0),
 AnchorPoint=Vector2.new(0,0.5),
 BackgroundTransparency=1,
+Image=element.Icon,
+ScaleType=Enum.ScaleType.Crop,
 ZIndex=3,
 Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,10)}),
-ab("ImageLabel",{
-Name="IconImage",
-Size=UDim2.new(1,0,1,0),
-BackgroundTransparency=1,
-Image=element.Icon,
-ScaleType=Enum.ScaleType.Crop,
-}),
 })
-local iconImage=iconGroup:FindFirstChild("IconImage")
 
 local content=ab("Frame",{
 Name="Content",
@@ -14937,20 +14927,23 @@ end
 function bdModule.New(ag,ah)
 local ok,result=pcall(build,ag,ah)
 if ok and result then
-return result
+return result.__type,result
 end
 warn("[WindUI GameCard] "..tostring(result))
-return{
+local dummy={
 __type="GameCard",
 UIElements={},
 Elements={},
 Destroyed=true,
 Destroy=function()end,
 }
+return "GameCard",dummy
 end
 
 return bdModule
-end function a._()
+end
+
+function a._()
 
 return{
 Elements={
