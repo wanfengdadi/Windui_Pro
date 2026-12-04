@@ -14680,16 +14680,15 @@ Parent=ah.Parent,
 
 local shadow=ab("Frame",{
 Name="Shadow",
-Size=UDim2.new(1,10,1,10),
-Position=UDim2.new(0.5,0,0.5,3),
-AnchorPoint=Vector2.new(0.5,0.5),
+Size=UDim2.new(1,0,0,16),
+Position=UDim2.new(0,0,1,-6),
 BackgroundColor3=Color3.new(0,0,0),
-BackgroundTransparency=0.82,
+BackgroundTransparency=0.8,
 BorderSizePixel=0,
 ZIndex=0,
 Parent=holder,
 },{
-ab("UICorner",{CornerRadius=UDim.new(0,radius+4)}),
+ab("UICorner",{CornerRadius=UDim.new(0,radius+2)}),
 })
 
 local cardFrame=ac(radius,"Squircle",{
@@ -14726,9 +14725,13 @@ ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
 })
 
 mapImage.ImageTransparency=1
-ad(mapImage,0.7,{
+task.delay(0.2,function()
+if mapImage and mapImage.Parent then
+ad(mapImage,0.9,{
 ImageTransparency=0,
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end)
 
 local shade=ab("Frame",{
 Name="Shade",
@@ -14960,21 +14963,27 @@ BackgroundTransparency=1,
 return pill
 end
 
+local pillCache={}
 local function buildInfo(info)
-for _,c in ipairs(metaRow:GetChildren())do
-if c~=metaRow:FindFirstChildOfClass("UIListLayout")then
-if c:IsA("GuiObject")then
-c:Destroy()
+local list=info or{}
+if #pillCache~=#list then
+for _,p in ipairs(pillCache)do
+if p and p.Parent then
+p:Destroy()
 end
 end
+pillCache={}
+for i=1,#list do
+pillCache[i]=makePill("",Color3.fromHex"#8E8E93",i)
 end
-local i=0
-for _,item in ipairs(info or{})do
-i=i+1
-local label=tostring(item[1]or"")
-local value=tostring(item[2]or"")
-local color=parseColorInput(item[3])or Color3.fromHex"#8E8E93"
-makePill(label..": "..value,color,i)
+end
+for i,item in ipairs(list)do
+local pill=pillCache[i]
+local txt=pill and pill:FindFirstChildOfClass("TextLabel")
+if txt then
+txt.Text=tostring(item[1]or"")..": "..tostring(item[2]or"")
+txt.TextColor3=parseColorInput(item[3])or Color3.fromHex"#8E8E93"
+end
 end
 end
 
