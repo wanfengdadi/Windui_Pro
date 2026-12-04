@@ -14679,17 +14679,21 @@ ImageTransparency=useNewElements and"ElementBackgroundTransparency"or nil,
 ImageTransparency=(not useNewElements)and 0.93 or nil,
 })
 
-local mapImage=ab("ImageLabel",{
-Name="MapImage",
+local mapGroup=ab("CanvasGroup",{
+Name="MapGroup",
 Size=UDim2.new(1,0,1,0),
-Position=UDim2.new(0,0,0,0),
 BackgroundTransparency=1,
-Image=element.Thumbnail,
-ScaleType=Enum.ScaleType.Crop,
 ZIndex=1,
 Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
+ab("ImageLabel",{
+Name="MapImage",
+Size=UDim2.new(1,0,1,0),
+BackgroundTransparency=1,
+Image=element.Thumbnail,
+ScaleType=Enum.ScaleType.Crop,
+},{
 ab("UIGradient",{
 Transparency=NumberSequence.new({
 NumberSequenceKeypoint.new(0,1),
@@ -14699,7 +14703,9 @@ NumberSequenceKeypoint.new(1,0),
 }),
 Rotation=0,
 }),
+}),
 })
+local mapImage=mapGroup:FindFirstChild("MapImage")
 
 local shade=ab("Frame",{
 Name="Shade",
@@ -14722,19 +14728,25 @@ Rotation=0,
 }),
 })
 
-local iconImage=ab("ImageLabel",{
-Name="Icon",
+local iconGroup=ab("CanvasGroup",{
+Name="IconGroup",
 Size=UDim2.new(0,56,0,56),
 Position=UDim2.new(0,14,0.5,0),
 AnchorPoint=Vector2.new(0,0.5),
 BackgroundTransparency=1,
-Image=element.Icon,
-ScaleType=Enum.ScaleType.Crop,
 ZIndex=3,
 Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,10)}),
+ab("ImageLabel",{
+Name="IconImage",
+Size=UDim2.new(1,0,1,0),
+BackgroundTransparency=1,
+Image=element.Icon,
+ScaleType=Enum.ScaleType.Crop,
+}),
 })
+local iconImage=iconGroup:FindFirstChild("IconImage")
 
 local content=ab("Frame",{
 Name="Content",
@@ -14810,9 +14822,8 @@ local function makePill(text,color,order)
 local pill=ac(999,"Squircle",{
 Size=UDim2.new(0,0,0,16),
 AutomaticSize="X",
-BackgroundTransparency=1,
-ImageTransparency=0.9,
-ThemeTag={ImageColor3="ElementBackground"},
+ImageColor3=Color3.fromHex"#FFFFFF",
+ImageTransparency=0.92,
 LayoutOrder=order,
 Parent=metaRow,
 },{
