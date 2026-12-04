@@ -14654,7 +14654,7 @@ local window=ah.Window
 local useNewElements=window and window.NewElements
 local config=window and window.ElementConfig
 local radius=ah.Radius or(config and config.UICorner)or 14
-local height=ah.Height or 86
+local height=ah.Height or 92
 
 local element={
 __type="GameCard",
@@ -14761,7 +14761,7 @@ SortOrder="LayoutOrder",
 local titleLbl=ab("TextLabel",{
 Name="Title",
 Text=element.Title or"",
-TextSize=14,
+TextSize=15,
 FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
 TextXAlignment=Enum.TextXAlignment.Left,
 TextTruncate=Enum.TextTruncate.AtEnd,
