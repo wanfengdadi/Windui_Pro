@@ -13448,16 +13448,7 @@ return af end function a.bb()
 	end
 
 	return af
-end --[[
-    整合块：FAQ(a.bc) + GameCard(a.bd) + 元素注册表(a._)
-    用法：用这一整块替换你库里对应的那一段
-        从  function a.bc()  开始
-        到  function a._() 的结尾  }end  为止
-    不要包含上一段的 return af end，也不要包含后面的 function a.aa()
-    这样文件里只会保留一份 a.bd，注册表里 GameCard=a.load'bd' 也只出现一次。
-]]
-
-function a.bc()
+end function a.bc()
 	local aa = a.load'd'
 	local ab = aa.New
 	local ac = aa.NewRoundFrame
@@ -14689,23 +14680,36 @@ ImageTransparency=useNewElements and"ElementBackgroundTransparency"or nil,
 ImageTransparency=(not useNewElements)and 0.93 or nil,
 })
 
-local mapImage=ab("ImageLabel",{
-Name="MapImage",
+task.defer(function()
+if cardFrame and cardFrame.Parent then
+cardFrame.AutomaticSize=Enum.AutomaticSize.None
+cardFrame.Size=UDim2.new(1,0,0,height)
+end
+end)
+
+local mapGroup=ab("CanvasGroup",{
+Name="MapGroup",
 Size=UDim2.new(0.68,0,1,0),
 Position=UDim2.new(1,0,0,0),
 AnchorPoint=Vector2.new(1,0),
 BackgroundTransparency=1,
-Image=element.Thumbnail,
-ScaleType=Enum.ScaleType.Crop,
 ZIndex=1,
 Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
+ab("ImageLabel",{
+Name="MapImage",
+Size=UDim2.new(1,0,1,0),
+BackgroundTransparency=1,
+Image=element.Thumbnail,
+ScaleType=Enum.ScaleType.Crop,
+}),
 })
+local mapImage=mapGroup:FindFirstChild("MapImage")
 
 local fadeOverlay=ab("Frame",{
 Name="Fade",
-Size=UDim2.new(0.62,0,1,0),
+Size=UDim2.new(0.72,0,1,0),
 Position=UDim2.new(0,0,0,0),
 BackgroundColor3=Color3.fromHex"#111114",
 BackgroundTransparency=0,
@@ -14716,8 +14720,10 @@ Parent=cardFrame,
 ab("UIGradient",{
 Transparency=NumberSequence.new({
 NumberSequenceKeypoint.new(0,0),
-NumberSequenceKeypoint.new(0.35,0.35),
-NumberSequenceKeypoint.new(0.7,0.8),
+NumberSequenceKeypoint.new(0.2,0.15),
+NumberSequenceKeypoint.new(0.4,0.35),
+NumberSequenceKeypoint.new(0.6,0.62),
+NumberSequenceKeypoint.new(0.8,0.86),
 NumberSequenceKeypoint.new(1,1),
 }),
 Rotation=0,
@@ -14737,19 +14743,25 @@ end
 end)
 end
 
-local iconImage=ab("ImageLabel",{
-Name="IconImage",
+local iconGroup=ab("CanvasGroup",{
+Name="IconGroup",
 Size=UDim2.new(0,56,0,56),
 Position=UDim2.new(0,14,0.5,0),
 AnchorPoint=Vector2.new(0,0.5),
 BackgroundTransparency=1,
-Image=element.Icon,
-ScaleType=Enum.ScaleType.Crop,
 ZIndex=3,
 Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,10)}),
+ab("ImageLabel",{
+Name="IconImage",
+Size=UDim2.new(1,0,1,0),
+BackgroundTransparency=1,
+Image=element.Icon,
+ScaleType=Enum.ScaleType.Crop,
+}),
 })
+local iconImage=iconGroup:FindFirstChild("IconImage")
 
 local content=ab("Frame",{
 Name="Content",
