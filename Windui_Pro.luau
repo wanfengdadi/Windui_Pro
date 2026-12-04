@@ -14692,16 +14692,41 @@ ZIndex=1,
 Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
+})
+
+local fadeOverlay=ab("Frame",{
+Name="Fade",
+Size=UDim2.new(0.62,0,1,0),
+Position=UDim2.new(0,0,0,0),
+BackgroundColor3=Color3.fromHex"#111114",
+BackgroundTransparency=0,
+BorderSizePixel=0,
+ZIndex=2,
+Parent=cardFrame,
+},{
 ab("UIGradient",{
 Transparency=NumberSequence.new({
-NumberSequenceKeypoint.new(0,1),
-NumberSequenceKeypoint.new(0.3,0.45),
-NumberSequenceKeypoint.new(0.65,0.06),
-NumberSequenceKeypoint.new(1,0),
+NumberSequenceKeypoint.new(0,0),
+NumberSequenceKeypoint.new(0.35,0.35),
+NumberSequenceKeypoint.new(0.7,0.8),
+NumberSequenceKeypoint.new(1,1),
 }),
 Rotation=0,
 }),
 })
+
+if fadeOverlay then
+cardFrame:GetPropertyChangedSignal("ImageColor3"):Connect(function()
+if fadeOverlay and fadeOverlay.Parent then
+fadeOverlay.BackgroundColor3=cardFrame.ImageColor3
+end
+end)
+task.defer(function()
+if fadeOverlay and fadeOverlay.Parent then
+fadeOverlay.BackgroundColor3=cardFrame.ImageColor3
+end
+end)
+end
 
 local iconImage=ab("ImageLabel",{
 Name="IconImage",
