@@ -13448,7 +13448,16 @@ return af end function a.bb()
 	end
 
 	return af
-end function a.bc()
+end --[[
+    整合块：FAQ(a.bc) + GameCard(a.bd) + 元素注册表(a._)
+    用法：用这一整块替换你库里对应的那一段
+        从  function a.bc()  开始
+        到  function a._() 的结尾  }end  为止
+    不要包含上一段的 return af end，也不要包含后面的 function a.aa()
+    这样文件里只会保留一份 a.bd，注册表里 GameCard=a.load'bd' 也只出现一次。
+]]
+
+function a.bc()
 	local aa = a.load'd'
 	local ab = aa.New
 	local ac = aa.NewRoundFrame
