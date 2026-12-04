@@ -14565,6 +14565,282 @@ end function a.bc()
 	end
 
 	return af
+end function a.bd()
+local aa=a.load'd'
+local ab=aa.New
+local ac=aa.NewRoundFrame
+
+local af={}
+
+local function parseColorInput(input)
+if typeof(input)=="Color3"then
+return input
+end
+if typeof(input)=="string"and string.sub(input,1,1)=="#"then
+local ok,c=pcall(Color3.fromHex,input)
+if ok then
+return c
+end
+end
+return nil
+end
+
+local function getPing()
+local ok,stats=pcall(function()
+return game:GetService("Stats")
+end)
+if ok and stats then
+local ok2,item=pcall(function()
+return stats.Network.ServerStatsItem["Data Ping"]
+end)
+if ok2 and item then
+local ok3,v=pcall(function()
+return item:GetValueString()
+end)
+if ok3 and type(v)=="string"and v~=""then
+return v
+end
+end
+end
+return "64 ms"
+end
+
+local function getCreator()
+local ok,name=pcall(function()
+if game.CreatorType==Enum.CreatorType.User then
+return game:GetService("Players"):GetNameFromUserIdAsync(game.CreatorId)
+end
+return game:GetService("GroupService"):GetGroupInfoAsync(game.CreatorId).Name
+end)
+if ok and type(name)=="string"and name~=""then
+return name
+end
+return "Unknown"
+end
+
+local function formatDate(str)
+if type(str)~="string"then
+return str
+end
+local m,d,y=str:match("^(%d+)/(%d+)/(%d+)$")
+if m and d and y then
+return m.."/"..d.."/"..string.sub(y,-2)
+end
+return str
+end
+
+function af.New(ag,ah)
+ah=ah or{}
+local window=ah.Window
+local useNewElements=window and window.NewElements
+local config=window and window.ElementConfig
+local radius=ah.Radius or(config and config.UICorner)or 14
+local padding=ah.Padding or(config and config.UIPadding)or 12
+local height=ah.Height or 86
+
+local element={
+__type="GameCard",
+Title=ah.Title or game.Name,
+Author=ah.Author,
+Thumbnail=ah.Thumbnail or("rbxthumb://type=GameIcon&id="..tostring(game.PlaceId).."&w=300&h=300"),
+Info=ah.Info,
+UIElements={},
+Destroyed=false,
+}
+
+local cardFrame=ac(radius,"Squircle",{
+Size=UDim2.new(1,0,0,height),
+ClipsDescendants=true,
+Parent=ah.Parent,
+ThemeTag={
+ImageColor3=useNewElements and"ElementBackground"or"Text",
+ImageTransparency=useNewElements and"ElementBackgroundTransparency"or nil,
+},
+ImageTransparency=(not useNewElements)and 0.93 or nil,
+})
+
+local mapImage=ab("ImageLabel",{
+Name="MapImage",
+Size=UDim2.new(0.7,0,1,0),
+Position=UDim2.new(1,0,0,0),
+AnchorPoint=Vector2.new(1,0),
+BackgroundTransparency=1,
+Image=element.Thumbnail,
+ScaleType=Enum.ScaleType.Crop,
+ZIndex=1,
+Parent=cardFrame,
+},{
+ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
+ab("UIGradient",{
+Transparency=NumberSequence.new({
+NumberSequenceKeypoint.new(0,1),
+NumberSequenceKeypoint.new(0.3,0.45),
+NumberSequenceKeypoint.new(0.65,0.06),
+NumberSequenceKeypoint.new(1,0),
+}),
+Rotation=0,
+}),
+})
+
+local content=ab("Frame",{
+Name="Content",
+Size=UDim2.new(1,0,1,0),
+BackgroundTransparency=1,
+ZIndex=3,
+Parent=cardFrame,
+},{
+ab("UIPadding",{
+PaddingTop=UDim.new(0,10),
+PaddingLeft=UDim.new(0,14),
+PaddingRight=UDim.new(0,14),
+PaddingBottom=UDim.new(0,10),
+}),
+ab("UIListLayout",{
+FillDirection="Vertical",
+VerticalAlignment="Top",
+Padding=UDim.new(0,3),
+SortOrder="LayoutOrder",
+}),
+})
+
+local titleLbl=ab("TextLabel",{
+Name="Title",
+Text=element.Title or"",
+TextSize=14,
+FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
+TextXAlignment=Enum.TextXAlignment.Left,
+TextTruncate=Enum.TextTruncate.AtEnd,
+TextWrapped=false,
+Size=UDim2.new(1,0,0,18),
+BackgroundTransparency=1,
+ThemeTag={TextColor3="ElementTitle"},
+LayoutOrder=1,
+Parent=content,
+})
+
+local authorLbl=ab("TextLabel",{
+Name="Author",
+Text=element.Author and("By "..tostring(element.Author))or"By ...",
+TextSize=11,
+FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
+TextColor3=Color3.fromHex"#8E8E93",
+TextTransparency=0.15,
+TextXAlignment=Enum.TextXAlignment.Left,
+Size=UDim2.new(1,0,0,14),
+BackgroundTransparency=1,
+LayoutOrder=2,
+Parent=content,
+})
+
+local metaRow=ab("Frame",{
+Name="Meta",
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=3,
+Parent=content,
+},{
+ab("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Center",
+Padding=UDim.new(0,10),
+SortOrder="LayoutOrder",
+}),
+})
+
+local outline=ac(radius,"SquircleOutline",{
+Size=UDim2.new(1,0,1,0),
+ImageTransparency=0.9,
+ThemeTag={ImageColor3="Outline"},
+ZIndex=4,
+Active=false,
+Parent=cardFrame,
+})
+
+local function buildInfo(info)
+for _,c in ipairs(metaRow:GetChildren())do
+if c:IsA("TextLabel")then
+c:Destroy()
+end
+end
+for i,item in ipairs(info or{})do
+local label=tostring(item[1]or"")
+local value=tostring(item[2]or"")
+local color=parseColorInput(item[3])or Color3.fromHex"#8E8E93"
+ab("TextLabel",{
+Text=label..": "..value,
+TextSize=10,
+FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
+TextColor3=color,
+TextTransparency=0.1,
+TextXAlignment=Enum.TextXAlignment.Left,
+AutomaticSize=Enum.AutomaticSize.XY,
+BackgroundTransparency=1,
+LayoutOrder=i,
+Parent=metaRow,
+})
+end
+end
+
+local defaultInfo=element.Info or{
+{"ID",tostring(game.PlaceId)},
+{"MS",formatDate(game.Created)},
+{"Ping",getPing(),"#5CE07A"},
+}
+buildInfo(defaultInfo)
+
+element.UIElements.Card=cardFrame
+element.UIElements.Title=titleLbl
+element.UIElements.Author=authorLbl
+element.UIElements.Thumbnail=mapImage
+element.UIElements.Meta=metaRow
+
+if not element.Author then
+task.spawn(function()
+local name=getCreator()
+if not element.Destroyed and authorLbl and authorLbl.Parent then
+authorLbl.Text="By "..name
+end
+end)
+end
+
+function element:SetTitle(text)
+element.Title=tostring(text or"")
+if titleLbl then
+titleLbl.Text=element.Title
+end
+end
+
+function element:SetAuthor(text)
+element.Author=text and tostring(text)or nil
+if authorLbl then
+authorLbl.Text=element.Author and("By "..element.Author)or"By ..."
+end
+end
+
+function element:SetThumbnail(url)
+element.Thumbnail=url
+if mapImage and url then
+mapImage.Image=url
+end
+end
+
+function element:SetInfo(info)
+element.Info=info
+buildInfo(info or defaultInfo)
+end
+
+function element:Destroy()
+element.Destroyed=true
+if cardFrame then
+cardFrame:Destroy()
+end
+end
+
+return element
+end
+
+return af
 end function a._()
 
 return{
@@ -14590,6 +14866,7 @@ Viewport=a.load'Z',
 Card=a.load'ba',
 Tabbox=a.load'bb',
 FAQ=a.load'bc',
+GameCard=a.load'bd',
 },
 Load=function(aa,af,ai,ak,al,am,an,ao,ap)
 for aq,ar in next,ai do
