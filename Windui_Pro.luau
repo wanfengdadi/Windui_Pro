@@ -14680,23 +14680,18 @@ ImageTransparency=useNewElements and"ElementBackgroundTransparency"or nil,
 ImageTransparency=(not useNewElements)and 0.93 or nil,
 })
 
-local mapGroup=ab("CanvasGroup",{
-Name="MapGroup",
+local mapImage=ab("ImageLabel",{
+Name="MapImage",
 Size=UDim2.new(0.68,0,1,0),
 Position=UDim2.new(1,0,0,0),
 AnchorPoint=Vector2.new(1,0),
 BackgroundTransparency=1,
+Image=element.Thumbnail,
+ScaleType=Enum.ScaleType.Crop,
 ZIndex=1,
 Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
-ab("ImageLabel",{
-Name="MapImage",
-Size=UDim2.new(1,0,1,0),
-BackgroundTransparency=1,
-Image=element.Thumbnail,
-ScaleType=Enum.ScaleType.Crop,
-},{
 ab("UIGradient",{
 Transparency=NumberSequence.new({
 NumberSequenceKeypoint.new(0,1),
@@ -14706,11 +14701,21 @@ NumberSequenceKeypoint.new(1,0),
 }),
 Rotation=0,
 }),
-}),
 })
-local mapImage=mapGroup:FindFirstChild("MapImage")
 
-local iconImage=iconGroup:FindFirstChild("IconImage")
+local iconImage=ab("ImageLabel",{
+Name="IconImage",
+Size=UDim2.new(0,56,0,56),
+Position=UDim2.new(0,14,0.5,0),
+AnchorPoint=Vector2.new(0,0.5),
+BackgroundTransparency=1,
+Image=element.Icon,
+ScaleType=Enum.ScaleType.Crop,
+ZIndex=3,
+Parent=cardFrame,
+},{
+ab("UICorner",{CornerRadius=UDim.new(0,10)}),
+})
 
 local content=ab("Frame",{
 Name="Content",
