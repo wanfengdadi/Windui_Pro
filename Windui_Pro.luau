@@ -14725,6 +14725,12 @@ ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
 })
 
 mapImage.ImageTransparency=1
+local mapShown=false
+local function showMapOnce()
+if mapShown then
+return
+end
+mapShown=true
 task.delay(0.2,function()
 if mapImage and mapImage.Parent then
 ad(mapImage,0.9,{
@@ -14732,6 +14738,21 @@ ImageTransparency=0,
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end
 end)
+end
+local cardPage=ah.Parent
+if cardPage and cardPage:IsA("GuiObject")then
+if cardPage.Visible then
+showMapOnce()
+else
+cardPage:GetPropertyChangedSignal("Visible"):Connect(function()
+if cardPage.Visible then
+showMapOnce()
+end
+end)
+end
+else
+showMapOnce()
+end
 
 local shade=ab("Frame",{
 Name="Shade",
@@ -14908,6 +14929,33 @@ Active=false,
 Parent=cardFrame,
 })
 
+local uis=game:GetService("UserInputService")
+local metaDrag=nil
+local function metaDragBegin(input)
+if input.UserInputType==Enum.UserInputType.MouseButton1 then
+metaDrag={x=input.Position.X,canvas=metaScroll.CanvasPosition.X}
+end
+end
+local function metaDragMove(input)
+if not metaDrag then
+return
+end
+if input.UserInputType==Enum.UserInputType.MouseMovement then
+local delta=input.Position.X-metaDrag.x
+local max=math.max(metaScroll.AbsoluteCanvasSize.X-metaScroll.AbsoluteWindowSize.X,0)
+metaScroll.CanvasPosition=Vector2.new(math.clamp(metaDrag.canvas-delta,0,max),0)
+end
+end
+local function metaDragEnd(input)
+if input.UserInputType==Enum.UserInputType.MouseButton1 then
+metaDrag=nil
+end
+end
+metaScroll.InputBegan:Connect(metaDragBegin)
+metaRow.InputBegan:Connect(metaDragBegin)
+uis.InputChanged:Connect(metaDragMove)
+uis.InputEnded:Connect(metaDragEnd)
+
 local function makePill(text,color,order)
 local pill=ac(999,"Squircle",{
 Size=UDim2.new(0,0,0,16),
@@ -14934,6 +14982,7 @@ AutomaticSize="X",
 BackgroundTransparency=1,
 }),
 })
+pill.InputBegan:Connect(metaDragBegin)
 return pill
 end
 
