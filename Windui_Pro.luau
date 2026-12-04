@@ -14598,6 +14598,10 @@ local ok3,v=pcall(function()
 return item:GetValueString()
 end)
 if ok3 and type(v)=="string"and v~=""then
+local num=tostring(v):match("^([%d%.]+)")
+if num then
+return num.." ms"
+end
 return v
 end
 end
@@ -14613,9 +14617,24 @@ end
 return game:GetService("GroupService"):GetGroupInfoAsync(game.CreatorId).Name
 end)
 if ok and type(name)=="string"and name~=""then
+local low=string.lower(name)
+if string.find(low,"place id",1,true)or string.sub(low,1,3)=="by "then
+return "Unknown"
+end
 return name
 end
 return "Unknown"
+end
+
+local function authorText(a)
+if a==nil or a==""then
+return "By ..."
+end
+local t=tostring(a)
+if string.sub(string.lower(t),1,3)=="by "then
+return t
+end
+return "By "..t
 end
 
 local function formatDate(str)
@@ -14662,9 +14681,8 @@ ImageTransparency=(not useNewElements)and 0.93 or nil,
 
 local mapImage=ab("ImageLabel",{
 Name="MapImage",
-Size=UDim2.new(0.7,0,1,0),
-Position=UDim2.new(1,0,0,0),
-AnchorPoint=Vector2.new(1,0),
+Size=UDim2.new(1,0,1,0),
+Position=UDim2.new(0,0,0,0),
 BackgroundTransparency=1,
 Image=element.Thumbnail,
 ScaleType=Enum.ScaleType.Crop,
@@ -14678,6 +14696,27 @@ NumberSequenceKeypoint.new(0,1),
 NumberSequenceKeypoint.new(0.3,0.45),
 NumberSequenceKeypoint.new(0.65,0.06),
 NumberSequenceKeypoint.new(1,0),
+}),
+Rotation=0,
+}),
+})
+
+local shade=ab("Frame",{
+Name="Shade",
+Size=UDim2.new(0.68,0,1,0),
+Position=UDim2.new(0,0,0,0),
+BackgroundColor3=Color3.fromHex"#0B0B10",
+BackgroundTransparency=0,
+BorderSizePixel=0,
+ZIndex=2,
+Parent=cardFrame,
+},{
+ab("UIGradient",{
+Transparency=NumberSequence.new({
+NumberSequenceKeypoint.new(0,0.02),
+NumberSequenceKeypoint.new(0.5,0.35),
+NumberSequenceKeypoint.new(0.8,0.8),
+NumberSequenceKeypoint.new(1,1),
 }),
 Rotation=0,
 }),
@@ -14730,7 +14769,7 @@ Parent=content,
 
 local authorLbl=ab("TextLabel",{
 Name="Author",
-Text=element.Author and("By "..tostring(element.Author))or"By ...",
+Text=authorText(element.Author),
 TextSize=11,
 FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
 TextColor3=Color3.fromHex"#8E8E93",
@@ -14833,7 +14872,7 @@ if not element.Author then
 task.spawn(function()
 local name=getCreator()
 if not element.Destroyed and authorLbl and authorLbl.Parent then
-authorLbl.Text="By "..name
+authorLbl.Text=authorText(name)
 end
 end)
 end
@@ -14848,7 +14887,7 @@ end
 function element:SetAuthor(text)
 element.Author=text and tostring(text)or nil
 if authorLbl then
-authorLbl.Text=element.Author and("By "..element.Author)or"By ..."
+authorLbl.Text=authorText(element.Author)
 end
 end
 
