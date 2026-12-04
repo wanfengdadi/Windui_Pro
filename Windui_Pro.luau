@@ -14806,9 +14806,17 @@ LayoutOrder=2,
 Parent=content,
 })
 
+local metaWrap=ab("Frame",{
+Name="MetaWrap",
+Size=UDim2.new(1,0,0,18),
+BackgroundTransparency=1,
+LayoutOrder=3,
+Parent=content,
+})
+
 local metaScroll=ab("ScrollingFrame",{
 Name="MetaScroll",
-Size=UDim2.new(1,0,0,18),
+Size=UDim2.new(1,0,1,0),
 BackgroundTransparency=1,
 BorderSizePixel=0,
 ScrollBarThickness=0,
@@ -14817,9 +14825,58 @@ CanvasSize=UDim2.new(0,0,0,0),
 AutomaticCanvasSize=Enum.AutomaticSize.X,
 ClipsDescendants=true,
 ScrollingEnabled=true,
-LayoutOrder=3,
-Parent=content,
+Parent=metaWrap,
 })
+
+local leftFade=ab("Frame",{
+Name="FadeLeft",
+Size=UDim2.new(0,14,1,0),
+Position=UDim2.new(0,0,0,0),
+BackgroundColor3=Color3.fromHex"#0B0B10",
+BackgroundTransparency=0,
+BorderSizePixel=0,
+ZIndex=4,
+Active=false,
+Parent=metaWrap,
+},{
+ab("UIGradient",{
+Transparency=NumberSequence.new({
+NumberSequenceKeypoint.new(0,0.05),
+NumberSequenceKeypoint.new(1,1),
+}),
+Rotation=0,
+}),
+})
+
+local rightFade=ab("Frame",{
+Name="FadeRight",
+Size=UDim2.new(0,14,1,0),
+Position=UDim2.new(1,-14,0,0),
+BackgroundColor3=Color3.fromHex"#0B0B10",
+BackgroundTransparency=0,
+BorderSizePixel=0,
+ZIndex=4,
+Active=false,
+Parent=metaWrap,
+},{
+ab("UIGradient",{
+Transparency=NumberSequence.new({
+NumberSequenceKeypoint.new(0,1),
+NumberSequenceKeypoint.new(1,0.05),
+}),
+Rotation=0,
+}),
+})
+
+if leftFade and cardFrame then
+local function syncFadeColor()
+local c=cardFrame.ImageColor3
+leftFade.BackgroundColor3=c
+rightFade.BackgroundColor3=c
+end
+cardFrame:GetPropertyChangedSignal("ImageColor3"):Connect(syncFadeColor)
+task.defer(syncFadeColor)
+end
 local metaRow=ab("Frame",{
 Name="Meta",
 Size=UDim2.new(0,0,1,0),
