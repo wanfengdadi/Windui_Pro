@@ -13474,7 +13474,7 @@ end function a.bc()
 			Opened = ah.Opened or false,
 			Popped = false,
 			DragMode = false,
-			Draggable = ah.Draggable == true,
+			Draggable = ah.Draggable ~= false,
 			Destroyed = false,
 			PopupIcon = ah.PopupIcon or "expand",
 			PopupWidth = ah.PopupWidth,
@@ -14271,10 +14271,13 @@ end function a.bc()
 			if t then
 				return t.Value == true
 			end
-			return faq.Draggable == true
+			return faq.Draggable ~= false
 		end
 
 		local function canStartHeaderDrag()
+			if faq.Popped then
+				return true
+			end
 			return isDragAllowed()
 		end
 
