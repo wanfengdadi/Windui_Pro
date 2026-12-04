@@ -14670,6 +14670,7 @@ element.Icon=element.Icon or element.Thumbnail
 
 local cardFrame=ac(radius,"Squircle",{
 Size=UDim2.new(1,0,0,height),
+AutomaticSize=Enum.AutomaticSize.None,
 ClipsDescendants=true,
 Parent=ah.Parent,
 ThemeTag={
