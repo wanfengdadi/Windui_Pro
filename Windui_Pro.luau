@@ -15001,6 +15001,10 @@ BackgroundTransparency=1,
 }),
 })
 pill.InputBegan:Connect(metaDragBegin)
+local pillText=pill:FindFirstChildOfClass("TextLabel")
+if pillText then
+pillText.InputBegan:Connect(metaDragBegin)
+end
 return pill
 end
 
