@@ -14686,6 +14686,7 @@ BackgroundColor3=Color3.new(0,0,0),
 BackgroundTransparency=0.8,
 BorderSizePixel=0,
 ZIndex=0,
+Visible=false,
 Parent=holder,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,radius+2)}),
@@ -14731,11 +14732,7 @@ if mapShown then
 return
 end
 mapShown=true
-task.spawn(function()
-pcall(function()
-game:GetService("ContentProvider"):PreloadAsync({mapImage})
-end)
-task.wait(0.15)
+task.delay(0.2,function()
 if mapImage and mapImage.Parent then
 ad(mapImage,0.9,{
 ImageTransparency=0,
@@ -14744,36 +14741,18 @@ end
 end)
 end
 local cardPage=ah.Parent
-local function queueMap()
-if mapShown then
-return
-end
-if cardPage and cardPage:IsA("GuiObject")and not cardPage.Visible then
-return
-end
-showMapOnce()
-end
-local tabBtn=ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.Button
-if tabBtn then
-if tabBtn.MouseButton1Click then
-tabBtn.MouseButton1Click:Connect(function()
-task.defer(queueMap)
-end)
-end
-tabBtn.InputBegan:Connect(function(input)
-if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-task.defer(queueMap)
-end
-end)
-end
 if cardPage and cardPage:IsA("GuiObject")then
+if cardPage.Visible then
+showMapOnce()
+else
 cardPage:GetPropertyChangedSignal("Visible"):Connect(function()
 if cardPage.Visible then
-queueMap()
+showMapOnce()
 end
 end)
+end
 else
-queueMap()
+showMapOnce()
 end
 
 local shade=ab("Frame",{
@@ -14796,20 +14775,6 @@ NumberSequenceKeypoint.new(1,1),
 }),
 Rotation=0,
 }),
-})
-
-local iconShadow=ab("Frame",{
-Name="IconShadow",
-Size=UDim2.new(0,56,0,56),
-Position=UDim2.new(0,14,0.5,2),
-AnchorPoint=Vector2.new(0,0.5),
-BackgroundColor3=Color3.new(0,0,0),
-BackgroundTransparency=0.75,
-BorderSizePixel=0,
-ZIndex=2,
-Parent=cardFrame,
-},{
-ab("UICorner",{CornerRadius=UDim.new(0,12)}),
 })
 
 local iconImage=ab("ImageLabel",{
@@ -14995,7 +14960,7 @@ uis.InputEnded:Connect(metaDragEnd)
 local function makePill(text,color,order)
 local pill=ac(999,"Squircle",{
 Size=UDim2.new(0,0,0,16),
-ClipsDescendants=true,
+AutomaticSize="X",
 ImageColor3=Color3.fromHex"#FFFFFF",
 ImageTransparency=0.92,
 LayoutOrder=order,
@@ -15019,43 +14984,7 @@ BackgroundTransparency=1,
 }),
 })
 pill.InputBegan:Connect(metaDragBegin)
-local pillText=pill:FindFirstChildOfClass("TextLabel")
-if pillText then
-pillText.InputBegan:Connect(metaDragBegin)
-end
 return pill
-end
-
-local function cardScale()
-local win=ah.Window and ah.Window.UIElements and ah.Window.UIElements.Main
-if win then
-local sc=win:FindFirstChildOfClass("UIScale")
-if sc and sc.Scale and sc.Scale>0 then
-return sc.Scale
-end
-end
-return 1
-end
-
-local function sizePill(pill)
-if not pill then
-return
-end
-local txt=pill:FindFirstChildOfClass("TextLabel")
-if not txt then
-return
-end
-task.defer(function()
-if not(pill.Parent and txt.Parent)then
-return
-end
-local sc=cardScale()
-local measured=txt.AbsoluteSize.X/sc
-local w=math.max(math.ceil(txt.TextBounds.X),math.ceil(measured))+14
-ad(pill,0.2,{
-Size=UDim2.new(0,w,0,16),
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-end)
 end
 
 local pillCache={}
@@ -15078,7 +15007,6 @@ local txt=pill and pill:FindFirstChildOfClass("TextLabel")
 if txt then
 txt.Text=tostring(item[1]or"")..": "..tostring(item[2]or"")
 txt.TextColor3=parseColorInput(item[3])or Color3.fromHex"#8E8E93"
-sizePill(pill)
 end
 end
 end
