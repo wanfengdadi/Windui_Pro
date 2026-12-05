@@ -15008,6 +15008,17 @@ end
 return pill
 end
 
+local function cardScale()
+local win=ah.Window and ah.Window.UIElements and ah.Window.UIElements.Main
+if win then
+local sc=win:FindFirstChildOfClass("UIScale")
+if sc and sc.Scale and sc.Scale>0 then
+return sc.Scale
+end
+end
+return 1
+end
+
 local function sizePill(pill)
 if not pill then
 return
@@ -15016,10 +15027,17 @@ local txt=pill:FindFirstChildOfClass("TextLabel")
 if not txt then
 return
 end
-local w=math.ceil(txt.TextBounds.X)+14
+task.defer(function()
+if not(pill.Parent and txt.Parent)then
+return
+end
+local sc=cardScale()
+local measured=txt.AbsoluteSize.X/sc
+local w=math.max(math.ceil(txt.TextBounds.X),math.ceil(measured))+14
 ad(pill,0.2,{
 Size=UDim2.new(0,w,0,16),
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end)
 end
 
 local pillCache={}
