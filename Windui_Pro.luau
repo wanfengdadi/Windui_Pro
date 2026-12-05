@@ -14744,18 +14744,36 @@ end
 end)
 end
 local cardPage=ah.Parent
-if cardPage and cardPage:IsA("GuiObject")then
-if cardPage.Visible then
+local function queueMap()
+if mapShown then
+return
+end
+if cardPage and cardPage:IsA("GuiObject")and not cardPage.Visible then
+return
+end
 showMapOnce()
-else
-cardPage:GetPropertyChangedSignal("Visible"):Connect(function()
-if cardPage.Visible then
-showMapOnce()
+end
+local tabBtn=ah.Tab and ah.Tab.UIElements and ah.Tab.UIElements.Button
+if tabBtn then
+if tabBtn.MouseButton1Click then
+tabBtn.MouseButton1Click:Connect(function()
+task.defer(queueMap)
+end)
+end
+tabBtn.InputBegan:Connect(function(input)
+if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+task.defer(queueMap)
 end
 end)
 end
+if cardPage and cardPage:IsA("GuiObject")then
+cardPage:GetPropertyChangedSignal("Visible"):Connect(function()
+if cardPage.Visible then
+queueMap()
+end
+end)
 else
-showMapOnce()
+queueMap()
 end
 
 local shade=ab("Frame",{
