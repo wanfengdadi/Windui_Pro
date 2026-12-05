@@ -14731,7 +14731,11 @@ if mapShown then
 return
 end
 mapShown=true
-task.delay(0.2,function()
+task.spawn(function()
+pcall(function()
+game:GetService("ContentProvider"):PreloadAsync({mapImage})
+end)
+task.wait(0.15)
 if mapImage and mapImage.Parent then
 ad(mapImage,0.9,{
 ImageTransparency=0,
@@ -14774,6 +14778,20 @@ NumberSequenceKeypoint.new(1,1),
 }),
 Rotation=0,
 }),
+})
+
+local iconShadow=ab("Frame",{
+Name="IconShadow",
+Size=UDim2.new(0,56,0,56),
+Position=UDim2.new(0,14,0.5,2),
+AnchorPoint=Vector2.new(0,0.5),
+BackgroundColor3=Color3.new(0,0,0),
+BackgroundTransparency=0.75,
+BorderSizePixel=0,
+ZIndex=2,
+Parent=cardFrame,
+},{
+ab("UICorner",{CornerRadius=UDim.new(0,12)}),
 })
 
 local iconImage=ab("ImageLabel",{
@@ -14959,7 +14977,7 @@ uis.InputEnded:Connect(metaDragEnd)
 local function makePill(text,color,order)
 local pill=ac(999,"Squircle",{
 Size=UDim2.new(0,0,0,16),
-AutomaticSize="X",
+ClipsDescendants=true,
 ImageColor3=Color3.fromHex"#FFFFFF",
 ImageTransparency=0.92,
 LayoutOrder=order,
@@ -14986,6 +15004,20 @@ pill.InputBegan:Connect(metaDragBegin)
 return pill
 end
 
+local function sizePill(pill)
+if not pill then
+return
+end
+local txt=pill:FindFirstChildOfClass("TextLabel")
+if not txt then
+return
+end
+local w=math.ceil(txt.TextBounds.X)+14
+ad(pill,0.2,{
+Size=UDim2.new(0,w,0,16),
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+
 local pillCache={}
 local function buildInfo(info)
 local list=info or{}
@@ -15006,6 +15038,7 @@ local txt=pill and pill:FindFirstChildOfClass("TextLabel")
 if txt then
 txt.Text=tostring(item[1]or"")..": "..tostring(item[2]or"")
 txt.TextColor3=parseColorInput(item[3])or Color3.fromHex"#8E8E93"
+sizePill(pill)
 end
 end
 end
