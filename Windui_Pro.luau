@@ -14772,15 +14772,17 @@ local function resolveThumb(record)
 if not record then
 return""
 end
-local id=tonumber(record.PlaceId)
-if id and id>0 then
-return"rbxthumb://type=GameIcon&id="..string.format("%.0f",id).."&w=420&h=420"
-end
 if record.ImageFile~=""and type(getcustomasset)=="function"then
+if type(isfile)~="function"or isfile(record.ImageFile)then
 local ok,asset=pcall(getcustomasset,record.ImageFile)
 if ok and type(asset)=="string"and asset~=""then
 return asset
 end
+end
+end
+local id=tonumber(record.PlaceId)
+if id and id>0 then
+return"rbxthumb://type=GameIcon&id="..string.format("%.0f",id).."&w=420&h=420"
 end
 return record.Thumbnail
 end
@@ -14917,6 +14919,14 @@ ZIndex=1,
 Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,radius)}),
+ab("UIGradient",{
+Transparency=NumberSequence.new({
+NumberSequenceKeypoint.new(0,0.92),
+NumberSequenceKeypoint.new(0.42,0.18),
+NumberSequenceKeypoint.new(1,0),
+}),
+Rotation=0,
+}),
 })
 
 mapImage.ImageTransparency=1
@@ -15202,22 +15212,30 @@ end
 return w
 end
 
+local function textWidth(lbl,text)
+if lbl and lbl.Text==text and lbl.TextBounds.X>0 then
+return lbl.TextBounds.X
+end
+return measurePillText(text)
+end
+
 local function setPillWidth(pill,lbl,text,animate)
 if not pill or not lbl then
 return
 end
-local startW=math.ceil(measurePillText(lbl.Text)+14)
-local targetW=math.ceil(measurePillText(text)+14)
+local pad=13
+local startW=math.floor(textWidth(lbl,lbl.Text)+pad+0.5)
+pill.AutomaticSize=Enum.AutomaticSize.None
+lbl.AutomaticSize=Enum.AutomaticSize.None
+lbl.Size=UDim2.fromScale(1,1)
+lbl.Text=text
+local targetW=math.floor(textWidth(lbl,text)+pad+0.5)
 if targetW<24 then
 targetW=24
 elseif targetW>240 then
 targetW=240
 end
-pill.AutomaticSize=Enum.AutomaticSize.None
-lbl.AutomaticSize=Enum.AutomaticSize.None
-lbl.Size=UDim2.fromScale(1,1)
-lbl.Text=text
-if animate and startW>14 and math.abs(targetW-startW)>1 then
+if animate and startW>24 and math.abs(targetW-startW)>1 then
 if startW>240 then
 startW=240
 end
@@ -15228,6 +15246,21 @@ Size=UDim2.new(0,targetW,0,16),
 else
 pill.Size=UDim2.new(0,targetW,0,16)
 end
+task.delay(0.36,function()
+if pill.Parent and lbl.Parent and lbl.Text==text and lbl.TextBounds.X>0 then
+local exact=math.floor(lbl.TextBounds.X+pad+0.5)
+if exact<24 then
+exact=24
+elseif exact>240 then
+exact=240
+end
+if math.abs(exact-targetW)>2 then
+ad(pill,0.12,{
+Size=UDim2.new(0,exact,0,16),
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+end
+end
+end)
 end
 
 local function buildInfo(info)
