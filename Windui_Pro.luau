@@ -14655,6 +14655,7 @@ local STORE_FILE="EICKP_SCRIPT.json"
 local IMAGE_FILE="EICKP_SCRIPT.png"
 
 local http=game:GetService("HttpService")
+local ContentProvider=game:GetService("ContentProvider")
 
 local function hasFileApi()
 return type(isfile)=="function"and type(readfile)=="function"and type(writefile)=="function"
@@ -14954,17 +14955,24 @@ Rotation=0,
 })
 
 mapImage.ImageTransparency=1
+
+task.spawn(function()
+pcall(function()
+ContentProvider:PreloadAsync({mapImage})
+end)
+end)
+
 local mapShown=false
 local function showMapOnce()
 if mapShown then
 return
 end
 mapShown=true
-task.delay(0.2,function()
+task.spawn(function()
 if mapImage and mapImage.Parent then
-ad(mapImage,0.9,{
+ad(mapImage,0.35,{
 ImageTransparency=0,
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
 end
 end)
 end
@@ -15018,6 +15026,12 @@ Parent=cardFrame,
 },{
 ab("UICorner",{CornerRadius=UDim.new(0,10)}),
 })
+
+task.spawn(function()
+pcall(function()
+ContentProvider:PreloadAsync({iconImage})
+end)
+end)
 
 local content=ab("Frame",{
 Name="Content",
