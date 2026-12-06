@@ -14651,6 +14651,74 @@ end
 return str
 end
 
+local STORE_FOLDER="EICKP_Workplace"
+local STORE_FILE=STORE_FOLDER.."/last_server.txt"
+
+local function sanitizeLine(v)
+return (tostring(v or""):gsub("[\r\n]+"," "))
+end
+
+local function hasFileApi()
+return type(isfile)=="function"and type(readfile)=="function"and type(writefile)=="function"
+end
+
+local function readLastServer()
+if not hasFileApi()then
+return nil
+end
+local ok,raw=pcall(readfile,STORE_FILE)
+if not ok or type(raw)~="string"or raw==""then
+return nil
+end
+local lines={}
+for line in string.gmatch(raw.."\n","([^\n]*)\n")do
+lines[#lines+1]=line
+end
+local placeId=tonumber(lines[1])
+if not placeId then
+return nil
+end
+return{
+PlaceId=placeId,
+Name=lines[2]or"",
+Author=lines[3]or"",
+Created=lines[4]or"",
+}
+end
+
+local function writeLastServer(data)
+if not hasFileApi()then
+return
+end
+pcall(function()
+if type(isfolder)=="function"and not isfolder(STORE_FOLDER)then
+makefolder(STORE_FOLDER)
+end
+writefile(STORE_FILE,table.concat({
+tostring(data.PlaceId),
+sanitizeLine(data.Name),
+sanitizeLine(data.Author),
+sanitizeLine(data.Created),
+},"\n"))
+end)
+end
+
+local lastServer=readLastServer()
+
+task.spawn(function()
+local author="Unknown"
+local ok,res=pcall(getCreator)
+if ok and type(res)=="string"and res~=""then
+author=res
+end
+writeLastServer({
+PlaceId=game.PlaceId,
+Name=game.Name,
+Author=author,
+Created=game.Created,
+})
+end)
+
 local function build(ag,ah)
 ah=ah or{}
 local window=ah.Window
@@ -15016,7 +15084,195 @@ local defaultInfo=element.Info or{
 {"MS",formatDate(game.Created)},
 {"Ping",getPing(),"#5CE07A"},
 }
-buildInfo(defaultInfo)
+local infoList=defaultInfo
+buildInfo(infoList)
+
+local SERVER_PILL_KEYS={MS=true,Ping=true,FPS=true}
+local showingPrev=false
+local switching=false
+local currentView=nil
+
+local function pillLabelAt(index)
+local pill=pillCache[index]
+return pill and pill:FindFirstChildOfClass("TextLabel")
+end
+
+local function fadePill(index,visible)
+local pill=pillCache[index]
+if not pill then
+return
+end
+local lbl=pillLabelAt(index)
+if visible then
+pill.Visible=true
+end
+ad(pill,0.18,{
+ImageTransparency=visible and 0.92 or 1,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+if lbl then
+ad(lbl,0.18,{
+TextTransparency=visible and 0.1 or 1,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+end
+if not visible then
+task.delay(0.2,function()
+if pill and pill.Parent then
+pill.Visible=false
+end
+end)
+end
+end
+
+local function setServerPills(visible)
+for i,item in ipairs(infoList)do
+if SERVER_PILL_KEYS[tostring(item[1])]then
+fadePill(i,visible)
+end
+end
+end
+
+local function setPillText(index,text)
+local lbl=pillLabelAt(index)
+if lbl then
+lbl.Text=text
+end
+end
+
+local function restorePillTexts()
+for i,item in ipairs(infoList)do
+setPillText(i,tostring(item[1]or"")..": "..tostring(item[2]or""))
+end
+end
+
+local function setIdPill(value)
+for i,item in ipairs(infoList)do
+if tostring(item[1])=="ID"then
+setPillText(i,"ID: "..tostring(value))
+end
+end
+end
+
+local toggleBtn=ac(999,"Squircle",{
+Name="ServerToggle",
+Size=UDim2.new(0,48,0,22),
+AnchorPoint=Vector2.new(1,0.5),
+Position=UDim2.new(1,-14,0.5,0),
+ImageColor3=Color3.fromHex"#FFFFFF",
+ImageTransparency=0.9,
+ZIndex=5,
+Active=true,
+Parent=cardFrame,
+},{
+ab("TextLabel",{
+Name="Label",
+Text="PREV",
+TextSize=10,
+FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
+TextColor3=Color3.fromHex"#EDEDF2",
+TextTransparency=0.1,
+TextXAlignment=Enum.TextXAlignment.Center,
+TextYAlignment=Enum.TextYAlignment.Center,
+Size=UDim2.fromScale(1,1),
+BackgroundTransparency=1,
+}),
+})
+
+local function applyServerView(showPrev)
+switching=true
+local btnLabel=toggleBtn:FindFirstChildOfClass("TextLabel")
+if showPrev then
+setServerPills(false)
+end
+ad(mapImage,0.22,{
+ImageTransparency=1,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+ad(titleLbl,0.18,{
+TextTransparency=1,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+ad(authorLbl,0.18,{
+TextTransparency=1,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+task.wait(0.23)
+if showPrev then
+mapImage.Image="rbxthumb://type=GameIcon&id="..tostring(lastServer.PlaceId).."&w=300&h=300"
+titleLbl.Text=(lastServer.Name~=""and lastServer.Name)or tostring(lastServer.PlaceId)
+authorLbl.Text=authorText(lastServer.Author)
+setIdPill(lastServer.PlaceId)
+if btnLabel then
+btnLabel.Text="NOW"
+end
+else
+local view=currentView or{
+Title=element.Title or"",
+Author=authorLbl.Text,
+Thumbnail=element.Thumbnail,
+}
+mapImage.Image=view.Thumbnail
+titleLbl.Text=view.Title
+authorLbl.Text=view.Author
+restorePillTexts()
+setServerPills(true)
+if btnLabel then
+btnLabel.Text="PREV"
+end
+end
+ad(mapImage,0.35,{
+ImageTransparency=0,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+ad(titleLbl,0.25,{
+TextTransparency=0,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+ad(authorLbl,0.25,{
+TextTransparency=0.15,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+task.wait(0.22)
+showingPrev=showPrev
+switching=false
+end
+
+local function notifyServer(title,content)
+if type(a)=="table"and type(a.Notify)=="function"then
+pcall(function()
+a:Notify({
+Title=title,
+Content=content,
+Duration=3,
+})
+end)
+end
+end
+
+local function toggleServerView()
+if switching then
+return
+end
+if not lastServer or not lastServer.PlaceId then
+notifyServer("Server Switch","No previous server recorded yet.")
+return
+end
+if lastServer.PlaceId==game.PlaceId then
+notifyServer("Server Switch","Already on this server, nothing to update.")
+return
+end
+task.spawn(function()
+if showingPrev then
+applyServerView(false)
+else
+currentView={
+Title=titleLbl.Text,
+Author=authorLbl.Text,
+Thumbnail=mapImage.Image,
+}
+applyServerView(true)
+end
+end)
+end
+
+toggleBtn.InputBegan:Connect(function(input)
+if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
+toggleServerView()
+end
+end)
 
 element.ElementFrame=holder
 element.UIElements.Main=cardFrame
@@ -15030,7 +15286,7 @@ element.UIElements.Meta=metaRow
 if not element.Author then
 task.spawn(function()
 local name=getCreator()
-if not element.Destroyed and authorLbl and authorLbl.Parent then
+if not element.Destroyed and not showingPrev and authorLbl and authorLbl.Parent then
 authorLbl.Text=authorText(name)
 end
 end)
@@ -15066,7 +15322,8 @@ end
 
 function element:SetInfo(info)
 element.Info=info
-buildInfo(info or defaultInfo)
+infoList=info or defaultInfo
+buildInfo(infoList)
 end
 
 function element:Destroy()
