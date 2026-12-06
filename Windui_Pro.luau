@@ -15395,6 +15395,9 @@ TextTransparency=1,
 ad(authorLbl,0.18,{
 TextTransparency=1,
 },Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+ad(iconImage,0.2,{
+ImageTransparency=1,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
 task.wait(0.23)
 if showPrev then
 local thumb=resolveThumb(lastServer)
@@ -15425,6 +15428,9 @@ TextTransparency=0,
 },Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
 ad(authorLbl,0.25,{
 TextTransparency=0.15,
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+ad(iconImage,0.3,{
+ImageTransparency=0,
 },Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
 task.wait(0.22)
 switching=false
