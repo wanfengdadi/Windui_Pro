@@ -15169,6 +15169,7 @@ Size=UDim2.new(0,0,0,16),
 AutomaticSize="X",
 ImageColor3=Color3.fromHex"#FFFFFF",
 ImageTransparency=0.92,
+ClipsDescendants=true,
 LayoutOrder=order,
 Parent=metaRow,
 },{
@@ -15176,6 +15177,7 @@ ab("UIPadding",{
 PaddingLeft=UDim.new(0,6),
 PaddingRight=UDim.new(0,6),
 }),
+ab("UIScale",{Scale=1}),
 ab("TextLabel",{
 Text=text,
 TextSize=10,
@@ -15212,55 +15214,33 @@ end
 return w
 end
 
-local function textWidth(lbl,text)
-if lbl and lbl.Text==text and lbl.TextBounds.X>0 then
-return lbl.TextBounds.X
-end
-return measurePillText(text)
-end
-
 local function setPillWidth(pill,lbl,text,animate)
 if not pill or not lbl then
 return
 end
-local pad=13
-local startW=math.floor(textWidth(lbl,lbl.Text)+pad+0.5)
-pill.AutomaticSize=Enum.AutomaticSize.None
-lbl.AutomaticSize=Enum.AutomaticSize.None
-lbl.Size=UDim2.fromScale(1,1)
+pill.AutomaticSize=Enum.AutomaticSize.X
+pill.Size=UDim2.new(0,0,0,16)
+lbl.AutomaticSize=Enum.AutomaticSize.X
+lbl.Size=UDim2.new(0,0,1,0)
+if lbl.Text==text then
+return
+end
+if animate then
+lbl.TextTransparency=1
 lbl.Text=text
-local targetW=math.floor(textWidth(lbl,text)+pad+0.5)
-if targetW<24 then
-targetW=24
-elseif targetW>240 then
-targetW=240
-end
-if animate and startW>24 and math.abs(targetW-startW)>1 then
-if startW>240 then
-startW=240
-end
-pill.Size=UDim2.new(0,startW,0,16)
-ad(pill,0.3,{
-Size=UDim2.new(0,targetW,0,16),
+ad(lbl,0.18,{
+TextTransparency=0.1,
 },Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+local scale=pill:FindFirstChildOfClass("UIScale")
+if scale then
+scale.Scale=0.94
+ad(scale,0.22,{
+Scale=1,
+},Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
+end
 else
-pill.Size=UDim2.new(0,targetW,0,16)
+lbl.Text=text
 end
-task.delay(0.36,function()
-if pill.Parent and lbl.Parent and lbl.Text==text and lbl.TextBounds.X>0 then
-local exact=math.floor(lbl.TextBounds.X+pad+0.5)
-if exact<24 then
-exact=24
-elseif exact>240 then
-exact=240
-end
-if math.abs(exact-targetW)>2 then
-ad(pill,0.12,{
-Size=UDim2.new(0,exact,0,16),
-},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
-end
-end
-end)
 end
 
 local function buildInfo(info)
