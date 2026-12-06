@@ -14734,6 +14734,40 @@ end
 return nil,url
 end
 
+local function fetchPlaceInfo(placeId)
+if type(game.HttpGet)~="function"then
+return nil,nil
+end
+local ok,body=pcall(function()
+return game:HttpGet("https://apis.roblox.com/universes/v1/places/"..string.format("%.0f",placeId).."/universe")
+end)
+if not ok or type(body)~="string"then
+return nil,nil
+end
+local data=decodeJson(body)
+local universeId=data and tonumber(data.universeId)
+if not universeId then
+return nil,nil
+end
+local ok2,body2=pcall(function()
+return game:HttpGet("https://games.roblox.com/v1/games?universeIds="..string.format("%.0f",universeId))
+end)
+if not ok2 or type(body2)~="string"then
+return nil,nil
+end
+local decoded=decodeJson(body2)
+local entry=decoded and decoded.data and decoded.data[1]
+if not entry then
+return nil,nil
+end
+local name=tostring(entry.name or"")
+local creator=entry.creator and tostring(entry.creator.name or"")or""
+if name==""then
+return nil,nil
+end
+return name,creator
+end
+
 local function resolveThumb(record)
 if not record then
 return""
@@ -14772,6 +14806,18 @@ local lastServer=manualLastServer()
 
 if not lastServer and stored and stored.PlaceId~=game.PlaceId then
 lastServer=stored
+end
+
+if lastServer then
+task.spawn(function()
+local name,creator=fetchPlaceInfo(lastServer.PlaceId)
+if name then
+lastServer.Title=name
+if creator~=""then
+lastServer.Author=creator
+end
+end
+end)
 end
 
 if lastServer and lastServer.ImageFile~=""and hasFileApi()then
@@ -15144,23 +15190,37 @@ local function measurePillText(text)
 local ok,w=pcall(function()
 return TextService:GetTextSize(text,10,Font.new(aa.Font,Enum.FontWeight.Medium),Vector2.new(2000,100)).X
 end)
-if ok and type(w)=="number"then
-return w
+if not ok or type(w)~="number"then
+local ok2,w2=pcall(function()
+return TextService:GetTextSize(text,10,Enum.Font.GothamMedium,Vector2.new(2000,100)).X
+end)
+if ok2 and type(w2)=="number"then
+return w2
 end
-return#tostring(text)*7
+return#tostring(text)*8
+end
+return w
 end
 
 local function setPillWidth(pill,lbl,text,animate)
 if not pill or not lbl then
 return
 end
-local startW=pill.AbsoluteSize.X
+local startW=math.ceil(measurePillText(lbl.Text)+14)
+local targetW=math.ceil(measurePillText(text)+14)
+if targetW<24 then
+targetW=24
+elseif targetW>240 then
+targetW=240
+end
 pill.AutomaticSize=Enum.AutomaticSize.None
 lbl.AutomaticSize=Enum.AutomaticSize.None
 lbl.Size=UDim2.fromScale(1,1)
 lbl.Text=text
-local targetW=math.ceil(measurePillText(text)+14)
-if animate and startW>1 and math.abs(targetW-startW)>1 then
+if animate and startW>14 and math.abs(targetW-startW)>1 then
+if startW>240 then
+startW=240
+end
 pill.Size=UDim2.new(0,startW,0,16)
 ad(pill,0.3,{
 Size=UDim2.new(0,targetW,0,16),
