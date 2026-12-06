@@ -14738,13 +14738,17 @@ local function resolveThumb(record)
 if not record then
 return""
 end
+local id=tonumber(record.PlaceId)
+if id and id>0 then
+return"rbxthumb://type=GameIcon&id="..string.format("%.0f",id).."&w=420&h=420"
+end
 if record.ImageFile~=""and type(getcustomasset)=="function"then
 local ok,asset=pcall(getcustomasset,record.ImageFile)
 if ok and type(asset)=="string"and asset~=""then
 return asset
 end
 end
-return"rbxthumb://type=GameIcon&id="..tostring(record.PlaceId).."&w=420&h=420"
+return record.Thumbnail
 end
 
 local function manualLastServer()
@@ -14982,6 +14986,8 @@ LayoutOrder=2,
 Parent=content,
 })
 
+local displayAuthor=authorText(element.Author)
+
 local metaWrap=ab("Frame",{
 Name="MetaWrap",
 Size=UDim2.new(1,0,0,18),
@@ -15132,8 +15138,41 @@ return pill
 end
 
 local pillCache={}
+local TextService=game:GetService("TextService")
+
+local function measurePillText(text)
+local ok,w=pcall(function()
+return TextService:GetTextSize(text,10,Font.new(aa.Font,Enum.FontWeight.Medium),Vector2.new(2000,100)).X
+end)
+if ok and type(w)=="number"then
+return w
+end
+return#tostring(text)*7
+end
+
+local function setPillWidth(pill,lbl,text,animate)
+if not pill or not lbl then
+return
+end
+local startW=pill.AbsoluteSize.X
+pill.AutomaticSize=Enum.AutomaticSize.None
+lbl.AutomaticSize=Enum.AutomaticSize.None
+lbl.Size=UDim2.fromScale(1,1)
+lbl.Text=text
+local targetW=math.ceil(measurePillText(text)+14)
+if animate and startW>1 and math.abs(targetW-startW)>1 then
+pill.Size=UDim2.new(0,startW,0,16)
+ad(pill,0.3,{
+Size=UDim2.new(0,targetW,0,16),
+},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+else
+pill.Size=UDim2.new(0,targetW,0,16)
+end
+end
+
 local function buildInfo(info)
 local list=info or{}
+local rebuilt=false
 if #pillCache~=#list then
 for _,p in ipairs(pillCache)do
 if p and p.Parent then
@@ -15144,12 +15183,13 @@ pillCache={}
 for i=1,#list do
 pillCache[i]=makePill("",Color3.fromHex"#8E8E93",i)
 end
+rebuilt=true
 end
 for i,item in ipairs(list)do
 local pill=pillCache[i]
 local txt=pill and pill:FindFirstChildOfClass("TextLabel")
 if txt then
-txt.Text=tostring(item[1]or"")..": "..tostring(item[2]or"")
+setPillWidth(pill,txt,tostring(item[1]or"")..": "..tostring(item[2]or""),not rebuilt)
 txt.TextColor3=parseColorInput(item[3])or Color3.fromHex"#8E8E93"
 end
 end
@@ -15166,7 +15206,7 @@ buildInfo(infoList)
 local SERVER_PILL_KEYS={MS=true,Ping=true,FPS=true}
 local showingPrev=false
 local switching=false
-local currentView=nil
+local lastToggle=0
 
 local function pillLabelAt(index)
 local pill=pillCache[index]
@@ -15207,24 +15247,11 @@ end
 end
 end
 
-local function setPillText(index,text)
-local lbl=pillLabelAt(index)
-if lbl then
-lbl.Text=text
-end
-end
-
-local function restorePillTexts()
-for i,item in ipairs(infoList)do
-setPillText(i,tostring(item[1]or"")..": "..tostring(item[2]or""))
-end
-end
-
 local function setIdPill(value)
 local text="ID: "..string.format("%.0f",tonumber(value)or 0)
 for i,item in ipairs(infoList)do
 if tostring(item[1])=="ID"then
-setPillText(i,text)
+setPillWidth(pillCache[i],pillLabelAt(i),text,true)
 end
 end
 end
@@ -15281,6 +15308,7 @@ end
 
 local function applyServerView(showPrev)
 switching=true
+showingPrev=showPrev
 local btnLabel=toggleBtn:FindFirstChildOfClass("TextLabel")
 if showPrev then
 setServerPills(false)
@@ -15296,7 +15324,9 @@ TextTransparency=1,
 },Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
 task.wait(0.23)
 if showPrev then
-mapImage.Image=resolveThumb(lastServer)
+local thumb=resolveThumb(lastServer)
+mapImage.Image=thumb
+iconImage.Image=thumb
 titleLbl.Text=(lastServer.Title~=""and lastServer.Title)or string.format("%.0f",lastServer.PlaceId)
 authorLbl.Text=authorText(lastServer.Author)
 setIdPill(lastServer.PlaceId)
@@ -15304,15 +15334,11 @@ if btnLabel then
 btnLabel.Text="NOW"
 end
 else
-local view=currentView or{
-Title=element.Title or"",
-Author=authorLbl.Text,
-Thumbnail=element.Thumbnail,
-}
-mapImage.Image=view.Thumbnail
-titleLbl.Text=view.Title
-authorLbl.Text=view.Author
-restorePillTexts()
+mapImage.Image=element.Thumbnail
+iconImage.Image=element.Icon
+titleLbl.Text=element.Title or""
+authorLbl.Text=displayAuthor
+buildInfo(infoList)
 setServerPills(true)
 if btnLabel then
 btnLabel.Text="PREV"
@@ -15328,7 +15354,6 @@ ad(authorLbl,0.25,{
 TextTransparency=0.15,
 },Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
 task.wait(0.22)
-showingPrev=showPrev
 switching=false
 end
 
@@ -15353,6 +15378,11 @@ local function toggleServerView()
 if switching then
 return
 end
+local now=os.clock()
+if now-lastToggle<0.6 then
+return
+end
+lastToggle=now
 local manual=manualLastServer()
 if manual then
 lastServer=manual
@@ -15368,19 +15398,10 @@ flashToggle("SAME")
 return
 end
 task.spawn(function()
-local ok,err=pcall(function()
-if showingPrev then
-applyServerView(false)
-else
-currentView={
-Title=titleLbl.Text,
-Author=authorLbl.Text,
-Thumbnail=mapImage.Image,
-}
-applyServerView(true)
-end
-end)
+local target=not showingPrev
+local ok,err=pcall(applyServerView,target)
 if not ok then
+showingPrev=not target
 switching=false
 warn("[GameCard] server toggle failed: "..tostring(err))
 flashToggle("ERR")
@@ -15402,36 +15423,38 @@ element.UIElements.Meta=metaRow
 if not element.Author then
 task.spawn(function()
 local name=getCreator()
+displayAuthor=authorText(name)
 if not element.Destroyed and not showingPrev and authorLbl and authorLbl.Parent then
-authorLbl.Text=authorText(name)
+authorLbl.Text=displayAuthor
 end
 end)
 end
 
 function element:SetTitle(text)
 element.Title=tostring(text or"")
-if titleLbl then
+if titleLbl and not showingPrev then
 titleLbl.Text=element.Title
 end
 end
 
 function element:SetAuthor(text)
 element.Author=text and tostring(text)or nil
-if authorLbl then
-authorLbl.Text=authorText(element.Author)
+displayAuthor=authorText(element.Author)
+if authorLbl and not showingPrev then
+authorLbl.Text=displayAuthor
 end
 end
 
 function element:SetThumbnail(url)
 element.Thumbnail=url
-if mapImage and url then
+if mapImage and url and not showingPrev then
 mapImage.Image=url
 end
 end
 
 function element:SetIcon(url)
 element.Icon=url
-if iconImage and url then
+if iconImage and url and not showingPrev then
 iconImage.Image=url
 end
 end
@@ -15439,7 +15462,9 @@ end
 function element:SetInfo(info)
 element.Info=info
 infoList=info or defaultInfo
+if not showingPrev then
 buildInfo(infoList)
+end
 end
 
 function element:Destroy()
