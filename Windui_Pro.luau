@@ -14651,61 +14651,100 @@ end
 return str
 end
 
-local STORE_FOLDER="EICKP_Workplace"
-local STORE_FILE=STORE_FOLDER.."/last_server.txt"
-local STORE_LIMIT=5
+local STORE_FILE="EICKP_SCRIPT.json"
+local IMAGE_FILE="EICKP_SCRIPT.png"
 
-local function sanitizeLine(v)
-return (tostring(v or""):gsub("[\r\n\t]+"," "))
-end
+local http=game:GetService("HttpService")
 
 local function hasFileApi()
 return type(isfile)=="function"and type(readfile)=="function"and type(writefile)=="function"
 end
 
-local function readHistory()
-local list={}
-if not hasFileApi()then
-return list
+local function decodeJson(raw)
+if type(raw)~="string"or raw==""then
+return nil
 end
-local ok,raw=pcall(readfile,STORE_FILE)
-if not ok or type(raw)~="string"or raw==""then
-return list
+local ok,res=pcall(http.JSONDecode,http,raw)
+if ok and type(res)=="table"then
+return res
 end
-for line in string.gmatch(raw.."\n","([^\n]*)\n")do
-local id,name,author,created=string.match(line,"^(%-?%d+)\t(.-)\t(.-)\t(.*)$")
-if id then
-list[#list+1]={
-PlaceId=tonumber(id),
-Name=name or"",
-Author=author or"",
-Created=created or"",
-}
-end
-end
-return list
+return nil
 end
 
-local function writeHistory(list)
+local function readStored()
 if not hasFileApi()then
-return
+return nil
 end
-local lines={}
-for i=1,math.min(#list,STORE_LIMIT)do
-local item=list[i]
-lines[i]=table.concat({
-tostring(item.PlaceId),
-sanitizeLine(item.Name),
-sanitizeLine(item.Author),
-sanitizeLine(item.Created),
-},"\t")
+local ok,raw=pcall(readfile,STORE_FILE)
+if not ok then
+return nil
 end
-pcall(function()
-if type(isfolder)=="function"and not isfolder(STORE_FOLDER)then
-makefolder(STORE_FOLDER)
+local data=decodeJson(raw)
+if not data then
+return nil
 end
-writefile(STORE_FILE,table.concat(lines,"\n"))
+local id=tonumber(data.PlaceId)
+if not id then
+return nil
+end
+return{
+PlaceId=math.floor(id),
+Title=tostring(data.Title or""),
+Author=tostring(data.Author or""),
+Thumbnail=tostring(data.Thumbnail or""),
+ImageFile=tostring(data.ImageFile or""),
+SavedAt=tostring(data.SavedAt or""),
+}
+end
+
+local function writeStored(data)
+if not hasFileApi()then
+return false
+end
+return pcall(function()
+writefile(STORE_FILE,http:JSONEncode(data))
 end)
+end
+
+local function downloadIcon(placeId)
+if type(game.HttpGet)~="function"then
+return nil,nil
+end
+local ok,meta=pcall(function()
+return game:HttpGet("https://thumbnails.roblox.com/v1/places/gameicons?placeIds="..tostring(placeId).."&size=512x512&format=Png&isCircular=false")
+end)
+if not ok or type(meta)~="string"then
+return nil,nil
+end
+local decoded=decodeJson(meta)
+local entry=decoded and decoded.data and decoded.data[1]
+local url=entry and tostring(entry.imageUrl or"")
+if url==""then
+return nil,nil
+end
+local imgOk,img=pcall(function()
+return game:HttpGet(url)
+end)
+if not imgOk or type(img)~="string"or#img==0 then
+return nil,url
+end
+if hasFileApi()and pcall(writefile,IMAGE_FILE,img)then
+return IMAGE_FILE,url
+end
+return nil,url
+end
+
+local function resolveThumb(record)
+if not record then
+return""
+end
+if record.ImageFile~=""and type(getcustomasset)=="function"then
+local ok,asset=pcall(getcustomasset,record.ImageFile)
+if ok and type(asset)=="string"and asset~=""then
+return asset
+end
+end
+return"rbxthumb://type=GameIcon&id="..tostring(record.PlaceId).."&w=420&h=420"
 end
 
 local function manualLastServer()
@@ -14713,25 +14752,28 @@ local env=getgenv and getgenv()
 local v=env and env.EICKP_LastServer
 if type(v)=="table"and tonumber(v.PlaceId)then
 return{
-PlaceId=tonumber(v.PlaceId),
-Name=tostring(v.Name or""),
+PlaceId=math.floor(tonumber(v.PlaceId)),
+Title=tostring(v.Title or v.Name or""),
 Author=tostring(v.Author or""),
-Created=tostring(v.Created or""),
+Thumbnail=tostring(v.Thumbnail or""),
+ImageFile=tostring(v.ImageFile or""),
 }
 end
 return nil
 end
 
-local history=readHistory()
+local stored=readStored()
 
 local lastServer=manualLastServer()
 
-if not lastServer then
-for _,item in ipairs(history)do
-if item.PlaceId~=game.PlaceId then
-lastServer=item
-break
+if not lastServer and stored and stored.PlaceId~=game.PlaceId then
+lastServer=stored
 end
+
+if lastServer and lastServer.ImageFile~=""and hasFileApi()then
+local ok,data=pcall(readfile,lastServer.ImageFile)
+if ok and type(data)=="string"and#data>0 and pcall(writefile,"EICKP_SCRIPT_PREV.png",data)then
+lastServer.ImageFile="EICKP_SCRIPT_PREV.png"
 end
 end
 
@@ -14741,18 +14783,16 @@ local ok,res=pcall(getCreator)
 if ok and type(res)=="string"and res~=""then
 author=res
 end
-local list={{
+task.wait(0.2)
+local file,url=downloadIcon(game.PlaceId)
+writeStored({
 PlaceId=game.PlaceId,
-Name=game.Name,
+Title=game.Name,
 Author=author,
-Created=game.Created,
-}}
-for _,item in ipairs(history)do
-if item.PlaceId~=game.PlaceId and #list<STORE_LIMIT then
-list[#list+1]=item
-end
-end
-writeHistory(list)
+Thumbnail=url or("rbxthumb://type=GameIcon&id="..tostring(game.PlaceId).."&w=420&h=420"),
+ImageFile=file or"",
+SavedAt=os.date("%Y-%m-%d %H:%M:%S"),
+})
 end)
 
 local function build(ag,ah)
@@ -15116,7 +15156,7 @@ end
 end
 
 local defaultInfo=element.Info or{
-{"ID",tostring(game.PlaceId)},
+{"ID",string.format("%.0f",game.PlaceId)},
 {"MS",formatDate(game.Created)},
 {"Ping",getPing(),"#5CE07A"},
 }
@@ -15181,9 +15221,10 @@ end
 end
 
 local function setIdPill(value)
+local text="ID: "..string.format("%.0f",tonumber(value)or 0)
 for i,item in ipairs(infoList)do
 if tostring(item[1])=="ID"then
-setPillText(i,"ID: "..tostring(value))
+setPillText(i,text)
 end
 end
 end
@@ -15255,8 +15296,8 @@ TextTransparency=1,
 },Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
 task.wait(0.23)
 if showPrev then
-mapImage.Image="rbxthumb://type=GameIcon&id="..tostring(lastServer.PlaceId).."&w=300&h=300"
-titleLbl.Text=(lastServer.Name~=""and lastServer.Name)or tostring(lastServer.PlaceId)
+mapImage.Image=resolveThumb(lastServer)
+titleLbl.Text=(lastServer.Title~=""and lastServer.Title)or string.format("%.0f",lastServer.PlaceId)
 authorLbl.Text=authorText(lastServer.Author)
 setIdPill(lastServer.PlaceId)
 if btnLabel then
