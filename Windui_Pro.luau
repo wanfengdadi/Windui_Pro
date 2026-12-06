@@ -14671,6 +14671,24 @@ end
 return nil
 end
 
+local function parseRecord(data)
+if type(data)~="table"then
+return nil
+end
+local id=tonumber(data.PlaceId)
+if not id then
+return nil
+end
+return{
+PlaceId=math.floor(id),
+Title=tostring(data.Title or data.Name or""),
+Author=tostring(data.Author or""),
+Thumbnail=tostring(data.Thumbnail or""),
+ImageFile=tostring(data.ImageFile or""),
+SavedAt=tostring(data.SavedAt or""),
+}
+end
+
 local function readStored()
 if not hasFileApi()then
 return nil
@@ -14680,21 +14698,12 @@ if not ok then
 return nil
 end
 local data=decodeJson(raw)
-if not data then
+local rec=parseRecord(data)
+if not rec then
 return nil
 end
-local id=tonumber(data.PlaceId)
-if not id then
-return nil
-end
-return{
-PlaceId=math.floor(id),
-Title=tostring(data.Title or""),
-Author=tostring(data.Author or""),
-Thumbnail=tostring(data.Thumbnail or""),
-ImageFile=tostring(data.ImageFile or""),
-SavedAt=tostring(data.SavedAt or""),
-}
+rec.Prev=parseRecord(data.Prev)
+return rec
 end
 
 local function writeStored(data)
@@ -14806,8 +14815,18 @@ local stored=readStored()
 
 local lastServer=manualLastServer()
 
-if not lastServer and stored and stored.PlaceId~=game.PlaceId then
+if not lastServer and stored then
+if stored.PlaceId==game.PlaceId then
+lastServer=stored.Prev
+else
 lastServer=stored
+if lastServer.ImageFile~=""and hasFileApi()then
+local ok,data=pcall(readfile,lastServer.ImageFile)
+if ok and type(data)=="string"and#data>0 and pcall(writefile,"EICKP_SCRIPT_PREV.png",data)then
+lastServer.ImageFile="EICKP_SCRIPT_PREV.png"
+end
+end
+end
 end
 
 if lastServer then
@@ -14822,12 +14841,6 @@ end
 end)
 end
 
-if lastServer and lastServer.ImageFile~=""and hasFileApi()then
-local ok,data=pcall(readfile,lastServer.ImageFile)
-if ok and type(data)=="string"and#data>0 and pcall(writefile,"EICKP_SCRIPT_PREV.png",data)then
-lastServer.ImageFile="EICKP_SCRIPT_PREV.png"
-end
-end
 
 task.spawn(function()
 local author="Unknown"
@@ -14837,6 +14850,16 @@ author=res
 end
 task.wait(0.2)
 local file,url=downloadIcon(game.PlaceId)
+local prevRecord=nil
+if lastServer and lastServer.PlaceId~=game.PlaceId then
+prevRecord={
+PlaceId=lastServer.PlaceId,
+Title=lastServer.Title,
+Author=lastServer.Author,
+Thumbnail=lastServer.Thumbnail,
+ImageFile=lastServer.ImageFile,
+}
+end
 writeStored({
 PlaceId=game.PlaceId,
 Title=game.Name,
@@ -14844,6 +14867,7 @@ Author=author,
 Thumbnail=url or("rbxthumb://type=GameIcon&id="..tostring(game.PlaceId).."&w=420&h=420"),
 ImageFile=file or"",
 SavedAt=os.date("%Y-%m-%d %H:%M:%S"),
+Prev=prevRecord,
 })
 end)
 
