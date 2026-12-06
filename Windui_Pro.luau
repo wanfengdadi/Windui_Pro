@@ -14653,57 +14653,87 @@ end
 
 local STORE_FOLDER="EICKP_Workplace"
 local STORE_FILE=STORE_FOLDER.."/last_server.txt"
+local STORE_LIMIT=5
 
 local function sanitizeLine(v)
-return (tostring(v or""):gsub("[\r\n]+"," "))
+return (tostring(v or""):gsub("[\r\n\t]+"," "))
 end
 
 local function hasFileApi()
 return type(isfile)=="function"and type(readfile)=="function"and type(writefile)=="function"
 end
 
-local function readLastServer()
+local function readHistory()
+local list={}
 if not hasFileApi()then
-return nil
+return list
 end
 local ok,raw=pcall(readfile,STORE_FILE)
 if not ok or type(raw)~="string"or raw==""then
-return nil
+return list
 end
-local lines={}
 for line in string.gmatch(raw.."\n","([^\n]*)\n")do
-lines[#lines+1]=line
-end
-local placeId=tonumber(lines[1])
-if not placeId then
-return nil
-end
-return{
-PlaceId=placeId,
-Name=lines[2]or"",
-Author=lines[3]or"",
-Created=lines[4]or"",
+local id,name,author,created=string.match(line,"^(%-?%d+)\t(.-)\t(.-)\t(.*)$")
+if id then
+list[#list+1]={
+PlaceId=tonumber(id),
+Name=name or"",
+Author=author or"",
+Created=created or"",
 }
 end
+end
+return list
+end
 
-local function writeLastServer(data)
+local function writeHistory(list)
 if not hasFileApi()then
 return
+end
+local lines={}
+for i=1,math.min(#list,STORE_LIMIT)do
+local item=list[i]
+lines[i]=table.concat({
+tostring(item.PlaceId),
+sanitizeLine(item.Name),
+sanitizeLine(item.Author),
+sanitizeLine(item.Created),
+},"\t")
 end
 pcall(function()
 if type(isfolder)=="function"and not isfolder(STORE_FOLDER)then
 makefolder(STORE_FOLDER)
 end
-writefile(STORE_FILE,table.concat({
-tostring(data.PlaceId),
-sanitizeLine(data.Name),
-sanitizeLine(data.Author),
-sanitizeLine(data.Created),
-},"\n"))
+writefile(STORE_FILE,table.concat(lines,"\n"))
 end)
 end
 
-local lastServer=readLastServer()
+local function manualLastServer()
+local env=getgenv and getgenv()
+local v=env and env.EICKP_LastServer
+if type(v)=="table"and tonumber(v.PlaceId)then
+return{
+PlaceId=tonumber(v.PlaceId),
+Name=tostring(v.Name or""),
+Author=tostring(v.Author or""),
+Created=tostring(v.Created or""),
+}
+end
+return nil
+end
+
+local history=readHistory()
+
+local lastServer=manualLastServer()
+
+if not lastServer then
+for _,item in ipairs(history)do
+if item.PlaceId~=game.PlaceId then
+lastServer=item
+break
+end
+end
+end
 
 task.spawn(function()
 local author="Unknown"
@@ -14711,12 +14741,18 @@ local ok,res=pcall(getCreator)
 if ok and type(res)=="string"and res~=""then
 author=res
 end
-writeLastServer({
+local list={{
 PlaceId=game.PlaceId,
 Name=game.Name,
 Author=author,
 Created=game.Created,
-})
+}}
+for _,item in ipairs(history)do
+if item.PlaceId~=game.PlaceId and #list<STORE_LIMIT then
+list[#list+1]=item
+end
+end
+writeHistory(list)
 end)
 
 local function build(ag,ah)
@@ -15155,12 +15191,12 @@ end
 local toggleBtn=ac(999,"Squircle",{
 Name="ServerToggle",
 Size=UDim2.new(0,48,0,22),
-AnchorPoint=Vector2.new(1,0.5),
-Position=UDim2.new(1,-14,0.5,0),
+AnchorPoint=Vector2.new(1,0),
+Position=UDim2.new(1,-14,0,10),
 ImageColor3=Color3.fromHex"#FFFFFF",
 ImageTransparency=0.9,
 ZIndex=5,
-Active=true,
+Active=false,
 Parent=cardFrame,
 },{
 ab("TextLabel",{
@@ -15176,6 +15212,31 @@ Size=UDim2.fromScale(1,1),
 BackgroundTransparency=1,
 }),
 })
+
+local toggleHit=ab("TextButton",{
+Name="ServerToggleHit",
+Size=UDim2.new(0,48,0,22),
+AnchorPoint=Vector2.new(1,0),
+Position=UDim2.new(1,-14,0,10),
+BackgroundTransparency=1,
+Text="",
+AutoButtonColor=false,
+ZIndex=6,
+Parent=cardFrame,
+})
+
+local function flashToggle(text)
+local lbl=toggleBtn:FindFirstChildOfClass("TextLabel")
+if not lbl then
+return
+end
+lbl.Text=text
+task.delay(1.2,function()
+if lbl and lbl.Parent then
+lbl.Text=showingPrev and"NOW"or"PREV"
+end
+end)
+end
 
 local function applyServerView(showPrev)
 switching=true
@@ -15231,14 +15292,19 @@ switching=false
 end
 
 local function notifyServer(title,content)
+local called=false
 if type(a)=="table"and type(a.Notify)=="function"then
-pcall(function()
+local ok=pcall(function()
 a:Notify({
 Title=title,
 Content=content,
 Duration=3,
 })
 end)
+called=ok
+end
+if not called then
+warn("[GameCard] "..tostring(title)..": "..tostring(content))
 end
 end
 
@@ -15246,15 +15312,22 @@ local function toggleServerView()
 if switching then
 return
 end
+local manual=manualLastServer()
+if manual then
+lastServer=manual
+end
 if not lastServer or not lastServer.PlaceId then
 notifyServer("Server Switch","No previous server recorded yet.")
+flashToggle("NONE")
 return
 end
 if lastServer.PlaceId==game.PlaceId then
 notifyServer("Server Switch","Already on this server, nothing to update.")
+flashToggle("SAME")
 return
 end
 task.spawn(function()
+local ok,err=pcall(function()
 if showingPrev then
 applyServerView(false)
 else
@@ -15266,13 +15339,15 @@ Thumbnail=mapImage.Image,
 applyServerView(true)
 end
 end)
-end
-
-toggleBtn.InputBegan:Connect(function(input)
-if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-toggleServerView()
+if not ok then
+switching=false
+warn("[GameCard] server toggle failed: "..tostring(err))
+flashToggle("ERR")
 end
 end)
+end
+
+toggleHit.Activated:Connect(toggleServerView)
 
 element.ElementFrame=holder
 element.UIElements.Main=cardFrame
