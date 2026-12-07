@@ -14672,6 +14672,11 @@ end
 return nil
 end
 
+local function currentUserId()
+local lp=game:GetService("Players").LocalPlayer
+return lp and lp.UserId or 0
+end
+
 local function parseRecord(data)
 if type(data)~="table"then
 return nil
@@ -14681,6 +14686,7 @@ if not id then
 return nil
 end
 return{
+UserId=tonumber(data.UserId)or 0,
 PlaceId=math.floor(id),
 Title=tostring(data.Title or data.Name or""),
 Author=tostring(data.Author or""),
@@ -14818,6 +14824,12 @@ warn("[GameCard] read store failed: "..tostring(stored))
 stored=nil
 end
 
+local accountId=currentUserId()
+
+if stored and accountId>0 and stored.UserId>0 and stored.UserId~=accountId then
+stored=nil
+end
+
 local okManual,lastServer=pcall(manualLastServer)
 if not okManual then
 warn("[GameCard] read manual store failed: "..tostring(lastServer))
@@ -14862,6 +14874,7 @@ local file,url=downloadIcon(game.PlaceId)
 local prevRecord=nil
 if lastServer and lastServer.PlaceId~=game.PlaceId then
 prevRecord={
+UserId=currentUserId(),
 PlaceId=lastServer.PlaceId,
 Title=lastServer.Title,
 Author=lastServer.Author,
@@ -14870,6 +14883,7 @@ ImageFile=lastServer.ImageFile,
 }
 end
 writeStored({
+UserId=currentUserId(),
 PlaceId=game.PlaceId,
 Title=game.Name,
 Author=author,
