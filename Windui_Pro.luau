@@ -7738,41 +7738,46 @@ local switchWidth=(ai.Type=="Checkbox")and 26 or(ah.Window.NewElements and 52 or
 
 local keyPill=ab("TextButton",{
 Name="Keybind",
-Size=UDim2.new(0,0,0,24),
-AutomaticSize="X",
+Size=UDim2.new(0,46,0,24),
 AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5),
 Position=UDim2.new(1,-(switchWidth+8),ah.Window.NewElements and 0 or 0.5,0),
-BackgroundColor3=Color3.new(1,1,1),
-BackgroundTransparency=0.86,
+BackgroundTransparency=1,
 AutoButtonColor=false,
 Text="",
 ZIndex=12,
-ThemeTag={
-BackgroundColor3="Text",
-},
 },{
-ab("UIPadding",{
-PaddingLeft=UDim.new(0,9),
-PaddingRight=UDim.new(0,9),
+aa.NewRoundFrame(8,"Squircle",{
+Name="Surface",
+Size=UDim2.new(1,0,1,0),
+ThemeTag={
+ImageColor3="LabelBackground",
+ImageTransparency="LabelBackgroundTransparency",
+},
+}),
+aa.NewRoundFrame(8,"SquircleGlass",{
+Name="Outline",
+Size=UDim2.new(1,1,1,1),
+AnchorPoint=Vector2.new(0.5,0.5),
+Position=UDim2.new(0.5,0,0.5,0),
+ThemeTag={
+ImageColor3="White",
+},
+ImageTransparency=0.9,
 }),
 ab("TextLabel",{
 Name="Label",
 BackgroundTransparency=1,
-Size=UDim2.new(0,0,1,0),
-AutomaticSize="X",
+Size=UDim2.new(1,0,1,0),
 Text="--",
 TextSize=12,
 TextXAlignment="Center",
 TextYAlignment="Center",
-TextTransparency=0.15,
+TextTransparency=0.1,
 FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
 ThemeTag={
 TextColor3="Text",
 },
 ZIndex=13,
-}),
-ab("UICorner",{
-CornerRadius=UDim.new(1,0),
 }),
 })
 keyPill.Parent=ai.ToggleFrame.UIElements.Main
@@ -7780,15 +7785,28 @@ keyPill.Parent=ai.ToggleFrame.UIElements.Main
 local keyLabel=keyPill.Label
 local capturing=false
 
+local keyOutline=keyPill:FindFirstChild("Outline")
+
 local function refreshKey()
 keyLabel.Text=(ai.Keybind~=""and ai.Keybind)or"--"
+task.defer(function()
+if not keyPill.Parent then
+return
+end
+local w=keyLabel.TextBounds.X
+if w and w>0 then
+keyPill.Size=UDim2.new(0,math.max(40,math.ceil(w)+18),0,24)
+end
+end)
 end
 refreshKey()
 
 local function stopCapture()
 capturing=false
 refreshKey()
-ac(keyPill,0.12,{BackgroundTransparency=0.86}):Play()
+if keyOutline then
+ac(keyOutline,0.12,{ImageTransparency=0.9}):Play()
+end
 end
 
 aa.AddSignal(keyPill.InputBegan,function(input)
@@ -7802,7 +7820,9 @@ return
 end
 capturing=true
 keyLabel.Text="..."
-ac(keyPill,0.12,{BackgroundTransparency=0.62}):Play()
+if keyOutline then
+ac(keyOutline,0.12,{ImageTransparency=0.45}):Play()
+end
 end)
 
 aa.AddSignal(uis.InputBegan,function(input)
@@ -7817,7 +7837,9 @@ else
 ai.Keybind=input.KeyCode.Name
 capturing=false
 refreshKey()
-ac(keyPill,0.12,{BackgroundTransparency=0.86}):Play()
+if keyOutline then
+ac(keyOutline,0.12,{ImageTransparency=0.9}):Play()
+end
 end
 return
 end
@@ -7826,7 +7848,7 @@ if ai.Keybind~=""and input.KeyCode.Name==ai.Keybind then
 if uis:GetFocusedTextBox()then
 return
 end
-ai:Set(not ai.Value,nil,ah.Window.NewElements)
+ai:Set(not ai.Value,nil,false)
 end
 end)
 
