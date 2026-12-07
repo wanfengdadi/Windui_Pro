@@ -14812,9 +14812,17 @@ end
 return nil
 end
 
-local stored=readStored()
+local okStored,stored=pcall(readStored)
+if not okStored then
+warn("[GameCard] read store failed: "..tostring(stored))
+stored=nil
+end
 
-local lastServer=manualLastServer()
+local okManual,lastServer=pcall(manualLastServer)
+if not okManual then
+warn("[GameCard] read manual store failed: "..tostring(lastServer))
+lastServer=nil
+end
 
 if not lastServer and stored then
 if stored.PlaceId==game.PlaceId then
@@ -14874,6 +14882,9 @@ end)
 
 local function build(ag,ah)
 ah=ah or{}
+if not ah.Parent then
+warn("[WindUI GameCard] no parent: card will not be visible")
+end
 local window=ah.Window
 local useNewElements=window and window.NewElements
 local config=window and window.ElementConfig
@@ -15602,6 +15613,25 @@ if ok and result then
 return result.__type,result
 end
 warn("[WindUI GameCard] "..tostring(result))
+if ah and ah.Parent then
+pcall(function()
+local box=Instance.new("Frame")
+box.Name="GameCardError"
+box.Size=UDim2.new(1,0,0,86)
+box.BackgroundColor3=Color3.fromRGB(60,0,0)
+box.BackgroundTransparency=0.15
+box.BorderSizePixel=0
+box.Parent=ah.Parent
+local lbl=Instance.new("TextLabel")
+lbl.Size=UDim2.fromScale(1,1)
+lbl.BackgroundTransparency=1
+lbl.TextColor3=Color3.fromRGB(255,150,150)
+lbl.TextSize=11
+lbl.TextWrapped=true
+lbl.Text="GameCard error: "..tostring(result)
+lbl.Parent=box
+end)
+end
 local dummy={
 __type="GameCard",
 UIElements={},
