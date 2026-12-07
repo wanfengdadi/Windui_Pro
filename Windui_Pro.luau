@@ -17988,6 +17988,8 @@ do
 		return badge
 	end
 
+	local repositionBadge
+
 	-- 只接受 Pro / Plus / Dev / Test / Beta，其它值直接隐藏
 	function aw.SetBadge(self, value)
 		local word = nil
@@ -18039,6 +18041,7 @@ do
 					label.Size = UDim2.new(1, 0, 1, 0)
 					badge.Size = UDim2.new(0, math.ceil(width) + 16, 0, 20)
 				end
+				repositionBadge()
 			end)
 		end
 
@@ -18054,6 +18057,42 @@ do
 		local card = aw.UIElements and aw.UIElements.UserCard
 		local frame = card and card:FindFirstChild("UserIcon") and card.UserIcon:FindFirstChild("Frame")
 		return frame and frame:FindFirstChild("DisplayName"), frame and frame:FindFirstChild("UserName")
+	end
+
+	-- 角标跟着名字走：名字短就贴名字右边，太长就顶到卡片右边缘
+	repositionBadge = function()
+		local badge = aw.Badge
+		local card = aw.UIElements and aw.UIElements.UserCard
+		local main = aw.UIElements and aw.UIElements.Main
+		if not (badge and badge.Parent and card and main) then
+			return
+		end
+
+		local display = nameLabels()
+		if not display then
+			return
+		end
+
+		local scaleObj = main:FindFirstChildOfClass("UIScale")
+		local scale = (scaleObj and scaleObj.Scale and scaleObj.Scale > 0) and scaleObj.Scale or 1
+		local badgeWidth = badge.AbsoluteSize.X / scale
+		if badgeWidth <= 0 then
+			return
+		end
+
+		local textWidth = math.min(display.TextBounds.X, display.AbsoluteSize.X)
+		local nameEnd = (display.AbsolutePosition.X + textWidth - main.AbsolutePosition.X) / scale
+		local nameCenter = (display.AbsolutePosition.Y + (display.AbsoluteSize.Y / 2) - main.AbsolutePosition.Y) / scale
+
+		local cardWidth = aw.SideBarWidth - (aw.UIPadding / 2)
+		local leftLimit = (aw.UIPadding / 2) + 6
+		local rightLimit = (aw.UIPadding / 2) + cardWidth - 8
+
+		local left = math.min(nameEnd + 6, rightLimit - badgeWidth)
+		left = math.max(left, leftLimit)
+
+		badge.AnchorPoint = Vector2.new(0, 0.5)
+		badge.Position = UDim2.new(0, left, 0, nameCenter)
 	end
 
 	-- 真名 ←→ 打码名，渐变切换
@@ -18076,6 +18115,7 @@ do
 			user.Text = targetUser
 			display.TextTransparency = 0
 			user.TextTransparency = 0.6
+			repositionBadge()
 			return aw
 		end
 
@@ -18090,6 +18130,7 @@ do
 			user.Text = targetUser
 			ap(display, 0.24, { TextTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
 			ap(user, 0.24, { TextTransparency = 0.6 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+			task.defer(repositionBadge)
 		end)
 
 		return aw
@@ -18101,6 +18142,18 @@ do
 
 	local card = aw.UIElements and aw.UIElements.UserCard
 	if card then
+		an.AddSignal(card:GetPropertyChangedSignal("AbsoluteSize"), function()
+			task.defer(repositionBadge)
+		end)
+		local main = aw.UIElements and aw.UIElements.Main
+		if main then
+			an.AddSignal(main:GetPropertyChangedSignal("AbsoluteSize"), function()
+				task.defer(repositionBadge)
+			end)
+			an.AddSignal(main:GetPropertyChangedSignal("AbsolutePosition"), function()
+				task.defer(repositionBadge)
+			end)
+		end
 		an.AddSignal(card:GetPropertyChangedSignal("Visible"), function()
 			if aw.Badge and aw.Badge.Parent then
 				aw.Badge.Visible = card.Visible and aw.__badgeWord ~= nil
@@ -18540,26 +18593,50 @@ aw:UpdateBottomSearch()
 end
 end
 
-local targetW=state and 0 or aw.SideBarWidth
 local hOffset=(aw.User and aw.User.Enabled)and(-aw.Topbar.Height-42-(aw.UIPadding*2))or-aw.Topbar.Height
 
-ap(aw.UIElements.SideBarContainer,0.28,{
-Size=UDim2.new(0,targetW,1,hOffset),
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+-- 侧栏淡入淡出容器：收起时只做渐变，整块不再往左滑
+local fade=aw.UIElements.SideBarContainer:FindFirstChild("SideBarFade")
+if not fade then
+fade=Instance.new"CanvasGroup"
+fade.Name="SideBarFade"
+fade.Size=UDim2.new(1,0,1,0)
+fade.Position=UDim2.new(0,0,0,0)
+fade.BackgroundTransparency=1
+fade.GroupTransparency=0
+fade.Parent=aw.UIElements.SideBarContainer
+aw.UIElements.SideBar.Parent=fade
+end
 
-ap(aw.UIElements.MainBar,0.28,{
-Size=UDim2.new(1,state and 0 or-aw.SideBarWidth,1,-aw.Topbar.Height),
+if state then
+-- 收回：先淡出，再收宽度
+ap(fade,0.16,{GroupTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+task.delay(0.12,function()
+if aw.SideBarCollapsed and not aw.Destroyed then
+aw.UIElements.SideBarContainer.Size=UDim2.new(0,0,1,hOffset)
+ap(aw.UIElements.MainBar,0.18,{
+Size=UDim2.new(1,0,1,-aw.Topbar.Height),
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end)
+else
+-- 展开：先占位，再淡入
+aw.UIElements.SideBarContainer.Size=UDim2.new(0,aw.SideBarWidth,1,hOffset)
+fade.GroupTransparency=1
+ap(fade,0.24,{GroupTransparency=0},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
+ap(aw.UIElements.MainBar,0.24,{
+Size=UDim2.new(1,-aw.SideBarWidth,1,-aw.Topbar.Height),
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
 
 if d then
 if state then
-ap(d,0.2,{Position=UDim2.new(0,-aw.SideBarWidth,1,-(aw.UIPadding/2))},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-task.delay(0.2,function()
+task.delay(0.14,function()
 if aw.SideBarCollapsed then d.Visible=false end
 end)
 else
 d.Visible=aw.User.Enabled or false
-ap(d,0.28,{Position=UDim2.new(0,aw.UIPadding/2,1,-(aw.UIPadding/2))},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+d.Position=UDim2.new(0,aw.UIPadding/2,1,-(aw.UIPadding/2))
 end
 end
 
@@ -20147,7 +20224,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-07c"
+	aw.__bottomSearchBuild = "2026-12-08a"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
