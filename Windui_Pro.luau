@@ -7670,7 +7670,7 @@ Desc=ai.Desc,
 
 Window=ah.Window,
 Parent=ah.Parent,
-TextOffset=(52),
+TextOffset=(52)+((ah.Keybind~=false)and 64 or 0),
 Hover=false,
 Tab=ah.Tab,
 Index=ah.Index,
@@ -7728,6 +7728,117 @@ end
 
 al.AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5)
 al.Position=UDim2.new(1,0,ah.Window.NewElements and 0 or 0.5,0)
+
+-- ===== 开关左侧的 keybind 胶囊：点它设键，按键切换开关 =====
+if ah.Keybind~=false then
+ai.Keybind=type(ah.Keybind)=="string"and ah.Keybind or""
+
+local uis=game:GetService"UserInputService"
+local switchWidth=(ai.Type=="Checkbox")and 26 or(ah.Window.NewElements and 52 or 40.8)
+
+local keyPill=ab("TextButton",{
+Name="Keybind",
+Size=UDim2.new(0,0,0,24),
+AutomaticSize="X",
+AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5),
+Position=UDim2.new(1,-(switchWidth+8),ah.Window.NewElements and 0 or 0.5,0),
+BackgroundColor3=Color3.new(1,1,1),
+BackgroundTransparency=0.86,
+AutoButtonColor=false,
+Text="",
+ZIndex=12,
+ThemeTag={
+BackgroundColor3="Text",
+},
+},{
+ab("UIPadding",{
+PaddingLeft=UDim.new(0,9),
+PaddingRight=UDim.new(0,9),
+}),
+ab("TextLabel",{
+Name="Label",
+BackgroundTransparency=1,
+Size=UDim2.new(0,0,1,0),
+AutomaticSize="X",
+Text="--",
+TextSize=12,
+TextXAlignment="Center",
+TextYAlignment="Center",
+TextTransparency=0.15,
+FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
+ThemeTag={
+TextColor3="Text",
+},
+ZIndex=13,
+}),
+ab("UICorner",{
+CornerRadius=UDim.new(1,0),
+}),
+})
+keyPill.Parent=ai.ToggleFrame.UIElements.Main
+
+local keyLabel=keyPill.Label
+local capturing=false
+
+local function refreshKey()
+keyLabel.Text=(ai.Keybind~=""and ai.Keybind)or"--"
+end
+refreshKey()
+
+local function stopCapture()
+capturing=false
+refreshKey()
+ac(keyPill,0.12,{BackgroundTransparency=0.86}):Play()
+end
+
+aa.AddSignal(keyPill.InputBegan,function(input)
+if input.UserInputType~=Enum.UserInputType.MouseButton1
+and input.UserInputType~=Enum.UserInputType.Touch then
+return
+end
+if capturing then
+stopCapture()
+return
+end
+capturing=true
+keyLabel.Text="..."
+ac(keyPill,0.12,{BackgroundTransparency=0.62}):Play()
+end)
+
+aa.AddSignal(uis.InputBegan,function(input)
+if input.UserInputType~=Enum.UserInputType.Keyboard then
+return
+end
+
+if capturing then
+if input.KeyCode==Enum.KeyCode.Escape then
+stopCapture()
+else
+ai.Keybind=input.KeyCode.Name
+capturing=false
+refreshKey()
+ac(keyPill,0.12,{BackgroundTransparency=0.86}):Play()
+end
+return
+end
+
+if ai.Keybind~=""and input.KeyCode.Name==ai.Keybind then
+if uis:GetFocusedTextBox()then
+return
+end
+ai:Set(not ai.Value,nil,ah.Window.NewElements)
+end
+end)
+
+function ai.SetKeybind(an,key)
+ai.Keybind=tostring(key or"")
+refreshKey()
+end
+
+function ai.GetKeybind(an)
+return ai.Keybind
+end
+end
 
 function ai.Set(an,ao,ap,aq)
 if aj then
