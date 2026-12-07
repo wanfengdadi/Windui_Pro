@@ -19015,6 +19015,9 @@ end
 
 task.wait(0.06)
 aw.Closed=false
+if aw.UpdateBottomSearch then
+aw:UpdateBottomSearch()
+end
 autoHideOnOpen()
 
 aw.UIElements.Main.Size=UDim2.new(aw.Size.X.Scale,aw.Size.X.Offset,0,100)
@@ -19121,6 +19124,22 @@ end
 
 aw.CanDropdown=false
 aw.Closed=true
+if aw.__bottomSearchOpen and aw.__bottomSearcher then
+local searcher=aw.__bottomSearcher
+aw.__bottomSearcher=nil
+aw.__bottomSearchOpen=false
+pcall(function()
+searcher:Close(true)
+end)
+end
+if aw.UpdateBottomSearch then
+task.delay(0.25,function()
+if aw.Destroyed or not aw.Closed then
+return
+end
+aw:UpdateBottomSearch()
+end)
+end
 autoHideOnClose()
 
 ap(aw.UIElements.Main,0.9,{
@@ -19220,6 +19239,10 @@ end
 return F
 end
 function aw.Destroy(C)
+if aw.BottomSearchBar then
+aw.BottomSearchEnabled=false
+aw.BottomSearchBar.Visible=false
+end
 return aw:Close():Destroy()
 end
 function aw.Toggle(C)
@@ -19886,6 +19909,363 @@ R=true
 aw.CanResize=false
 end)
 end
+
+--[[
+	WindUI · Bottom Search Bar
+	窗口收起（Close）后，在屏幕底部中间浮现一个搜索条：
+	  · 动画与窗口开/关同款（Size tween + Quint/Out，从 0 高度往上展开）
+	  · 点击后打开 WindUI 自带搜索，搜索关闭后窗口重新收起、搜索条再次浮现
+	  · 与左侧 tab 里的搜索框完全独立，互不影响
+
+	挂载点：库内 a.ae()（窗口工厂）里、`if not aw.HideSearchBar then ... end` 之后
+	对外 API：
+	  Window:SetBottomSearch(true/false)   -- 开关这套底部搜索条
+	  Window:GetBottomSearch()             -- 读取开关状态
+	  Window:OpenSearch()                  -- 手动打开内置搜索
+]]
+
+do
+	local bs = {
+		Height = 46,
+		Bottom = 30,
+		Radius = 23,
+		MinWidth = 300,
+		MaxWidth = 460,
+		WidthRatio = 0.46,
+		ShowTime = 0.45,
+		HideTime = 0.3,
+		Easing = Enum.EasingStyle.Quint,
+		Direction = Enum.EasingDirection.Out,
+		SurfaceTransparency = 0.06,
+	}
+
+	aw.BottomSearchEnabled = false
+	aw.BottomSearchBar = nil
+	aw.__bottomSearchAnimToken = 0
+	aw.__bottomSearchOpen = false
+
+	local function bottomBarWidth()
+		local camera = workspace.CurrentCamera
+		local viewport = camera and camera.ViewportSize or Vector2.new(1280, 720)
+		return math.clamp(viewport.X * bs.WidthRatio, bs.MinWidth, bs.MaxWidth)
+	end
+
+	local function bottomBarFullSize()
+		return UDim2.new(0, bottomBarWidth(), 0, bs.Height)
+	end
+
+	local function bottomBarEmptySize()
+		return UDim2.new(0, bottomBarWidth(), 0, 0)
+	end
+
+	-- 显示 / 隐藏（动画或瞬切）
+	function aw.SetBottomSearchVisible(self, visible, instant)
+		local bar = aw.BottomSearchBar
+		if not bar or not bar.Parent then
+			return
+		end
+
+		aw.__bottomSearchAnimToken = aw.__bottomSearchAnimToken + 1
+		local token = aw.__bottomSearchAnimToken
+
+		local function stillMine()
+			return token == aw.__bottomSearchAnimToken and aw.BottomSearchBar == bar and bar.Parent ~= nil
+		end
+
+		if visible then
+			bar.Visible = true
+
+			if instant then
+				bar.Size = bottomBarFullSize()
+				bar.GroupTransparency = 0
+			else
+				bar.Size = bottomBarEmptySize()
+				bar.GroupTransparency = 1
+				ap(bar, bs.ShowTime, {
+					Size = bottomBarFullSize(),
+					GroupTransparency = 0,
+				}, bs.Easing, bs.Direction):Play()
+			end
+		else
+			if instant then
+				bar.Size = bottomBarEmptySize()
+				bar.GroupTransparency = 1
+				bar.Visible = false
+			else
+				ap(bar, bs.HideTime, {
+					Size = bottomBarEmptySize(),
+					GroupTransparency = 1,
+				}, bs.Easing, bs.Direction):Play()
+
+				task.delay(bs.HideTime + 0.05, function()
+					if stillMine() then
+						bar.Visible = false
+					end
+				end)
+			end
+		end
+	end
+
+	-- 跟着窗口状态刷新：窗口收起才显示
+	function aw.UpdateBottomSearch(self, instant)
+		if aw.Destroyed then
+			return
+		end
+
+		if not aw.BottomSearchEnabled then
+			if aw.BottomSearchBar then
+				aw:SetBottomSearchVisible(false, instant)
+			end
+			return
+		end
+
+		if not aw.BottomSearchBar then
+			aw:BuildBottomSearch()
+		end
+
+		aw:SetBottomSearchVisible(aw.Closed == true, instant)
+	end
+
+	-- 创建底部搜索条
+	function aw.BuildBottomSearch(self)
+		if aw.BottomSearchBar and aw.BottomSearchBar.Parent then
+			return aw.BottomSearchBar
+		end
+
+		local screenGui = av.WindUI and av.WindUI.ScreenGui
+		if not screenGui then
+			return nil
+		end
+
+		local iconData = an.Icon("search") or an.Icon("magnifying-glass")
+		local iconImage = iconData and iconData[1] or ""
+		local iconRectSize = iconData and iconData[2] and iconData[2].ImageRectSize or Vector2.new(0, 0)
+		local iconRectOffset = iconData and iconData[2] and iconData[2].ImageRectPosition or Vector2.new(0, 0)
+
+		local bar = ao("CanvasGroup", {
+			Name = "WindUIBottomSearch",
+			Parent = screenGui,
+			Size = bottomBarEmptySize(),
+			Position = UDim2.new(0.5, 0, 1, -bs.Bottom),
+			AnchorPoint = Vector2.new(0.5, 1),
+			BackgroundTransparency = 1,
+			GroupTransparency = 1,
+			ClipsDescendants = true,
+			Visible = false,
+			ZIndex = 15000,
+			Active = false,
+		}, {
+			an.NewRoundFrame(bs.Radius, "Squircle", {
+				Name = "Surface",
+				Size = UDim2.new(1, 0, 1, 0),
+				ThemeTag = {
+					ImageColor3 = "WindowSearchBarBackground",
+				},
+				ImageTransparency = bs.SurfaceTransparency,
+				ZIndex = 1,
+			}, {
+				an.NewRoundFrame(bs.Radius, "SquircleGlass", {
+					Name = "Outline",
+					Size = UDim2.new(1, 1, 1, 1),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.new(0.5, 0, 0.5, 0),
+					ThemeTag = {
+						ImageColor3 = "White",
+					},
+					ImageTransparency = 0.92,
+					ZIndex = 2,
+				}),
+				ao("ImageLabel", {
+					Name = "Icon",
+					Image = iconImage,
+					ImageRectSize = iconRectSize,
+					ImageRectOffset = iconRectOffset,
+					BackgroundTransparency = 1,
+					ThemeTag = {
+						ImageColor3 = "Icon",
+					},
+					ImageTransparency = 0.25,
+					Size = UDim2.new(0, 18, 0, 18),
+					AnchorPoint = Vector2.new(0, 0.5),
+					Position = UDim2.new(0, 18, 0.5, 0),
+					ZIndex = 3,
+				}),
+				ao("TextLabel", {
+					Name = "Placeholder",
+					BackgroundTransparency = 1,
+					Text = "Search...",
+					TextSize = 17,
+					TextXAlignment = "Left",
+					TextYAlignment = "Center",
+					TextTruncate = "AtEnd",
+					ThemeTag = {
+						TextColor3 = "Placeholder",
+					},
+					FontFace = Font.new(an.Font, Enum.FontWeight.Medium),
+					Size = UDim2.new(1, -78, 1, 0),
+					Position = UDim2.new(0, 46, 0, 0),
+					ZIndex = 3,
+				}),
+				ao("TextButton", {
+					Name = "Hitbox",
+					Size = UDim2.new(1, 0, 1, 0),
+					BackgroundTransparency = 1,
+					Text = "",
+					AutoButtonColor = false,
+					Active = true,
+					ZIndex = 5,
+				}),
+			}),
+		})
+
+		aw.BottomSearchBar = bar
+
+		local surface = bar:FindFirstChild("Surface")
+		local hitbox = bar:FindFirstChild("Hitbox", true)
+
+		-- 屏幕尺寸变化（横竖屏/分辨率）时保持居中与宽度
+		local camera = workspace.CurrentCamera
+		if camera then
+			an.AddSignal(camera:GetPropertyChangedSignal("ViewportSize"), function()
+				if not bar.Parent then
+					return
+				end
+				bar.Position = UDim2.new(0.5, 0, 1, -bs.Bottom)
+				if bar.Visible then
+					bar.Size = bottomBarFullSize()
+				else
+					bar.Size = bottomBarEmptySize()
+				end
+			end)
+		end
+
+		if surface then
+			an.AddSignal(hitbox.MouseEnter, function()
+				ap(surface, 0.12, { ImageTransparency = 0 }, bs.Easing, bs.Direction):Play()
+			end)
+			an.AddSignal(hitbox.MouseLeave, function()
+				ap(surface, 0.12, { ImageTransparency = bs.SurfaceTransparency }, bs.Easing, bs.Direction):Play()
+			end)
+			an.AddSignal(hitbox.InputBegan, function(input)
+				if input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch then
+					ap(surface, 0.08, { ImageTransparency = bs.SurfaceTransparency }, bs.Easing, bs.Direction):Play()
+				end
+			end)
+		end
+
+		an.AddSignal(hitbox.MouseButton1Click, function()
+			aw:OpenSearch()
+		end)
+
+		return bar
+	end
+
+	-- 打开内置搜索；如果窗口是收起的，会先把窗口展开，搜索关闭后再收回去
+	function aw.OpenSearch(self)
+		if aw.Destroyed or aw.__bottomSearchOpen then
+			return
+		end
+
+		local fromBottom = aw.Closed == true
+		aw.__bottomSearchOpen = true
+
+		if fromBottom then
+			aw:Open()
+		end
+
+		local searchModule = a.load"ad"
+		local tabs = aw.TabModule
+		local tabBefore = tabs and tabs.SelectedTab or nil
+
+		local function launchOverlay()
+			if aw.Destroyed or not aw.__bottomSearchOpen then
+				return
+			end
+
+			ap(aB, 0.25, { ImageTransparency = 0.65 }):Play()
+			aB.Active = true
+			aw.CanResize = false
+
+			if not tabs then
+				aw.__bottomSearchOpen = false
+				ap(aB, 0.22, { ImageTransparency = 1 }):Play()
+				aB.Active = false
+				aw.CanResize = aw.Resizable and true or false
+				return
+			end
+
+			local ok, err = pcall(function()
+				aw.__bottomSearcher = searchModule.new(tabs, aw.UIElements.Main, function()
+					aw.__bottomSearchOpen = false
+					aw.__bottomSearcher = nil
+
+					ap(aB, 0.22, { ImageTransparency = 1 }):Play()
+					task.delay(0.22, function()
+						if not aw.__bottomSearchOpen and aB and aB.Parent then
+							aB.Active = false
+						end
+					end)
+
+					-- 在搜索里点结果跳走了 tab 就保持窗口打开；只是关掉搜索就把窗口收回去
+					local navigated = tabs and tabs.SelectedTab ~= tabBefore
+
+					if aw.Resizable and not aw.Closed then
+						aw.CanResize = true
+					end
+
+					if fromBottom and not navigated and not aw.Closed then
+						task.delay(0.06, function()
+							if not aw.Destroyed and not aw.Closed then
+								aw:Close()
+							end
+						end)
+					end
+				end)
+			end)
+
+			if not ok then
+				aw.__bottomSearchOpen = false
+				ap(aB, 0.22, { ImageTransparency = 1 }):Play()
+				aB.Active = false
+				aw.CanResize = aw.Resizable and true or false
+				warn("[ WindUI ] BottomSearch failed: " .. tostring(err))
+			end
+		end
+
+		if fromBottom then
+			-- 等窗口展开动画走完，否则搜索框会落在高度为 0 的窗口里
+			task.delay(0.55, launchOverlay)
+		else
+			launchOverlay()
+		end
+	end
+
+	-- 对外开关
+	function aw.SetBottomSearch(self, enabled)
+		if enabled == nil then
+			enabled = not aw.BottomSearchEnabled
+		end
+
+		aw.BottomSearchEnabled = enabled and true or false
+
+		if aw.BottomSearchEnabled then
+			if not aw.BottomSearchBar then
+				aw:BuildBottomSearch()
+			end
+			aw:UpdateBottomSearch()
+		elseif aw.BottomSearchBar then
+			aw:SetBottomSearchVisible(false, false)
+		end
+
+		return aw
+	end
+
+	function aw.GetBottomSearch(self)
+		return aw.BottomSearchEnabled == true
+	end
+end
+
 
 
 
