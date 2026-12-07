@@ -17858,6 +17858,7 @@ PaddingRight=UDim.new(0,aw.UIPadding/2),
 }),
 })
 
+aw.UIElements.UserCard=d
 function aw.User.Enable(f)
 aw.User.Enabled=true
 ap(
@@ -17909,6 +17910,189 @@ ap(d.UserIcon,0.04,{ImageTransparency=1}):Play()
 ap(d.Outline,0.04,{ImageTransparency=1}):Play()
 end)
 end
+end
+
+-- ===== 用户卡片：角标 + 名字打码 =====
+do
+	local badgeWords = {}
+	for _, word in ipairs({"Pro", "Plus", "Dev", "Test", "Beta"}) do
+		badgeWords[string.lower(word)] = word
+	end
+
+	aw.Badge = nil
+	aw.__badgeWord = nil
+	aw.__nameMasked = false
+
+	local function maskText(text, keep)
+		if type(text) ~= "string" or text == "" then
+			return text or ""
+		end
+
+		local length = utf8.len(text) or string.len(text)
+		if length <= keep then
+			return text
+		end
+
+		local cut = utf8.offset(text, keep + 1)
+		local head = cut and string.sub(text, 1, cut - 1) or string.sub(text, 1, keep)
+		return head .. string.rep("*", math.min(length - keep, 8))
+	end
+
+	local function ensureBadge()
+		if aw.Badge and aw.Badge.Parent then
+			return aw.Badge
+		end
+
+		local main = aw.UIElements and aw.UIElements.Main
+		if not main then
+			return nil
+		end
+
+		local cardWidth = aw.SideBarWidth - (aw.UIPadding / 2)
+		local cardHeight = 42 + aw.UIPadding
+
+		local badge = an.NewRoundFrame(999, "Squircle", {
+			Name = "WindUIBadge",
+			Size = UDim2.new(0, 0, 0, 20),
+			AutomaticSize = "X",
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(0, (aw.UIPadding / 2) + cardWidth - 8, 1, -(aw.UIPadding / 2) - cardHeight + 26),
+			ZIndex = 200,
+			ThemeTag = {
+				ImageColor3 = "Primary",
+			},
+			ImageTransparency = 0.15,
+			Visible = false,
+		}, {
+			ao("UIPadding", {
+				PaddingLeft = UDim.new(0, 7),
+				PaddingRight = UDim.new(0, 7),
+			}),
+			ao("TextLabel", {
+				Name = "Text",
+				BackgroundTransparency = 1,
+				Text = "",
+				TextSize = 11,
+				TextTransparency = 1,
+				TextXAlignment = "Center",
+				TextYAlignment = "Center",
+				TextColor3 = Color3.new(1, 1, 1),
+				AutomaticSize = "X",
+				Size = UDim2.new(0, 0, 1, 0),
+				FontFace = Font.new(an.Font, Enum.FontWeight.SemiBold),
+			}),
+		})
+
+		badge.Parent = main
+		aw.Badge = badge
+		return badge
+	end
+
+	-- 只接受 Pro / Plus / Dev / Test / Beta，其它值直接隐藏
+	function aw.SetBadge(self, value)
+		local word = nil
+		if type(value) == "string" and value ~= "" then
+			word = badgeWords[string.lower(value)]
+		end
+
+		aw.__badgeWord = word
+
+		local badge = aw.Badge
+		if not word then
+			if badge and badge.Parent then
+				local label = badge:FindFirstChild("Text")
+				ap(badge, 0.18, { ImageTransparency = 1 }):Play()
+				if label then
+					ap(label, 0.16, { TextTransparency = 1 }):Play()
+				end
+				task.delay(0.2, function()
+					if badge.Parent and aw.__badgeWord == nil then
+						badge.Visible = false
+					end
+				end)
+			end
+			return aw
+		end
+
+		badge = ensureBadge()
+		if not badge then
+			return aw
+		end
+
+		local card = aw.UIElements and aw.UIElements.UserCard
+		badge.Visible = card == nil or card.Visible == true
+
+		local label = badge:FindFirstChild("Text")
+		if label then
+			label.Text = word
+			ap(label, 0.2, { TextTransparency = 0 }):Play()
+		end
+
+		ap(badge, 0.2, { ImageTransparency = 0.15 }):Play()
+		return aw
+	end
+
+	function aw.GetBadge(self)
+		return aw.__badgeWord
+	end
+
+	local function nameLabels()
+		local card = aw.UIElements and aw.UIElements.UserCard
+		local frame = card and card:FindFirstChild("UserIcon") and card.UserIcon:FindFirstChild("Frame")
+		return frame and frame:FindFirstChild("DisplayName"), frame and frame:FindFirstChild("UserName")
+	end
+
+	-- 真名 ←→ 打码名，渐变切换
+	function aw.SetNameMasked(self, masked, instant)
+		local display, user = nameLabels()
+		if not display or not user then
+			return aw
+		end
+
+		aw.__realDisplayName = aw.__realDisplayName or display.Text
+		aw.__realUserName = aw.__realUserName or user.Text
+
+		local targetDisplay = masked and maskText(aw.__realDisplayName, 2) or aw.__realDisplayName
+		local targetUser = masked and maskText(aw.__realUserName, 4) or aw.__realUserName
+
+		aw.__nameMasked = masked == true
+
+		if instant then
+			display.Text = targetDisplay
+			user.Text = targetUser
+			display.TextTransparency = 0
+			user.TextTransparency = 0.6
+			return aw
+		end
+
+		ap(display, 0.16, { TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+		ap(user, 0.16, { TextTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+
+		task.delay(0.18, function()
+			if not display.Parent or not user.Parent then
+				return
+			end
+			display.Text = targetDisplay
+			user.Text = targetUser
+			ap(display, 0.24, { TextTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+			ap(user, 0.24, { TextTransparency = 0.6 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
+		end)
+
+		return aw
+	end
+
+	function aw.GetNameMasked(self)
+		return aw.__nameMasked == true
+	end
+
+	local card = aw.UIElements and aw.UIElements.UserCard
+	if card then
+		an.AddSignal(card:GetPropertyChangedSignal("Visible"), function()
+			if aw.Badge and aw.Badge.Parent then
+				aw.Badge.Visible = card.Visible and aw.__badgeWord ~= nil
+			end
+		end)
+	end
 end
 
 local f
