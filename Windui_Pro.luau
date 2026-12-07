@@ -18026,6 +18026,20 @@ do
 		if label then
 			label.Text = word
 			ap(label, 0.2, { TextTransparency = 0 }):Play()
+
+			-- AutomaticSize 偶尔算不出宽度，用 TextBounds 再兜一次
+			task.defer(function()
+				if not badge.Parent or not label.Parent then
+					return
+				end
+				local width = label.TextBounds.X
+				if width and width > 0 then
+					badge.AutomaticSize = Enum.AutomaticSize.None
+					label.AutomaticSize = Enum.AutomaticSize.None
+					label.Size = UDim2.new(1, 0, 1, 0)
+					badge.Size = UDim2.new(0, math.ceil(width) + 16, 0, 20)
+				end
+			end)
 		end
 
 		ap(badge, 0.2, { ImageTransparency = 0.15 }):Play()
@@ -20125,7 +20139,7 @@ do
 		HideTime = 0.3,
 		Easing = Enum.EasingStyle.Quint,
 		Direction = Enum.EasingDirection.Out,
-		SurfaceTransparency = 0.06,
+		SurfaceTransparency = 0,
 	}
 
 	aw.BottomSearchEnabled = false
@@ -20133,7 +20147,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-07b"
+	aw.__bottomSearchBuild = "2026-12-07c"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
@@ -20169,6 +20183,32 @@ do
 		return UDim2.new(bs.WidthScale, 0, 0, 0)
 	end
 
+	-- 底部搜索条出现时给各 tab 的滚动区多留一点空间，避免挡住最后一排
+	local function applyBottomInset(extra)
+		local mainBar = aw.UIElements and aw.UIElements.MainBar
+		if not mainBar then
+			return
+		end
+
+		for _, child in ipairs(mainBar:GetChildren()) do
+			if child:IsA("Frame")
+				and child.Name ~= "TopFade"
+				and child.Name ~= "BottomFade"
+				and child.Name ~= "Background" then
+				local scroll = child:IsA("ScrollingFrame") and child or child:FindFirstChildWhichIsA("ScrollingFrame", true)
+				local pad = scroll and scroll:FindFirstChildOfClass("UIPadding")
+				if pad then
+					local base = scroll:GetAttribute("WindUIBaseBottomPad")
+					if base == nil then
+						base = pad.PaddingBottom.Offset
+						scroll:SetAttribute("WindUIBaseBottomPad", base)
+					end
+					pad.PaddingBottom = UDim.new(0, base + (extra or 0))
+				end
+			end
+		end
+	end
+
 	-- 显示 / 隐藏（动画或瞬切）
 	function aw.SetBottomSearchVisible(self, visible, instant)
 		local bar = aw.BottomSearchBar
@@ -20185,6 +20225,7 @@ do
 
 		if visible then
 			bar.Visible = true
+			applyBottomInset(56)
 
 			if instant then
 				bar.Size = bottomBarFullSize()
@@ -20198,6 +20239,7 @@ do
 				}, bs.Easing, bs.Direction):Play()
 			end
 		else
+			applyBottomInset(0)
 			if instant then
 				bar.Size = bottomBarEmptySize()
 				bar.GroupTransparency = 1
