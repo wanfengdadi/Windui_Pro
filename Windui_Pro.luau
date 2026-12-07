@@ -7670,7 +7670,7 @@ Desc=ai.Desc,
 
 Window=ah.Window,
 Parent=ah.Parent,
-TextOffset=(52)+((ah.Keybind~=false)and 64 or 0),
+TextOffset=(52),
 Hover=false,
 Tab=ah.Tab,
 Index=ah.Index,
@@ -7728,139 +7728,6 @@ end
 
 al.AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5)
 al.Position=UDim2.new(1,0,ah.Window.NewElements and 0 or 0.5,0)
-
--- ===== 开关左侧的 keybind 胶囊：点它设键，按键切换开关 =====
-if ah.Keybind~=false then
-ai.Keybind=type(ah.Keybind)=="string"and ah.Keybind or""
-
-local uis=game:GetService"UserInputService"
-local switchWidth=(ai.Type=="Checkbox")and 26 or(ah.Window.NewElements and 52 or 40.8)
-
-local keyPill=ab("TextButton",{
-Name="Keybind",
-Size=UDim2.new(0,46,0,24),
-AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5),
-Position=UDim2.new(1,-(switchWidth+8),ah.Window.NewElements and 0 or 0.5,0),
-BackgroundTransparency=1,
-AutoButtonColor=false,
-Text="",
-ZIndex=12,
-},{
-aa.NewRoundFrame(8,"Squircle",{
-Name="Surface",
-Size=UDim2.new(1,0,1,0),
-ThemeTag={
-ImageColor3="LabelBackground",
-ImageTransparency="LabelBackgroundTransparency",
-},
-}),
-aa.NewRoundFrame(8,"SquircleGlass",{
-Name="Outline",
-Size=UDim2.new(1,1,1,1),
-AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.new(0.5,0,0.5,0),
-ThemeTag={
-ImageColor3="White",
-},
-ImageTransparency=0.9,
-}),
-ab("TextLabel",{
-Name="Label",
-BackgroundTransparency=1,
-Size=UDim2.new(1,0,1,0),
-Text="--",
-TextSize=12,
-TextXAlignment="Center",
-TextYAlignment="Center",
-TextTransparency=0.1,
-FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
-ThemeTag={
-TextColor3="Text",
-},
-ZIndex=13,
-}),
-})
-keyPill.Parent=ai.ToggleFrame.UIElements.Main
-
-local keyLabel=keyPill.Label
-local capturing=false
-
-local keyOutline=keyPill:FindFirstChild("Outline")
-
-local function refreshKey()
-keyLabel.Text=(ai.Keybind~=""and ai.Keybind)or"--"
-task.defer(function()
-if not keyPill.Parent then
-return
-end
-local w=keyLabel.TextBounds.X
-if w and w>0 then
-keyPill.Size=UDim2.new(0,math.max(40,math.ceil(w)+18),0,24)
-end
-end)
-end
-refreshKey()
-
-local function stopCapture()
-capturing=false
-refreshKey()
-if keyOutline then
-ac(keyOutline,0.12,{ImageTransparency=0.9}):Play()
-end
-end
-
-aa.AddSignal(keyPill.InputBegan,function(input)
-if input.UserInputType~=Enum.UserInputType.MouseButton1
-and input.UserInputType~=Enum.UserInputType.Touch then
-return
-end
-if capturing then
-stopCapture()
-return
-end
-capturing=true
-keyLabel.Text="..."
-if keyOutline then
-ac(keyOutline,0.12,{ImageTransparency=0.45}):Play()
-end
-end)
-
-aa.AddSignal(uis.InputBegan,function(input)
-if input.UserInputType~=Enum.UserInputType.Keyboard then
-return
-end
-
-if capturing then
-if input.KeyCode==Enum.KeyCode.Escape then
-stopCapture()
-else
-ai.Keybind=input.KeyCode.Name
-capturing=false
-refreshKey()
-if keyOutline then
-ac(keyOutline,0.12,{ImageTransparency=0.9}):Play()
-end
-end
-return
-end
-
-if ai.Keybind~=""and input.KeyCode.Name==ai.Keybind then
-if uis:GetFocusedTextBox()then
-return
-end
-ai:Set(not ai.Value,nil,false)
-end
-end)
-
-function ai.SetKeybind(an,key)
-ai.Keybind=tostring(key or"")
-refreshKey()
-end
-
-function ai.GetKeybind(an)
-return ai.Keybind
-end
-end
 
 function ai.Set(an,ao,ap,aq)
 if aj then
