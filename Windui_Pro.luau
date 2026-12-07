@@ -18329,6 +18329,7 @@ if state==nil then
 state=not aw.SideBarCollapsed
 end
 aw.SideBarCollapsed=state
+aw.__sideBarAnimUntil=os.clock()+0.34
 if aw.UpdateBottomSearch then
 if state then
 task.delay(0.24,function()
@@ -19948,6 +19949,33 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
+	aw.__bottomSearchBuild = "2026-12-07b"
+
+	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
+	local function isSideBarCollapsed()
+		if aw.SideBarCollapsed == true then
+			return true
+		end
+
+		if os.clock() < (aw.__sideBarAnimUntil or 0) then
+			return false
+		end
+
+		local container = aw.UIElements and aw.UIElements.SideBarContainer
+		if not container then
+			return false
+		end
+
+		if container.Visible == false then
+			return true
+		end
+
+		if container.Size.X.Offset <= 1 then
+			return true
+		end
+
+		return false
+	end
 
 	local function bottomBarFullSize()
 		return UDim2.new(bs.WidthScale, 0, 0, bs.Height)
@@ -20011,6 +20039,15 @@ do
 			return
 		end
 
+		-- 搜索打开期间保持收起，等搜索关闭后再浮回来
+		if aw.__bottomSearchOpen then
+			if aw.__bottomSearchShown then
+				aw.__bottomSearchShown = false
+				aw:SetBottomSearchVisible(false, instant)
+			end
+			return
+		end
+
 		if not aw.BottomSearchEnabled then
 			if aw.BottomSearchBar and aw.__bottomSearchShown then
 				aw.__bottomSearchShown = false
@@ -20023,7 +20060,7 @@ do
 			aw:BuildBottomSearch()
 		end
 
-		local shouldShow = aw.SideBarCollapsed == true and aw.Closed ~= true
+		local shouldShow = isSideBarCollapsed() and aw.Closed ~= true
 		if aw.__bottomSearchShown == shouldShow then
 			return
 		end
@@ -20129,20 +20166,14 @@ do
 		local surface = bar:FindFirstChild("Surface")
 		local hitbox = bar:FindFirstChild("Hitbox", true)
 
-		-- 兜底：不经过 ToggleSidebar 手动隐藏侧栏时，也跟随侧栏宽度变化
+		-- 兜底：侧栏被任何方式收起/展开都跟着刷新
 		local sideBar = aw.UIElements and aw.UIElements.SideBarContainer
 		if sideBar then
 			an.AddSignal(sideBar:GetPropertyChangedSignal("Size"), function()
-				if aw.__bottomSearchOpen or not aw.BottomSearchEnabled then
-					return
-				end
-				if sideBar.Size.X.Offset <= 1 then
-					if not aw.Closed then
-						aw:UpdateBottomSearch()
-					end
-				elseif aw.__bottomSearchShown then
-					aw:UpdateBottomSearch()
-				end
+				aw:UpdateBottomSearch()
+			end)
+			an.AddSignal(sideBar:GetPropertyChangedSignal("Visible"), function()
+				aw:UpdateBottomSearch()
 			end)
 		end
 
@@ -20234,6 +20265,21 @@ do
 				aw:BuildBottomSearch()
 			end
 			aw:UpdateBottomSearch()
+
+			if not aw.__bottomSearchLoop then
+				aw.__bottomSearchLoop = true
+				task.spawn(function()
+					while not aw.Destroyed do
+						task.wait(0.35)
+						if aw.BottomSearchEnabled and not aw.Destroyed then
+							local shouldShow = isSideBarCollapsed() and aw.Closed ~= true
+							if shouldShow ~= aw.__bottomSearchShown then
+								aw:UpdateBottomSearch()
+							end
+						end
+					end
+				end)
+			end
 		elseif aw.BottomSearchBar then
 			aw.__bottomSearchShown = false
 			aw:SetBottomSearchVisible(false, false)
