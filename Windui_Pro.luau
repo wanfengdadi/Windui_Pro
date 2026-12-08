@@ -9518,29 +9518,38 @@ ImageTransparency=0.3,
 ZIndex=5,
 })
 img.Parent=preview
+return img
 end
 
 local title=al("TextLabel",{
 Text=(ao.Window and ao.Window.Title)or"UI",
-TextSize=11,
-TextTruncate="AtEnd",
+TextScaled=true,
+TextWrapped=false,
 BackgroundTransparency=1,
 TextColor3=Color3.new(1,1,1),
 TextTransparency=0.08,
 FontFace=Font.new(ak.Font,Enum.FontWeight.Medium),
-Size=UDim2.new(0,240,0,18),
+Size=UDim2.new(0,100,1,-6),
 ZIndex=5,
 })
+local titleConstraint=al("UITextSizeConstraint",{MaxTextSize=11,MinTextSize=7})
+titleConstraint.Parent=title
+title.Parent=preview
+
+local layoutFn
 
 if previewLayout=="Left"then
-title.AnchorPoint=Vector2.new(1,0.5)
-title.Position=UDim2.new(1,-14,0.5,0)
 previewIcon("panel-left",48,false)
 previewIcon("undo-2",70,false)
 previewIcon("redo-2",90,false)
+
+layoutFn=function(w)
+title.AnchorPoint=Vector2.new(0,0.5)
+title.Position=UDim2.new(0,116,0.5,0)
+title.Size=UDim2.new(0,math.max(w-130,30),1,-6)
+title.TextXAlignment="Right"
+end
 elseif previewLayout=="RightTab"then
-title.AnchorPoint=Vector2.new(0.5,0.5)
-title.Position=UDim2.new(0.5,0,0.5,0)
 previewIcon("undo-2",-58,true)
 previewIcon("redo-2",-38,true)
 
@@ -9556,32 +9565,36 @@ ZIndex=5,
 divider.Parent=preview
 
 previewIcon("panel-left",-8,true)
+
+layoutFn=function(w)
+title.AnchorPoint=Vector2.new(0,0.5)
+title.Position=UDim2.new(0,48,0.5,0)
+title.Size=UDim2.new(0,math.max(w-132,30),1,-6)
+title.TextXAlignment="Center"
+end
 else
-title.AnchorPoint=Vector2.new(0.5,0.5)
-title.Position=UDim2.new(0.5,0,0.5,0)
 previewIcon("panel-left",48,false)
 previewIcon("undo-2",-30,true)
 previewIcon("redo-2",-10,true)
-end
 
-title.Parent=preview
+layoutFn=function(w)
+title.AnchorPoint=Vector2.new(0,0.5)
+title.Position=UDim2.new(0,116,0.5,0)
+title.Size=UDim2.new(0,math.max(w-172,30),1,-6)
+title.TextXAlignment="Center"
+end
+end
 
 local function fitPreviewTitle()
 local w=preview.AbsoluteSize.X
 if w<=0 then
 return
 end
-
-if previewLayout=="Left"then
-title.Size=UDim2.new(0,math.max(w-140,40),1,0)
-elseif previewLayout=="RightTab"then
-title.Size=UDim2.new(0,math.max(w-160,60),1,0)
-else
-title.Size=UDim2.new(0,math.max(w-150,60),1,0)
-end
+layoutFn(w)
 end
 
 af.AddSignal(preview:GetPropertyChangedSignal"AbsoluteSize",fitPreviewTitle)
+fitPreviewTitle()
 task.defer(fitPreviewTitle)
 end)
 end
@@ -10163,14 +10176,16 @@ markDivider.Parent=holder
 local markTitle=ag("TextLabel",{
 BackgroundTransparency=1,
 Text="",
-TextSize=10,
-TextTruncate="AtEnd",
+TextScaled=true,
+TextWrapped=false,
 TextColor3=Color3.new(1,1,1),
 TextTransparency=0.15,
 FontFace=Font.new(af.Font,Enum.FontWeight.Medium),
 Size=UDim2.new(0,90,1,0),
 ZIndex=6,
 })
+local markTitleConstraint=ag("UITextSizeConstraint",{MaxTextSize=10,MinTextSize=5})
+markTitleConstraint.Parent=markTitle
 markTitle.Parent=holder
 
 local function placeMark(img,x,fromRight)
@@ -21193,7 +21208,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08t"
+	aw.__bottomSearchBuild = "2026-12-08u"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
