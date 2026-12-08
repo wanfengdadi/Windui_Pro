@@ -18572,7 +18572,7 @@ FontFace=Font.new(an.Font,Enum.FontWeight.Medium),
 BackgroundTransparency=1,
 TextTransparency=0.35,
 AutomaticSize="XY",
-Parent=aw.UIElements.Main and aw.UIElements.Main.Main.Topbar.Left.Title,
+Parent=aw.UIElements.Main and aw.UIElements.Main.Main.Topbar.TitleDock,
 TextXAlignment="Left",
 TextSize=13,
 LayoutOrder=2,
@@ -18679,22 +18679,6 @@ SortOrder="LayoutOrder",
 FillDirection="Horizontal",
 VerticalAlignment="Center",
 }),
-ao("Frame",{
-AutomaticSize="XY",
-BackgroundTransparency=1,
-Name="Title",
-Size=UDim2.new(0,0,1,0),
-LayoutOrder=2,
-},{
-ao("UIListLayout",{
-Padding=UDim.new(0,0),
-SortOrder="LayoutOrder",
-FillDirection="Vertical",
-VerticalAlignment="Center",
-}),
-x,
-u,
-}),
 ao("UIPadding",{
 PaddingLeft=UDim.new(0,4),
 }),
@@ -18731,6 +18715,24 @@ HorizontalAlignment="Left",
 Padding=UDim.new(0,aw.UIPadding/2),
 }),
 }),
+}),
+ao("Frame",{
+Name="TitleDock",
+AutomaticSize="XY",
+BackgroundTransparency=1,
+AnchorPoint=Vector2.new(1,0.5),
+Position=UDim2.new(1,-aw.UIPadding,0.5,0),
+ZIndex=3,
+},{
+ao("UIListLayout",{
+Padding=UDim.new(0,0),
+SortOrder="LayoutOrder",
+FillDirection="Vertical",
+VerticalAlignment="Center",
+HorizontalAlignment="Right",
+}),
+x,
+u,
 }),
 ao("Frame",{
 AutomaticSize="XY",
@@ -18799,8 +18801,10 @@ Name="NavButtons",
 Size=UDim2.new(0,0,1,0),
 AutomaticSize="X",
 BackgroundTransparency=1,
-LayoutOrder=-999,
-Parent=aw.UIElements.Main.Main.Topbar.Left,
+AnchorPoint=Vector2.new(0,0.5),
+Position=UDim2.new(0,0,0.5,0),
+ZIndex=3,
+Parent=aw.UIElements.Main.Main.Topbar,
 },{
 ao("UIListLayout",{
 FillDirection="Horizontal",
@@ -18818,9 +18822,9 @@ aw.UICorner-(aw.UIPadding/2),
 Size=UDim2.new(0,sidebarToggleBtnSize,0,sidebarToggleBtnSize),
 ThemeTag={ImageColor3="Text"},
 ImageTransparency=1,
-LayoutOrder=1,
+LayoutOrder=-999,
 Name="SidebarToggle",
-Parent=navGroup,
+Parent=aw.UIElements.Main.Main.Topbar.Left,
 },
 {
 sidebarIcon,
@@ -20374,31 +20378,30 @@ local topbar=aw.UIElements.Main.Main.Topbar
 local left=topbar.Left
 local right=topbar.Right
 local center=topbar.Center
+local dock=topbar:FindFirstChild("TitleDock")
 local scale=av.WindUI.UIScale or 1
 if scale<=0 then
 return
 end
 
-local leftW=left.AbsoluteSize.X/scale
-local rightW=right.AbsoluteSize.X/scale
-local topbarW=topbar.AbsoluteSize.X/scale
 local isMac=aw.Topbar.ButtonsType~="Default"
+local topbarW=topbar.AbsoluteSize.X/scale
+local pad=topbar:FindFirstChildOfClass("UIPadding")
+local padL=pad and pad.PaddingLeft.Offset or 0
+local padR=pad and pad.PaddingRight.Offset or 0
+local contentW=math.max(topbarW-padL-padR,0)
+local dotsW=isMac and(right.AbsoluteSize.X/scale)or 0
+local rightW=(not isMac)and(right.AbsoluteSize.X/scale)or 0
+local leftW=left.AbsoluteSize.X/scale
+local dockW=dock and(dock.AbsoluteSize.X/scale)or 0
+local navW=(navGroup and navGroup.AbsoluteSize.X/scale)or 0
 
-local startX=aw.UIPadding
-local endX=topbarW-aw.UIPadding
-
-if isMac then
-startX=startX+rightW
-end
+local leftX=isMac and(dotsW+aw.UIPadding-4)or 0
+local startX=leftX+leftW+6
+local endX=contentW-rightW-dockW-8
 
 if aw.TopbarAlign=="Right"then
-endX=endX-leftW
-else
-startX=startX+leftW
-end
-
-if not isMac then
-endX=endX-rightW
+endX=endX-navW-8
 end
 
 local space=math.max(endX-startX,0)
@@ -20412,32 +20415,52 @@ function aw.UpdateTopbarPosition(self,instant)
 local topbar=aw.UIElements.Main.Main.Topbar
 local left=topbar.Left
 local right=topbar.Right
+local dock=topbar:FindFirstChild("TitleDock")
 local scale=av.WindUI.UIScale or 1
-if scale<=0 then
+if scale<=0 or not dock then
 return
 end
 
+local isMac=aw.Topbar.ButtonsType~="Default"
+local topbarW=topbar.AbsoluteSize.X/scale
+local pad=topbar:FindFirstChildOfClass("UIPadding")
+local padL=pad and pad.PaddingLeft.Offset or 0
+local padR=pad and pad.PaddingRight.Offset or 0
+local contentW=math.max(topbarW-padL-padR,0)
+local dotsW=isMac and(right.AbsoluteSize.X/scale)or 0
+local rightW=(not isMac)and(right.AbsoluteSize.X/scale)or 0
 local leftW=left.AbsoluteSize.X/scale
-local target
+local navW=(navGroup and navGroup.AbsoluteSize.X/scale)or 0
+
+local leftX=isMac and(dotsW+aw.UIPadding-4)or 0
+
+local navX
+local dockRight
 
 if aw.TopbarAlign=="Right"then
-local margin=aw.UIPadding
-if aw.Topbar.ButtonsType=="Default"then
-margin=margin+(right.AbsoluteSize.X/scale)
-end
-target=UDim2.new(1,-(leftW+margin),0,0)
+navX=contentW-rightW-navW-(rightW>0 and 8 or 0)
+dockRight=rightW+navW+(rightW>0 and 8 or 0)
 else
-if aw.Topbar.ButtonsType=="Default"then
-target=UDim2.new(0,0,0,0)
-else
-target=UDim2.new(0,(right.AbsoluteSize.X/scale)+aw.UIPadding-4,0,0)
-end
+navX=leftX+leftW+6
+dockRight=rightW
 end
 
+local leftTarget=UDim2.new(0,leftX,0,0)
+local navTarget=UDim2.new(0,navX,0.5,0)
+local dockTarget=UDim2.new(1,-dockRight,0.5,0)
+
 if instant then
-left.Position=target
+left.Position=leftTarget
+dock.Position=dockTarget
+if navGroup then
+navGroup.Position=navTarget
+end
 else
-ap(left,0.32,{Position=target},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ap(left,0.3,{Position=leftTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ap(dock,0.3,{Position=dockTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+if navGroup then
+ap(navGroup,0.3,{Position=navTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
 end
 end
 
@@ -20688,7 +20711,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08e"
+	aw.__bottomSearchBuild = "2026-12-08f"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
