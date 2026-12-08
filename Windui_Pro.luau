@@ -9565,6 +9565,24 @@ previewIcon("redo-2",-10,true)
 end
 
 title.Parent=preview
+
+local function fitPreviewTitle()
+local w=preview.AbsoluteSize.X
+if w<=0 then
+return
+end
+
+if previewLayout=="Left"then
+title.Size=UDim2.new(0,math.max(w-170,40),1,0)
+elseif previewLayout=="RightTab"then
+title.Size=UDim2.new(0,math.max(w-190,60),1,0)
+else
+title.Size=UDim2.new(0,math.max(w-180,60),1,0)
+end
+end
+
+af.AddSignal(preview:GetPropertyChangedSignal"AbsoluteSize",fitPreviewTitle)
+task.defer(fitPreviewTitle)
 end)
 end
 
@@ -10144,7 +10162,7 @@ markDivider.Parent=holder
 local markTitle=ag("TextLabel",{
 BackgroundTransparency=1,
 Text="",
-TextSize=12,
+TextSize=11,
 TextTruncate="AtEnd",
 TextColor3=Color3.new(1,1,1),
 TextTransparency=0.15,
@@ -10201,7 +10219,7 @@ placeMark(markCollapse,-6,true)
 markTitle.TextXAlignment="Center"
 markTitle.AnchorPoint=Vector2.new(0.5,0.5)
 markTitle.Position=UDim2.new(0.5,0,0.5,0)
-markTitle.Size=UDim2.new(0,math.max(w-96,20),1,0)
+markTitle.Size=UDim2.new(0,math.max(w-84,20),1,0)
 else
 placeMark(markCollapse,38,false)
 placeMark(markBack,-24,true)
@@ -10209,7 +10227,7 @@ placeMark(markForward,-6,true)
 markTitle.TextXAlignment="Center"
 markTitle.AnchorPoint=Vector2.new(0.5,0.5)
 markTitle.Position=UDim2.new(0.5,0,0.5,0)
-markTitle.Size=UDim2.new(0,math.max(w-80,20),1,0)
+markTitle.Size=UDim2.new(0,math.max(w-72,20),1,0)
 end
 end
 
@@ -21174,7 +21192,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08p"
+	aw.__bottomSearchBuild = "2026-12-08r"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
