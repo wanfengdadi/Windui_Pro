@@ -9139,7 +9139,7 @@ end
 local function RecalculateListSize(animate)
 local at=ao.WindUI.DropdownGui.AbsoluteSize.Y
 
-local au=ap.UIElements.UIListLayout.AbsoluteContentSize.Y/ao.UIScale
+local au=ap.UIElements.UIListLayout.AbsoluteContentSize.Y
 local minH=ap.SearchBarEnabled and(aq.SearchBarHeight+(aq.MenuPadding*3))or(aq.MenuPadding*2)
 local aw=math.clamp(au+minH,minH,at)
 local targetSize=UDim2.fromOffset(ap.UIElements.MenuCanvas.AbsoluteSize.X,aw)
@@ -9522,7 +9522,7 @@ end
 
 local title=al("TextLabel",{
 Text=(ao.Window and ao.Window.Title)or"UI",
-TextSize=13,
+TextSize=11,
 TextTruncate="AtEnd",
 BackgroundTransparency=1,
 TextColor3=Color3.new(1,1,1),
@@ -9573,11 +9573,11 @@ return
 end
 
 if previewLayout=="Left"then
-title.Size=UDim2.new(0,math.max(w-170,40),1,0)
+title.Size=UDim2.new(0,math.max(w-140,40),1,0)
 elseif previewLayout=="RightTab"then
-title.Size=UDim2.new(0,math.max(w-190,60),1,0)
+title.Size=UDim2.new(0,math.max(w-160,60),1,0)
 else
-title.Size=UDim2.new(0,math.max(w-180,60),1,0)
+title.Size=UDim2.new(0,math.max(w-150,60),1,0)
 end
 end
 
@@ -10163,7 +10163,7 @@ markDivider.Parent=holder
 local markTitle=ag("TextLabel",{
 BackgroundTransparency=1,
 Text="",
-TextSize=11,
+TextSize=10,
 TextTruncate="AtEnd",
 TextColor3=Color3.new(1,1,1),
 TextTransparency=0.15,
@@ -21193,7 +21193,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08s"
+	aw.__bottomSearchBuild = "2026-12-08t"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
