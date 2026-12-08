@@ -17638,6 +17638,9 @@ if aw.Topbar=={}then
 aw.Topbar={Height=52,ButtonsType="Default"}
 end
 
+-- 顶栏返回/回去按钮开关：NavButtons 或 BackForward 任一为 false 就不显示
+aw.Topbar.NavButtons=(aw.Topbar.NavButtons~=false)and(aw.Topbar.BackForward~=false)
+
 if not ai:IsStudio()and aw.Folder and writefile then
 if not isfolder("WindUI/"..aw.Folder)then
 makefolder("WindUI/"..aw.Folder)
@@ -18790,6 +18793,23 @@ end
 end
 end
 
+local navGroup=ao("Frame",{
+Name="NavButtons",
+Size=UDim2.new(0,0,1,0),
+AutomaticSize="X",
+BackgroundTransparency=1,
+LayoutOrder=-999,
+Parent=aw.UIElements.Main.Main.Topbar.Left,
+},{
+ao("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Center",
+HorizontalAlignment="Left",
+Padding=UDim.new(0,6),
+SortOrder="LayoutOrder",
+}),
+})
+
 local sidebarBtn=an.NewRoundFrame(
 aw.UICorner-(aw.UIPadding/2),
 "Squircle",
@@ -18797,9 +18817,9 @@ aw.UICorner-(aw.UIPadding/2),
 Size=UDim2.new(0,sidebarToggleBtnSize,0,sidebarToggleBtnSize),
 ThemeTag={ImageColor3="Text"},
 ImageTransparency=1,
-LayoutOrder=-999,
+LayoutOrder=1,
 Name="SidebarToggle",
-Parent=aw.UIElements.Main.Main.Topbar.Left,
+Parent=navGroup,
 },
 {
 sidebarIcon,
@@ -18807,6 +18827,65 @@ ao("UIScale",{Scale=1}),
 },
 true
 )
+
+local navBack,navBackIcon,navForward,navForwardIcon
+
+local function createNavIconButton(name,iconName,order)
+	local data=an.Icon(iconName)
+	if not data then
+		return nil,nil
+	end
+
+	local iconLabel=ao("ImageLabel",{
+		Image=data[1],
+		ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
+		ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
+		BackgroundTransparency=1,
+		Size=UDim2.new(0,sidebarToggleIconSize-3,0,sidebarToggleIconSize-3),
+		AnchorPoint=Vector2.new(0.5,0.5),
+		Position=UDim2.new(0.5,0,0.5,0),
+		ThemeTag={ImageColor3="Icon"},
+		ImageTransparency=0.75,
+	})
+
+	local btn=an.NewRoundFrame(
+		aw.UICorner-(aw.UIPadding/2),
+		"Squircle",
+		{
+			Size=UDim2.new(0,sidebarToggleBtnSize,0,sidebarToggleBtnSize),
+			ThemeTag={ImageColor3="Text"},
+			ImageTransparency=1,
+			LayoutOrder=order,
+			Name=name,
+			Parent=navGroup,
+		},
+		{iconLabel},
+		true
+	)
+
+	an.AddSignal(btn.MouseEnter,function()
+		ap(btn,0.15,{ImageTransparency=0.93}):Play()
+	end)
+	an.AddSignal(btn.MouseLeave,function()
+		ap(btn,0.15,{ImageTransparency=1}):Play()
+	end)
+
+	return btn,iconLabel
+end
+
+if aw.Topbar.NavButtons then
+	navBack,navBackIcon=createNavIconButton(
+		"NavBack",
+		an.Icon("undo-2")and"undo-2"or"arrow-left",
+		2
+	)
+
+	navForward,navForwardIcon=createNavIconButton(
+		"NavForward",
+		an.Icon("redo-2")and"redo-2"or"arrow-right",
+		3
+	)
+end
 
 function aw.ToggleSidebar(self,state)
 if state==nil then
@@ -19913,6 +19992,79 @@ end)
 
 aw.TabModule=G
 
+-- ===== 顶栏「返回 / 回去」：tab 历史 =====
+do
+	local tabs=aw.TabModule
+	if tabs and navBack and navForward then
+		local history={}
+		local pos=0
+		local suppress=false
+
+		local function render()
+			local canBack=pos>1
+			local canForward=pos>0 and pos<#history
+
+			if navBackIcon then
+				ap(navBackIcon,0.2,{ImageTransparency=canBack and 0.12 or 0.75}):Play()
+			end
+			if navForwardIcon then
+				ap(navForwardIcon,0.2,{ImageTransparency=canForward and 0.12 or 0.75}):Play()
+			end
+
+			navBack.Active=canBack
+			navForward.Active=canForward
+		end
+
+		local function push(index)
+			if suppress or not index then
+				return
+			end
+			if history[pos]==index then
+				return
+			end
+
+			for i=#history,pos+1,-1 do
+				history[i]=nil
+			end
+
+			table.insert(history,index)
+			pos=#history
+			render()
+		end
+
+		local originalSelectTab=tabs.SelectTab
+		tabs.SelectTab=function(self,index,...)
+			local result=originalSelectTab(self,index,...)
+			push(tabs.SelectedTab)
+			return result
+		end
+
+		an.AddSignal(navBack.MouseButton1Click,function()
+			if pos<=1 then
+				return
+			end
+			pos=pos-1
+			suppress=true
+			tabs:SelectTab(history[pos])
+			suppress=false
+			render()
+		end)
+
+		an.AddSignal(navForward.MouseButton1Click,function()
+			if pos>=#history then
+				return
+			end
+			pos=pos+1
+			suppress=true
+			tabs:SelectTab(history[pos])
+			suppress=false
+			render()
+		end)
+
+		render()
+	end
+end
+
 function aw.Tab(H,J)
 J.Parent=aw.UIElements.SideBar.Frame
 return G.New(J,av.WindUI.UIScale)
@@ -20463,7 +20615,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08b"
+	aw.__bottomSearchBuild = "2026-12-08d"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
