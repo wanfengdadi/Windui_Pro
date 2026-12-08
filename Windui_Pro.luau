@@ -18124,12 +18124,31 @@ do
 	local repositionBadge
 
 	-- 只接受 Pro / Plus / Dev / Test / Beta，其它值直接隐藏
+	local function fitBadgeWidth()
+		local badge = aw.Badge
+		if not badge or not badge.Parent then
+			return
+		end
+		local label = badge:FindFirstChild("Text")
+		if not label then
+			return
+		end
+		local bounds = label.TextBounds.X
+		local width = (bounds and bounds > 0) and bounds or (#label.Text * 7)
+		badge.AutomaticSize = Enum.AutomaticSize.None
+		label.AutomaticSize = Enum.AutomaticSize.None
+		label.Size = UDim2.new(1, 0, 1, 0)
+		badge.Size = UDim2.new(0, math.ceil(width) + 18, 0, 20)
+	end
+
+	-- 只接受 Pro / Plus / Dev / Test / Beta，其它值直接隐藏
 	function aw.SetBadge(self, value)
 		local word = nil
 		if type(value) == "string" and value ~= "" then
 			word = badgeWords[string.lower(value)]
 		end
 
+		local previous = aw.__badgeWord
 		aw.__badgeWord = word
 
 		local badge = aw.Badge
@@ -18154,31 +18173,55 @@ do
 			return aw
 		end
 
+		local label = badge:FindFirstChild("Text")
+		if not label then
+			return aw
+		end
+
 		local card = aw.UIElements and aw.UIElements.UserCard
 		badge.Visible = aw.Closed ~= true and (card == nil or card.Visible == true)
 
-		local label = badge:FindFirstChild("Text")
-		if label then
+		-- 第一次出现
+		if previous == nil or label.Text == "" then
 			label.Text = word
-			ap(label, 0.2, { TextTransparency = 0 }):Play()
-
-			-- AutomaticSize 偶尔算不出宽度，用 TextBounds 再兜一次
+			label.TextTransparency = 0
+			badge.ImageTransparency = 0.15
+			fitBadgeWidth()
 			task.defer(function()
-				if not badge.Parent or not label.Parent then
-					return
-				end
-				local width = label.TextBounds.X
-				if width and width > 0 then
-					badge.AutomaticSize = Enum.AutomaticSize.None
-					label.AutomaticSize = Enum.AutomaticSize.None
-					label.Size = UDim2.new(1, 0, 1, 0)
-					badge.Size = UDim2.new(0, math.ceil(width) + 16, 0, 20)
-				end
-				repositionBadge()
+				fitBadgeWidth()
+				repositionBadge(false)
 			end)
+			return aw
 		end
 
-		ap(badge, 0.2, { ImageTransparency = 0.15 }):Play()
+		-- 同一个词：确保显示即可
+		if previous == word or label.Text == word then
+			ap(badge, 0.2, { ImageTransparency = 0.15 }):Play()
+			ap(label, 0.2, { TextTransparency = 0 }):Play()
+			return aw
+		end
+
+		-- 换词：淡出 → 换字 → 淡入
+		ap(label, 0.1, { TextTransparency = 1 }):Play()
+		ap(badge, 0.1, { ImageTransparency = 0.45 }):Play()
+
+		task.delay(0.11, function()
+			if aw.__badgeWord ~= word or not label.Parent then
+				return
+			end
+
+			label.Text = word
+			fitBadgeWidth()
+
+			task.defer(function()
+				fitBadgeWidth()
+				repositionBadge(true)
+			end)
+
+			ap(label, 0.22, { TextTransparency = 0 }):Play()
+			ap(badge, 0.22, { ImageTransparency = 0.15 }):Play()
+		end)
+
 		return aw
 	end
 
@@ -18206,11 +18249,13 @@ do
 	end
 
 	-- 角标跟着名字走：名字短就贴名字右边，太长就顶到卡片右边缘
-	repositionBadge = function()
+	repositionBadge = function(animate)
 		local badge = aw.Badge
 		local card = aw.UIElements and aw.UIElements.UserCard
-		local main = aw.UIElements and aw.UIElements.Main
-		if not (badge and badge.Parent and card and main) then
+		if not (badge and badge.Parent and card) then
+			return
+		end
+		if card.Visible == false then
 			return
 		end
 
@@ -18219,26 +18264,59 @@ do
 			return
 		end
 
-		local scaleObj = main:FindFirstChildOfClass("UIScale")
-		local scale = (scaleObj and scaleObj.Scale and scaleObj.Scale > 0) and scaleObj.Scale or 1
-		local badgeWidth = badge.AbsoluteSize.X / scale
+		local cardW = card.Size.X.Offset
+		local cardH = card.Size.Y.Offset
+		if cardW <= 0 or cardH <= 0 then
+			return
+		end
+
+		local absoluteW = card.AbsoluteSize.X
+		if absoluteW <= 0 then
+			return
+		end
+
+		local scale = absoluteW / cardW
+		if scale <= 0 then
+			return
+		end
+
+		local badgeWidth = badge.Size.X.Offset
+		if badgeWidth <= 0 then
+			badgeWidth = badge.AbsoluteSize.X / scale
+		end
 		if badgeWidth <= 0 then
 			return
 		end
 
 		local textWidth = math.min(display.TextBounds.X, display.AbsoluteSize.X)
-		local nameEnd = (display.AbsolutePosition.X + textWidth - main.AbsolutePosition.X) / scale
-		local nameCenter = (display.AbsolutePosition.Y + (display.AbsoluteSize.Y / 2) - main.AbsolutePosition.Y) / scale
+		if textWidth <= 0 then
+			textWidth = display.AbsoluteSize.X
+		end
+		if textWidth <= 0 then
+			return
+		end
 
-		local cardWidth = aw.SideBarWidth - (aw.UIPadding / 2)
-		local leftLimit = (aw.UIPadding / 2) + 6
-		local rightLimit = (aw.UIPadding / 2) + cardWidth - 8
+		-- 相对「卡片」而不是整个窗口算，窗口开合动画期间也不会算错
+		local dx = (display.AbsolutePosition.X + textWidth - card.AbsolutePosition.X) / scale
+		local dy = (display.AbsolutePosition.Y + (display.AbsoluteSize.Y / 2) - card.AbsolutePosition.Y) / scale
 
-		local left = math.min(nameEnd + 6, rightLimit - badgeWidth)
-		left = math.max(left, leftLimit)
+		local left = math.min(dx + 6, (cardW - 8) - badgeWidth)
+		left = math.max(left, 6)
+
+		local targetPos = UDim2.new(
+			0,
+			(aw.UIPadding / 2) + left,
+			1,
+			-((aw.UIPadding / 2) + cardH) + dy
+		)
 
 		badge.AnchorPoint = Vector2.new(0, 0.5)
-		badge.Position = UDim2.new(0, left, 0, nameCenter)
+
+		if animate then
+			ap(badge, 0.26, { Position = targetPos }, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+		else
+			badge.Position = targetPos
+		end
 	end
 
 	-- 真名 ←→ 打码名，渐变切换
@@ -18261,7 +18339,7 @@ do
 			user.Text = targetUser
 			display.TextTransparency = 0
 			user.TextTransparency = 0.6
-			repositionBadge()
+			repositionBadge(true)
 			return aw
 		end
 
@@ -18276,7 +18354,9 @@ do
 			user.Text = targetUser
 			ap(display, 0.24, { TextTransparency = 0 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
 			ap(user, 0.24, { TextTransparency = 0.6 }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out):Play()
-			task.defer(repositionBadge)
+			task.defer(function()
+				repositionBadge(true)
+			end)
 		end)
 
 		return aw
@@ -18289,15 +18369,21 @@ do
 	local card = aw.UIElements and aw.UIElements.UserCard
 	if card then
 		an.AddSignal(card:GetPropertyChangedSignal("AbsoluteSize"), function()
-			task.defer(repositionBadge)
+			task.defer(function()
+				repositionBadge(false)
+			end)
 		end)
 		local main = aw.UIElements and aw.UIElements.Main
 		if main then
 			an.AddSignal(main:GetPropertyChangedSignal("AbsoluteSize"), function()
-				task.defer(repositionBadge)
+				task.defer(function()
+					repositionBadge(false)
+				end)
 			end)
 			an.AddSignal(main:GetPropertyChangedSignal("AbsolutePosition"), function()
-				task.defer(repositionBadge)
+				task.defer(function()
+					repositionBadge(false)
+				end)
 			end)
 		end
 		an.AddSignal(card:GetPropertyChangedSignal("Visible"), function()
@@ -20374,7 +20460,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08a"
+	aw.__bottomSearchBuild = "2026-12-08b"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
