@@ -19763,6 +19763,27 @@ ap(aw.UIElements.Main,0.08,{Size=B},Enum.EasingStyle.Quint,Enum.EasingDirection.
 end
 end
 
+local function cancelBackgroundTweens()
+local list=aw.__bgTweens
+if not list then
+return
+end
+for _,tween in ipairs(list)do
+pcall(function()
+tween:Cancel()
+end)
+end
+aw.__bgTweens={}
+end
+
+local function playBackgroundTween(object,props)
+aw.__bgTweens=aw.__bgTweens or{}
+local tween=an.Tween(object,0.45,props,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+table.insert(aw.__bgTweens,tween)
+tween:Play()
+return tween
+end
+
 function aw.SetBackgroundImage(self,url,brightness)
 if type(self)=="string"then
 url=self
@@ -19770,84 +19791,109 @@ end
 if type(url)~="string"then
 return aw
 end
-if url==""then
-aw.BackgroundImage=""
-local cleared=aw.UIElements and aw.UIElements.Main and aw.UIElements.Main.Background and aw.UIElements.Main.Background:FindFirstChild("ImageLabel")
-if cleared and cleared:IsA"ImageLabel"then
-an.Tween(cleared,0.35,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-task.delay(0.36,function()
-if cleared.Parent then
-cleared.Image=""
-end
-if not aw.Destroyed then
-aw:ApplyForegroundContrast(nil,false)
-end
-end)
-elseif i and i:IsA"ImageLabel"then
-i.Image=""
-i.ImageTransparency=1
-if not aw.Destroyed then
-aw:ApplyForegroundContrast(nil,false)
-end
-end
-return aw
-end
 if tonumber(brightness)then
 aw.__manualBrightness=math.clamp(tonumber(brightness),0,1)
 end
+
 local background=aw.UIElements and aw.UIElements.Main and aw.UIElements.Main.Background
 if not background then
 return aw
 end
-if aw.BackgroundImage==url then
+
+if url~=""and aw.BackgroundImage==url then
 return aw
 end
+
+-- 每次换图递增 token：连点时只有最后一次的收尾会生效，
+-- 旧回调不会再把新图清掉（原来"一直换图把背景卡没"就是这里没有防抖）。
+aw.__bgToken=(aw.__bgToken or 0)+1
+local token=aw.__bgToken
+cancelBackgroundTweens()
+
+local targetTransparency=math.clamp(tonumber(aw.BackgroundImageTransparency)or 0,0,1)
+local main=background:FindFirstChild("ImageLabel")
+if main and not main:IsA"ImageLabel"then
+main=nil
+end
+
+if url==""then
+aw.BackgroundImage=""
+local staleOverlay=background:FindFirstChild("ImageLabelNext")
+if staleOverlay then
+staleOverlay.ImageTransparency=1
+end
+if main then
+playBackgroundTween(main,{ImageTransparency=1})
+task.delay(0.34,function()
+if token~=aw.__bgToken or aw.Destroyed then
+return
+end
+if main.Parent then
+main.Image=""
+main.ImageTransparency=1
+end
+aw:ApplyForegroundContrast(nil,false)
+end)
+elseif i and i:IsA"ImageLabel"then
+i.Image=""
+i.ImageTransparency=1
+aw:ApplyForegroundContrast(nil,false)
+end
+return aw
+end
+
 aw.BackgroundImage=url
 
-local oldLabel=background:FindFirstChild("ImageLabel")
-if not oldLabel or not oldLabel:IsA"ImageLabel"then
+if not main then
 if i and i:IsA"ImageLabel"then
 i.Image=url
 end
-if aw.RefreshBackgroundContrast then
 aw:RefreshBackgroundContrast()
-end
 return aw
 end
 
--- 直接换 Image 会闪一下，这里复制一张新的叠在上面做交叉淡入（渐变过渡）。
-local newLabel=oldLabel:Clone()
-newLabel.Name="ImageLabelNext"
-newLabel.Image=url
-newLabel.ImageTransparency=1
-newLabel.ZIndex=oldLabel.ZIndex
-newLabel.LayoutOrder=oldLabel.LayoutOrder
-newLabel.Parent=background
-
-local startTransparency=math.clamp(tonumber(aw.BackgroundImageTransparency)or oldLabel.ImageTransparency,0,1)
-an.Tween(newLabel,0.45,{ImageTransparency=startTransparency},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-an.Tween(oldLabel,0.45,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-
-task.delay(0.47,function()
-if oldLabel.Parent then
-oldLabel.Image=url
-oldLabel.ImageTransparency=startTransparency
+-- 复用同一张 overlay 做交叉淡入，不再每次 Clone 一张新的
+local overlay=background:FindFirstChild("ImageLabelNext")
+if not overlay then
+overlay=main:Clone()
+overlay.Name="ImageLabelNext"
+overlay.Parent=background
 end
-if newLabel.Parent then
-newLabel:Destroy()
+overlay.Image=url
+overlay.ImageTransparency=1
+overlay.ZIndex=main.ZIndex
+overlay.Visible=true
+
+playBackgroundTween(overlay,{ImageTransparency=targetTransparency})
+playBackgroundTween(main,{ImageTransparency=1})
+
+task.delay(0.5,function()
+if token~=aw.__bgToken or aw.Destroyed then
+return
 end
-if not aw.Destroyed then
+if main.Parent then
+main.Image=url
+main.ImageTransparency=math.clamp(tonumber(aw.BackgroundImageTransparency)or targetTransparency,0,1)
+end
+if overlay.Parent then
+overlay.ImageTransparency=1
+end
 aw:RefreshBackgroundContrast()
-end
 end)
+
 return aw
 end
+
 function aw.SetBackgroundImageTransparency(A,B)
 local val = typeof(A) == "number" and A or (tonumber(B) or 0)
 local targetVal = math.clamp(val, 0, 1)
 aw.BackgroundImageTransparency = targetVal
 if i and i:IsA"ImageLabel" then
 ap(i, 0.25, {ImageTransparency = targetVal}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+end
+local overlayImage=aw.UIElements and aw.UIElements.Main and aw.UIElements.Main.Background and aw.UIElements.Main.Background:FindFirstChild("ImageLabelNext")
+if overlayImage then
+ap(overlayImage, 0.25, {ImageTransparency = targetVal}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 end
 if aw.RefreshBackgroundContrast then
 aw:RefreshBackgroundContrast()
@@ -20563,9 +20609,9 @@ return total/count
 end)
 if not ok or value==nil then
 brightnessCache[assetUrl]=false
-if not aw.__contrastWarned then
+if aw.DebugContrast and not aw.__contrastWarned then
 aw.__contrastWarned=true
-warn("[WindUI] 这张背景图没登记亮度，且 EditableImage 读取失败；可用 Window:RegisterBackgroundBrightness(id, 0~1) 或 Window:SetBackgroundBrightness(0~1) 指定")
+warn("[WindUI] 这张背景图没登记亮度（EditableImage 不可用）；可用 Window:RegisterBackgroundBrightness(id, 0~1) 指定")
 end
 return nil
 end
@@ -20742,6 +20788,7 @@ return aw
 end
 
 aw.AutoContrast=true
+aw.DebugContrast=false
 aw.__contrastKind=nil
 -- 前景换色的过渡参数（可运行时改：Window.ContrastTransition.Duration = 0.6）
 aw.ContrastTransition={
