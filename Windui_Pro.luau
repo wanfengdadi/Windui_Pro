@@ -19767,7 +19767,29 @@ function aw.SetBackgroundImage(self,url,brightness)
 if type(self)=="string"then
 url=self
 end
-if type(url)~="string"or url==""then
+if type(url)~="string"then
+return aw
+end
+if url==""then
+aw.BackgroundImage=""
+local cleared=aw.UIElements and aw.UIElements.Main and aw.UIElements.Main.Background and aw.UIElements.Main.Background:FindFirstChild("ImageLabel")
+if cleared and cleared:IsA"ImageLabel"then
+an.Tween(cleared,0.35,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+task.delay(0.36,function()
+if cleared.Parent then
+cleared.Image=""
+end
+if not aw.Destroyed then
+aw:ApplyForegroundContrast(nil,false)
+end
+end)
+elseif i and i:IsA"ImageLabel"then
+i.Image=""
+i.ImageTransparency=1
+if not aw.Destroyed then
+aw:ApplyForegroundContrast(nil,false)
+end
+end
 return aw
 end
 if tonumber(brightness)then
@@ -19802,7 +19824,7 @@ newLabel.ZIndex=oldLabel.ZIndex
 newLabel.LayoutOrder=oldLabel.LayoutOrder
 newLabel.Parent=background
 
-local startTransparency=oldLabel.ImageTransparency
+local startTransparency=math.clamp(tonumber(aw.BackgroundImageTransparency)or oldLabel.ImageTransparency,0,1)
 an.Tween(newLabel,0.45,{ImageTransparency=startTransparency},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 an.Tween(oldLabel,0.45,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 
@@ -20453,6 +20475,18 @@ end
 do
 local AssetService=game:GetService"AssetService"
 local brightnessCache={}
+
+-- 这些壁纸的亮度是离线按图片算好的（0~1，越大越亮），
+-- 执行器里 EditableImage 读不了像素时直接查表，不再每次都去尝试并刷警告。
+-- 新增壁纸可以用 Window:RegisterBackgroundBrightness(id, 亮度) 补一条。
+local bakedBrightness={
+["126187681281709"]=0.448,
+["121716287852819"]=0.327,
+["138732571258117"]=0.744,
+["75450741691617"]=0.883,
+["122552851407376"]=0.904,
+["121875529748534"]=0.652,
+}
 local DarkTextColor=Color3.fromHex"#0B0B0F"
 local LightTextColor=Color3.new(1,1,1)
 
@@ -20479,6 +20513,11 @@ end
 local cached=brightnessCache[assetUrl]
 if cached~=nil then
 return cached or nil
+end
+local numericId=assetUrl:match"rbxassetid://(%d+)"
+if numericId and bakedBrightness[numericId]then
+brightnessCache[assetUrl]=bakedBrightness[numericId]
+return bakedBrightness[numericId]
 end
 local ok,value=pcall(function()
 if not AssetService or not AssetService.CreateEditableImageAsync then
@@ -20526,7 +20565,7 @@ if not ok or value==nil then
 brightnessCache[assetUrl]=false
 if not aw.__contrastWarned then
 aw.__contrastWarned=true
-warn("[WindUI] 背景亮度检测不可用（EditableImage 读取失败），可用 Window:SetBackgroundBrightness(0~1) 手动指定")
+warn("[WindUI] 这张背景图没登记亮度，且 EditableImage 读取失败；可用 Window:RegisterBackgroundBrightness(id, 0~1) 或 Window:SetBackgroundBrightness(0~1) 指定")
 end
 return nil
 end
@@ -20682,6 +20721,16 @@ aw:RefreshBackgroundContrast()
 else
 aw:ApplyForegroundContrast(nil,false)
 end
+return aw
+end
+
+function aw.RegisterBackgroundBrightness(self,url,value)
+local assetUrl=normalizeAssetUrl(url)
+local number=tonumber(value)
+if not assetUrl or not number then
+return aw
+end
+brightnessCache[assetUrl]=math.clamp(number,0,1)
 return aw
 end
 
