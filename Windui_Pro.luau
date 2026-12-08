@@ -9835,7 +9835,7 @@ UIElements={},
 Opened=false,
 Tabs={},
 
-Width=150,
+Width=ao.Width or 150,
 }
 
 if ap.Multi and not ap.Value then
@@ -20544,6 +20544,79 @@ updateTopbarCenter()
 return createdTag
 end
 
+function aw.TagV2(L,M)
+M=M or{}
+
+local accent=M.Color or Color3.fromRGB(255,77,77)
+local textColor=M.TextColor or accent
+local background=M.Background or Color3.fromRGB(10,10,12)
+
+local pill=ao("Frame",{
+Name="TagV2",
+AutomaticSize="XY",
+BackgroundColor3=background,
+BackgroundTransparency=M.BackgroundTransparency or 0.05,
+BorderSizePixel=0,
+ZIndex=3,
+},{
+ao("UICorner",{
+CornerRadius=UDim.new(1,0),
+}),
+ao("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Center",
+Padding=UDim.new(0,6),
+SortOrder="LayoutOrder",
+}),
+ao("UIPadding",{
+PaddingLeft=UDim.new(0,12),
+PaddingRight=UDim.new(0,14),
+PaddingTop=UDim.new(0,5),
+PaddingBottom=UDim.new(0,5),
+}),
+})
+
+if M.Icon then
+local data=an.Icon(M.Icon)
+if data then
+local icon=ao("ImageLabel",{
+Image=data[1],
+ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
+ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
+BackgroundTransparency=1,
+ImageColor3=accent,
+Size=UDim2.new(0,M.IconSize or 14,0,M.IconSize or 14),
+LayoutOrder=1,
+})
+icon.Parent=pill
+end
+end
+
+local label=ao("TextLabel",{
+BackgroundTransparency=1,
+Text=tostring(M.Title or"Tag"),
+TextSize=M.TextSize or 14,
+TextColor3=textColor,
+TextTransparency=M.TextTransparency or 0,
+FontFace=Font.new(an.Font,Enum.FontWeight.SemiBold),
+AutomaticSize="XY",
+LayoutOrder=2,
+})
+label.Parent=pill
+
+if M.Parent then
+pill.Parent=M.Parent
+else
+local center=aw.UIElements.Main.Main.Topbar.Center
+center.Visible=true
+pill.Parent=center.Holder
+updateTopbarCenter()
+task.defer(updateTopbarCenter)
+end
+
+return pill
+end
+
 local L=av.WindUI.GenerateGUID()
 
 local function startResizing(M)
@@ -20757,7 +20830,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08h"
+	aw.__bottomSearchBuild = "2026-12-08i"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
