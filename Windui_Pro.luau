@@ -17640,6 +17640,7 @@ end
 
 -- 顶栏返回/回去按钮开关：NavButtons 或 BackForward 任一为 false 就不显示
 aw.Topbar.NavButtons=(aw.Topbar.NavButtons~=false)and(aw.Topbar.BackForward~=false)
+aw.TopbarAlign=(aw.Topbar.Align=="Right")and"Right"or"Left"
 
 if not ai:IsStudio()and aw.Folder and writefile then
 if not isfolder("WindUI/"..aw.Folder)then
@@ -18990,16 +18991,11 @@ an.AddSignal(sidebarBtn.MouseButton1Click,function()
 aw:ToggleSidebar()
 end)
 
-if aw.Topbar.ButtonsType~="Default"then
 an.AddSignal(aw.UIElements.Main.Main.Topbar.Right:GetPropertyChangedSignal"AbsoluteSize",function()
-aw.UIElements.Main.Main.Topbar.Left.Position=UDim2.new(
-0,
-(aw.UIElements.Main.Main.Topbar.Right.AbsoluteSize.X/av.WindUI.UIScale)+aw.UIPadding-4,
-0,
-0
-)
-end)
+if aw.UpdateTopbarPosition then
+aw:UpdateTopbarPosition(true)
 end
+end)
 
 function aw.CreateTopbarButton(z,A,B,C,F,G,H,J)
 local L=an.Image(
@@ -20378,18 +20374,95 @@ local topbar=aw.UIElements.Main.Main.Topbar
 local left=topbar.Left
 local right=topbar.Right
 local center=topbar.Center
-local leftW=left.AbsoluteSize.X/av.WindUI.UIScale
-local rightW=right.AbsoluteSize.X/av.WindUI.UIScale
-local topbarW=topbar.AbsoluteSize.X/av.WindUI.UIScale
-local space=math.max(topbarW-leftW-rightW-(aw.UIPadding*2),0)
-center.Position=UDim2.new(0,leftW+aw.UIPadding,0.5,0)
+local scale=av.WindUI.UIScale or 1
+if scale<=0 then
+return
+end
+
+local leftW=left.AbsoluteSize.X/scale
+local rightW=right.AbsoluteSize.X/scale
+local topbarW=topbar.AbsoluteSize.X/scale
+local isMac=aw.Topbar.ButtonsType~="Default"
+
+local startX=aw.UIPadding
+local endX=topbarW-aw.UIPadding
+
+if isMac then
+startX=startX+rightW
+end
+
+if aw.TopbarAlign=="Right"then
+endX=endX-leftW
+else
+startX=startX+leftW
+end
+
+if not isMac then
+endX=endX-rightW
+end
+
+local space=math.max(endX-startX,0)
+center.Position=UDim2.new(0,startX,0.5,0)
 center.Size=UDim2.new(0,space,0,30)
 end)
 end
 
-an.AddSignal(aw.UIElements.Main.Main.Topbar.Left:GetPropertyChangedSignal"AbsoluteSize",updateTopbarCenter)
+-- 顶栏标题块（收回按钮 + 返回/回去 + 标题）整体左右移动
+function aw.UpdateTopbarPosition(self,instant)
+local topbar=aw.UIElements.Main.Main.Topbar
+local left=topbar.Left
+local right=topbar.Right
+local scale=av.WindUI.UIScale or 1
+if scale<=0 then
+return
+end
+
+local leftW=left.AbsoluteSize.X/scale
+local target
+
+if aw.TopbarAlign=="Right"then
+local margin=aw.UIPadding
+if aw.Topbar.ButtonsType=="Default"then
+margin=margin+(right.AbsoluteSize.X/scale)
+end
+target=UDim2.new(1,-(leftW+margin),0,0)
+else
+if aw.Topbar.ButtonsType=="Default"then
+target=UDim2.new(0,0,0,0)
+else
+target=UDim2.new(0,(right.AbsoluteSize.X/scale)+aw.UIPadding-4,0,0)
+end
+end
+
+if instant then
+left.Position=target
+else
+ap(left,0.32,{Position=target},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+end
+
+function aw.SetTopbarAlign(self,side,instant)
+if side~="Right"then
+side="Left"
+end
+aw.TopbarAlign=side
+aw:UpdateTopbarPosition(instant)
+updateTopbarCenter()
+end
+
+an.AddSignal(aw.UIElements.Main.Main.Topbar.Left:GetPropertyChangedSignal"AbsoluteSize",function()
+updateTopbarCenter()
+if aw.UpdateTopbarPosition then
+aw:UpdateTopbarPosition(true)
+end
+end)
 an.AddSignal(aw.UIElements.Main.Main.Topbar.Right:GetPropertyChangedSignal"AbsoluteSize",updateTopbarCenter)
 an.AddSignal(aw.UIElements.Main.Main.Topbar:GetPropertyChangedSignal"AbsoluteSize",updateTopbarCenter)
+
+task.defer(function()
+aw:UpdateTopbarPosition(true)
+updateTopbarCenter()
+end)
 
 function aw.Tag(L,M)
 local center=aw.UIElements.Main.Main.Topbar.Center
@@ -20615,7 +20688,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08d"
+	aw.__bottomSearchBuild = "2026-12-08e"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
