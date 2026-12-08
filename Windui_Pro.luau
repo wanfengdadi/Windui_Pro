@@ -9097,7 +9097,7 @@ shadow,
 ap.UIElements.Menu,
 al("UISizeConstraint",{
 MinSize=Vector2.new(170,0),
-MaxSize=Vector2.new(ap.MenuMaxWidth or 300,400),
+MaxSize=Vector2.new(300,400),
 }),
 })
 
@@ -9139,7 +9139,7 @@ end
 local function RecalculateListSize(animate)
 local at=ao.WindUI.DropdownGui.AbsoluteSize.Y
 
-local au=ap.UIElements.UIListLayout.AbsoluteContentSize.Y
+local au=ap.UIElements.UIListLayout.AbsoluteContentSize.Y/ao.UIScale
 local minH=ap.SearchBarEnabled and(aq.SearchBarHeight+(aq.MenuPadding*3))or(aq.MenuPadding*2)
 local aw=math.clamp(au+minH,minH,at)
 local targetSize=UDim2.fromOffset(ap.UIElements.MenuCanvas.AbsoluteSize.X,aw)
@@ -9485,19 +9485,29 @@ ZIndex=4,
 })
 preview.Parent=ay.UIElements.TabItem
 
+local dots=al("Frame",{
+Size=UDim2.new(0,26,0,6),
+BackgroundTransparency=1,
+AnchorPoint=Vector2.new(0,0.5),
+Position=UDim2.new(0,10,0.5,0),
+ZIndex=5,
+})
+dots.Parent=preview
+
 local dotColors={Color3.fromRGB(255,95,87),Color3.fromRGB(254,188,46),Color3.fromRGB(40,200,64)}
 for i=1,3 do
 local dot=al("Frame",{
 Size=UDim2.new(0,6,0,6),
+Position=UDim2.new(0,(i-1)*10,0.5,0),
 AnchorPoint=Vector2.new(0,0.5),
-Position=UDim2.new(0,12+(i-1)*9,0.5,0),
 BackgroundColor3=dotColors[i],
+BackgroundTransparency=0,
 BorderSizePixel=0,
 ZIndex=5,
 })
 local dotCorner=al("UICorner",{CornerRadius=UDim.new(1,0)})
 dotCorner.Parent=dot
-dot.Parent=preview
+dot.Parent=dots
 end
 
 local function previewIcon(name,x,fromRight)
@@ -9510,11 +9520,11 @@ Image=data[1],
 ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
 ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
 BackgroundTransparency=1,
-Size=UDim2.new(0,14,0,14),
+Size=UDim2.new(0,10,0,10),
 AnchorPoint=fromRight and Vector2.new(1,0.5)or Vector2.new(0,0.5),
 Position=fromRight and UDim2.new(1,x,0.5,0)or UDim2.new(0,x,0.5,0),
 ImageColor3=Color3.new(1,1,1),
-ImageTransparency=0.3,
+ImageTransparency=0.35,
 ZIndex=5,
 })
 img.Parent=preview
@@ -9522,56 +9532,49 @@ end
 
 local title=al("TextLabel",{
 Text=(ao.Window and ao.Window.Title)or"UI",
-TextScaled=true,
-TextWrapped=false,
+TextSize=9,
+TextTruncate="AtEnd",
 BackgroundTransparency=1,
 TextColor3=Color3.new(1,1,1),
-TextTransparency=0.08,
+TextTransparency=0.15,
 FontFace=Font.new(ak.Font,Enum.FontWeight.Medium),
-Size=UDim2.new(0.5,0,1,-6),
+Size=UDim2.new(0,112,0,14),
 ZIndex=5,
 })
-local titleConstraint=al("UITextSizeConstraint",{MaxTextSize=11,MinTextSize=7})
-titleConstraint.Parent=title
-title.Parent=preview
 
 if previewLayout=="Left"then
-previewIcon("panel-left",44,false)
-previewIcon("undo-2",64,false)
-previewIcon("redo-2",84,false)
-title.AnchorPoint=Vector2.new(0,0.5)
-title.Position=UDim2.new(0.38,0,0.5,0)
-title.Size=UDim2.new(0.58,0,1,-6)
-title.TextXAlignment="Right"
+title.AnchorPoint=Vector2.new(1,0.5)
+title.Position=UDim2.new(1,-10,0.5,0)
+previewIcon("panel-left",40,false)
+previewIcon("undo-2",54,false)
+previewIcon("redo-2",66,false)
 elseif previewLayout=="RightTab"then
-previewIcon("undo-2",-52,true)
+title.AnchorPoint=Vector2.new(0.5,0.5)
+title.Position=UDim2.new(0.5,0,0.5,0)
+previewIcon("undo-2",-46,true)
 previewIcon("redo-2",-34,true)
 
 local divider=al("Frame",{
-Size=UDim2.new(0,1,0,12),
+Size=UDim2.new(0,1,0,10),
 AnchorPoint=Vector2.new(1,0.5),
-Position=UDim2.new(1,-24,0.5,0),
+Position=UDim2.new(1,-22,0.5,0),
 BackgroundColor3=Color3.new(1,1,1),
-BackgroundTransparency=0.5,
+BackgroundTransparency=0.55,
 BorderSizePixel=0,
 ZIndex=5,
 })
 divider.Parent=preview
 
-previewIcon("panel-left",-6,true)
-title.AnchorPoint=Vector2.new(0,0.5)
-title.Position=UDim2.new(0.22,0,0.5,0)
-title.Size=UDim2.new(0.50,0,1,-6)
-title.TextXAlignment="Center"
+previewIcon("panel-left",-9,true)
 else
-previewIcon("panel-left",44,false)
-previewIcon("undo-2",-28,true)
+title.AnchorPoint=Vector2.new(0.5,0.5)
+title.Position=UDim2.new(0.5,0,0.5,0)
+previewIcon("panel-left",40,false)
+previewIcon("undo-2",-22,true)
 previewIcon("redo-2",-10,true)
-title.AnchorPoint=Vector2.new(0,0.5)
-title.Position=UDim2.new(0.30,0,0.5,0)
-title.Size=UDim2.new(0.46,0,1,-6)
-title.TextXAlignment="Center"
 end
+
+title.Parent=preview
 end)
 end
 
@@ -9935,7 +9938,6 @@ Locked=ao.Locked or false,
 LockedTitle=ao.LockedTitle,
 Values=ao.Values or{},
 MenuWidth=ao.MenuWidth or 180,
-MenuMaxWidth=ao.MenuMaxWidth or 300,
 Value=ao.Value,
 AllowNone=ao.AllowNone,
 SearchBarEnabled=ao.SearchBarEnabled or false,
@@ -10067,179 +10069,6 @@ AnchorPoint=Vector2.new(1,0.5),
 Parent=ap.UIElements.Dropdown and ap.UIElements.Dropdown.Frame
 or ap.DropdownFrame.UIElements.Main,
 })
-
-local previewCount=0
-for _,value in ipairs(ap.Values)do
-if typeof(value)=="table"and value.Preview then
-previewCount=previewCount+1
-end
-end
-
-if previewCount>0 and ap.UIElements.Dropdown then
-pcall(function()
-local field=ap.UIElements.Dropdown.Frame.Frame
-local textLabel=field.TextLabel
-local oldIcon=field:FindFirstChild("SelectedIcon")
-
-if oldIcon then
-oldIcon.Visible=false
-end
-
-if textLabel then
-textLabel.Visible=false
-end
-
-local holder=ag("Frame",{
-Name="PreviewHolder",
-Size=UDim2.new(1,-44,1,0),
-BackgroundTransparency=1,
-ZIndex=5,
-})
-holder.Parent=ap.UIElements.Dropdown
-
-local dotColors={Color3.fromRGB(255,95,87),Color3.fromRGB(254,188,46),Color3.fromRGB(40,200,64)}
-local dots={}
-for i=1,3 do
-local dot=ag("Frame",{
-Size=UDim2.new(0,5,0,5),
-AnchorPoint=Vector2.new(0,0.5),
-Position=UDim2.new(0,8+(i-1)*7,0.5,0),
-BackgroundColor3=dotColors[i],
-BorderSizePixel=0,
-ZIndex=6,
-})
-local dotCorner=ag("UICorner",{CornerRadius=UDim.new(1,0)})
-dotCorner.Parent=dot
-dot.Parent=holder
-dots[i]=dot
-end
-
-local function makeMark(name)
-local data=af.Icon(name)
-if not data then
-return nil
-end
-local img=ag("ImageLabel",{
-Image=data[1],
-ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
-ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
-BackgroundTransparency=1,
-Size=UDim2.new(0,12,0,12),
-AnchorPoint=Vector2.new(0,0.5),
-ImageColor3=Color3.new(1,1,1),
-ImageTransparency=0.3,
-Visible=false,
-ZIndex=6,
-})
-img.Parent=holder
-return img
-end
-
-local markBack=makeMark("undo-2")
-local markForward=makeMark("redo-2")
-local markCollapse=makeMark("panel-left")
-
-local markDivider=ag("Frame",{
-Size=UDim2.new(0,1,0,12),
-AnchorPoint=Vector2.new(1,0.5),
-BackgroundColor3=Color3.new(1,1,1),
-BackgroundTransparency=0.5,
-BorderSizePixel=0,
-Visible=false,
-ZIndex=6,
-})
-markDivider.Parent=holder
-
-local markTitle=ag("TextLabel",{
-BackgroundTransparency=1,
-Text="",
-TextScaled=true,
-TextWrapped=false,
-TextColor3=Color3.new(1,1,1),
-TextTransparency=0.15,
-FontFace=Font.new(af.Font,Enum.FontWeight.Medium),
-Size=UDim2.new(0.4,0,1,-6),
-ZIndex=6,
-})
-local markConstraint=ag("UITextSizeConstraint",{MaxTextSize=10,MinTextSize=5})
-markConstraint.Parent=markTitle
-markTitle.Parent=holder
-
-local function placeMark(img,x,fromRight)
-if not img then
-return
-end
-img.AnchorPoint=fromRight and Vector2.new(1,0.5)or Vector2.new(0,0.5)
-img.Position=fromRight and UDim2.new(1,x,0.5,0)or UDim2.new(0,x,0.5,0)
-img.Visible=true
-end
-
-local function applyControlPreview(layout)
-if markBack then
-markBack.Visible=false
-end
-if markForward then
-markForward.Visible=false
-end
-if markCollapse then
-markCollapse.Visible=false
-end
-markDivider.Visible=false
-
-markTitle.AnchorPoint=Vector2.new(0,0.5)
-markTitle.TextXAlignment="Center"
-
-if layout=="Left"then
-placeMark(markCollapse,30,false)
-placeMark(markBack,44,false)
-placeMark(markForward,56,false)
-markTitle.Position=UDim2.new(0.38,0,0.5,0)
-markTitle.Size=UDim2.new(0.58,0,1,-6)
-markTitle.TextXAlignment="Right"
-elseif layout=="RightTab"then
-placeMark(markBack,-40,true)
-placeMark(markForward,-26,true)
-markDivider.Visible=true
-markDivider.Position=UDim2.new(1,-16,0.5,0)
-placeMark(markCollapse,-6,true)
-markTitle.Position=UDim2.new(0.20,0,0.5,0)
-markTitle.Size=UDim2.new(0.52,0,1,-6)
-else
-placeMark(markCollapse,30,false)
-placeMark(markBack,-26,true)
-placeMark(markForward,-8,true)
-markTitle.Position=UDim2.new(0.28,0,0.5,0)
-markTitle.Size=UDim2.new(0.48,0,1,-6)
-end
-end
-
-local function refreshControlPreview()
-local current=textLabel and textLabel.Text or""
-local layout=nil
-
-for _,value in ipairs(ap.Values)do
-if typeof(value)=="table"and value.Title==current then
-layout=type(value.Preview)=="table"and(value.Preview.Layout or value.Title)or value.Title
-break
-end
-end
-
-if not layout then
-layout="Left"
-end
-
-markTitle.Text=(ao.Window and ao.Window.Title)or"UI"
-applyControlPreview(layout)
-end
-
-if textLabel then
-af.AddSignal(textLabel:GetPropertyChangedSignal"Text",refreshControlPreview)
-end
-
-refreshControlPreview()
-task.defer(refreshControlPreview)
-end)
-end
 
 function ap.Lock(aq)
 ap.Locked=true
@@ -21172,7 +21001,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08v"
+	aw.__bottomSearchBuild = "2026-12-08l"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
