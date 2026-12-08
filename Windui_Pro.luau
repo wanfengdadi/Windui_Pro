@@ -19818,6 +19818,7 @@ end
 
 if url==""then
 aw.BackgroundImage=""
+aw.__backgroundCleared=true
 local staleOverlay=background:FindFirstChild("ImageLabelNext")
 if staleOverlay then
 staleOverlay.ImageTransparency=1
@@ -19843,6 +19844,7 @@ return aw
 end
 
 aw.BackgroundImage=url
+aw.__backgroundCleared=false
 
 if not main then
 if i and i:IsA"ImageLabel"then
@@ -19888,6 +19890,20 @@ function aw.SetBackgroundImageTransparency(A,B)
 local val = typeof(A) == "number" and A or (tonumber(B) or 0)
 local targetVal = math.clamp(val, 0, 1)
 aw.BackgroundImageTransparency = targetVal
+if aw.__backgroundCleared then
+-- 背景已经被关掉：这里只记数值，不要再把图调出来
+if i and i:IsA"ImageLabel" then
+i.ImageTransparency = 1
+end
+local hiddenOverlay=aw.UIElements and aw.UIElements.Main and aw.UIElements.Main.Background and aw.UIElements.Main.Background:FindFirstChild("ImageLabelNext")
+if hiddenOverlay then
+hiddenOverlay.ImageTransparency = 1
+end
+if aw.RefreshBackgroundContrast then
+aw:RefreshBackgroundContrast()
+end
+return
+end
 if i and i:IsA"ImageLabel" then
 ap(i, 0.25, {ImageTransparency = targetVal}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
 end
@@ -20733,10 +20749,18 @@ url=i.Image
 end
 task.spawn(function()
 local luminance=aw.__manualBrightness
-if luminance==nil then
+if aw.__backgroundCleared then
+luminance=nil
+end
+if luminance==nil and not aw.__backgroundCleared then
 luminance=readImageLuminance(url)
 end
 if luminance==nil then
+if aw.Destroyed then
+return
+end
+-- 没背景或读不到亮度：回到主题色，不然换主题后会一直停在强制深色
+aw:ApplyForegroundContrast(nil,instant==true)
 return
 end
 aw.BackgroundLuminance=luminance
