@@ -7670,7 +7670,7 @@ Desc=ai.Desc,
 
 Window=ah.Window,
 Parent=ah.Parent,
-TextOffset=(52)+((ah.Keybind~=false)and 64 or 0),
+TextOffset=(52)+((ah.Keybind~=nil and ah.Keybind~=false)and 64 or 0),
 Hover=false,
 Tab=ah.Tab,
 Index=ah.Index,
@@ -7730,7 +7730,7 @@ al.AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5)
 al.Position=UDim2.new(1,0,ah.Window.NewElements and 0 or 0.5,0)
 
 -- ===== 开关左侧的 keybind 胶囊：点它设键，按键切换开关 =====
-if ah.Keybind~=false then
+if ah.Keybind~=nil and ah.Keybind~=false then
 ai.Keybind=type(ah.Keybind)=="string"and ah.Keybind or""
 
 local uis=game:GetService"UserInputService"
