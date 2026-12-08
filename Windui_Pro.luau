@@ -20086,9 +20086,26 @@ function aw.GetUIScale(C,F)
 return av.WindUI.UIScale
 end
 
-function aw.SetUIScale(C,F)
+function aw.SetUIScale(C,F,G)
+if typeof(F)~="number"then
+return aw
+end
+F=math.clamp(F,0.05,3)
+local H=tonumber(G)or 0.35
 av.WindUI.UIScale=F
-ap(av.WindUI.UIScaleObj,0.2,{Scale=F},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+aw.__uiScaleToken=(aw.__uiScaleToken or 0)+1
+local J=aw.__uiScaleToken
+if av.WindUI.UIScaleObj then
+ap(av.WindUI.UIScaleObj,H,{Scale=F},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+task.delay(H+0.05,function()
+if J~=(aw.__uiScaleToken or 0)or aw.Destroyed then
+return
+end
+if aw.RefreshTopbarLayout then
+aw:RefreshTopbarLayout(true)
+end
+end)
 return aw
 end
 
@@ -20557,13 +20574,61 @@ end
 end
 end,(aw.Topbar.ButtonsType=="Default"and 999 or 997),nil,Color3.fromHex"#F4695F")
 
-local function updateTopbarCenter()
+-- 顶栏排布用「当前真实缩放」，而不是目标缩放：
+-- 缩放补间期间 UIScaleObj.Scale 逐帧变化，若按目标值换算设计尺寸，
+-- 每帧算出的位置都会偏一点，顶栏就会一格一格地吸到错位（看起来像乱跳）。
+local function GetTopbarLayoutScale()
+local obj=av.WindUI and av.WindUI.UIScaleObj
+local live=obj and typeof(obj)=="Instance"and obj:IsA("UIScale")and obj.Scale or nil
+if not live or live<=0 then
+live=av.WindUI and av.WindUI.UIScale or 1
+end
+if not live or live<=0 then
+live=1
+end
+return live
+end
+
+-- 顶栏布局补间统一管理：同一元素只保留一个补间，
+-- 即时排布（窗口拉伸/缩放跟随）前先取消旧补间，避免两套目标互相拉扯造成抖动。
+local function PlayLayoutTween(key,obj,props)
+local store=aw.__topbarLayoutTweens
+if not store then
+store={}
+aw.__topbarLayoutTweens=store
+end
+local prev=store[key]
+if prev and prev.Cancel then
+pcall(function()
+prev:Cancel()
+end)
+end
+local tw=ap(obj,0.3,props,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+store[key]=tw
+tw:Play()
+end
+
+local function CancelLayoutTweens()
+local store=aw.__topbarLayoutTweens
+if not store then
+return
+end
+for _,tw in next,store do
+if tw and tw.Cancel then
+pcall(function()
+tw:Cancel()
+end)
+end
+end
+end
+
+local function updateTopbarCenter(animate)
 pcall(function()
 local topbar=aw.UIElements.Main.Main.Topbar
 local right=topbar.Right
 local center=topbar.Center
 local dock=topbar:FindFirstChild("TitleDock")
-local scale=av.WindUI.UIScale or 1
+local scale=GetTopbarLayoutScale()
 if scale<=0 then
 return
 end
@@ -20598,8 +20663,13 @@ targetPos=UDim2.new(0,startX,0.5,0)
 targetSize=UDim2.new(0,space,0,30)
 end
 
-center.Position=targetPos
 center.Size=targetSize
+if animate then
+PlayLayoutTween("center",center,{Position=targetPos})
+else
+CancelLayoutTweens()
+center.Position=targetPos
+end
 end)
 end
 
@@ -20608,7 +20678,7 @@ local topbar=aw.UIElements.Main.Main.Topbar
 local right=topbar.Right
 local dock=topbar:FindFirstChild("TitleDock")
 local divider=topbar:FindFirstChild("NavDivider")
-local scale=av.WindUI.UIScale or 1
+local scale=GetTopbarLayoutScale()
 if scale<=0 or not dock or not sidebarBtn then
 return
 end
@@ -20660,6 +20730,7 @@ local divTarget=UDim2.new(0,divX,0.5,0)
 aw.__navX=navX
 
 if instant then
+CancelLayoutTweens()
 sidebarBtn.Position=sideTarget
 dock.Position=dockTarget
 if navGroup then
@@ -20670,13 +20741,13 @@ divider.Position=divTarget
 divider.BackgroundTransparency=divTransparency
 end
 else
-ap(sidebarBtn,0.3,{Position=sideTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-ap(dock,0.3,{Position=dockTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+PlayLayoutTween("sidebar",sidebarBtn,{Position=sideTarget})
+PlayLayoutTween("dock",dock,{Position=dockTarget})
 if navGroup then
-ap(navGroup,0.3,{Position=navTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+PlayLayoutTween("nav",navGroup,{Position=navTarget})
 end
 if divider then
-ap(divider,0.3,{Position=divTarget,BackgroundTransparency=divTransparency},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+PlayLayoutTween("divider",divider,{Position=divTarget,BackgroundTransparency=divTransparency})
 end
 end
 end
@@ -20687,21 +20758,51 @@ side="Left"
 end
 aw.TopbarAlign=side
 aw:UpdateTopbarPosition(instant)
-updateTopbarCenter()
+updateTopbarCenter(instant~=true)
+end
+
+-- 顶栏任何一侧尺寸变化都重排一次；窗口拉伸/全屏/开合时宽度是补间变化的，
+-- 这里用即时排布逐帧跟随，元素就会贴着新的宽度平滑移动，而不是等动画结束再瞬移。
+local function relayoutTopbar(instant)
+if aw.Destroyed then
+return
+end
+pcall(function()
+aw:UpdateTopbarPosition(instant~=false)
+updateTopbarCenter(instant==false)
+end)
 end
 
 an.AddSignal(aw.UIElements.Main.Main.Topbar.Left:GetPropertyChangedSignal"AbsoluteSize",function()
-updateTopbarCenter()
-if aw.UpdateTopbarPosition then
-aw:UpdateTopbarPosition(true)
-end
+relayoutTopbar(true)
 end)
-an.AddSignal(aw.UIElements.Main.Main.Topbar.Right:GetPropertyChangedSignal"AbsoluteSize",updateTopbarCenter)
-an.AddSignal(aw.UIElements.Main.Main.Topbar:GetPropertyChangedSignal"AbsoluteSize",updateTopbarCenter)
+an.AddSignal(aw.UIElements.Main.Main.Topbar.Right:GetPropertyChangedSignal"AbsoluteSize",function()
+relayoutTopbar(true)
+end)
+an.AddSignal(aw.UIElements.Main.Main.Topbar:GetPropertyChangedSignal"AbsoluteSize",function()
+relayoutTopbar(true)
+end)
+
+function aw.RefreshTopbarLayout(self,animate)
+relayoutTopbar(animate~=true)
+end
+
+-- 缩放补间结束后结算一次：真正需要位移时用 0.3s 补间补到最终位置，不再硬切
+if av.WindUI.UIScaleObj then
+an.AddSignal(av.WindUI.UIScaleObj:GetPropertyChangedSignal"Scale",function()
+aw.__topbarSettleToken=(aw.__topbarSettleToken or 0)+1
+local K=aw.__topbarSettleToken
+task.delay(0.12,function()
+if K~=(aw.__topbarSettleToken or 0)or aw.Destroyed then
+return
+end
+relayoutTopbar(false)
+end)
+end)
+end
 
 task.defer(function()
-aw:UpdateTopbarPosition(true)
-updateTopbarCenter()
+relayoutTopbar(true)
 end)
 
 function aw.Tag(L,M)
@@ -20711,7 +20812,7 @@ center.Visible=true
 end
 M.Window=aw
 local createdTag=at:New(M,center.Holder)
-updateTopbarCenter()
+updateTopbarCenter(true)
 return createdTag
 end
 
@@ -20781,8 +20882,10 @@ else
 local center=aw.UIElements.Main.Main.Topbar.Center
 center.Visible=true
 pill.Parent=center.Holder
-updateTopbarCenter()
-task.defer(updateTopbarCenter)
+updateTopbarCenter(true)
+task.defer(function()
+updateTopbarCenter(true)
+end)
 end
 
 return pill
