@@ -9485,29 +9485,19 @@ ZIndex=4,
 })
 preview.Parent=ay.UIElements.TabItem
 
-local dots=al("Frame",{
-Size=UDim2.new(0,26,0,6),
-BackgroundTransparency=1,
-AnchorPoint=Vector2.new(0,0.5),
-Position=UDim2.new(0,10,0.5,0),
-ZIndex=5,
-})
-dots.Parent=preview
-
 local dotColors={Color3.fromRGB(255,95,87),Color3.fromRGB(254,188,46),Color3.fromRGB(40,200,64)}
 for i=1,3 do
 local dot=al("Frame",{
-Size=UDim2.new(0,6,0,6),
-Position=UDim2.new(0,(i-1)*10,0.5,0),
+Size=UDim2.new(0,8,0,8),
 AnchorPoint=Vector2.new(0,0.5),
+Position=UDim2.new(0,12+(i-1)*11,0.5,0),
 BackgroundColor3=dotColors[i],
-BackgroundTransparency=0,
 BorderSizePixel=0,
 ZIndex=5,
 })
 local dotCorner=al("UICorner",{CornerRadius=UDim.new(1,0)})
 dotCorner.Parent=dot
-dot.Parent=dots
+dot.Parent=preview
 end
 
 local function previewIcon(name,x,fromRight)
@@ -9520,11 +9510,11 @@ Image=data[1],
 ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
 ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
 BackgroundTransparency=1,
-Size=UDim2.new(0,10,0,10),
+Size=UDim2.new(0,16,0,16),
 AnchorPoint=fromRight and Vector2.new(1,0.5)or Vector2.new(0,0.5),
 Position=fromRight and UDim2.new(1,x,0.5,0)or UDim2.new(0,x,0.5,0),
 ImageColor3=Color3.new(1,1,1),
-ImageTransparency=0.35,
+ImageTransparency=0.3,
 ZIndex=5,
 })
 img.Parent=preview
@@ -9532,45 +9522,45 @@ end
 
 local title=al("TextLabel",{
 Text=(ao.Window and ao.Window.Title)or"UI",
-TextSize=9,
+TextSize=13,
 TextTruncate="AtEnd",
 BackgroundTransparency=1,
 TextColor3=Color3.new(1,1,1),
-TextTransparency=0.15,
+TextTransparency=0.08,
 FontFace=Font.new(ak.Font,Enum.FontWeight.Medium),
-Size=UDim2.new(0,112,0,14),
+Size=UDim2.new(0,240,0,18),
 ZIndex=5,
 })
 
 if previewLayout=="Left"then
 title.AnchorPoint=Vector2.new(1,0.5)
-title.Position=UDim2.new(1,-10,0.5,0)
-previewIcon("panel-left",40,false)
-previewIcon("undo-2",54,false)
-previewIcon("redo-2",66,false)
+title.Position=UDim2.new(1,-14,0.5,0)
+previewIcon("panel-left",48,false)
+previewIcon("undo-2",70,false)
+previewIcon("redo-2",90,false)
 elseif previewLayout=="RightTab"then
 title.AnchorPoint=Vector2.new(0.5,0.5)
 title.Position=UDim2.new(0.5,0,0.5,0)
-previewIcon("undo-2",-46,true)
-previewIcon("redo-2",-34,true)
+previewIcon("undo-2",-58,true)
+previewIcon("redo-2",-38,true)
 
 local divider=al("Frame",{
-Size=UDim2.new(0,1,0,10),
+Size=UDim2.new(0,1,0,14),
 AnchorPoint=Vector2.new(1,0.5),
-Position=UDim2.new(1,-22,0.5,0),
+Position=UDim2.new(1,-28,0.5,0),
 BackgroundColor3=Color3.new(1,1,1),
-BackgroundTransparency=0.55,
+BackgroundTransparency=0.5,
 BorderSizePixel=0,
 ZIndex=5,
 })
 divider.Parent=preview
 
-previewIcon("panel-left",-9,true)
+previewIcon("panel-left",-8,true)
 else
 title.AnchorPoint=Vector2.new(0.5,0.5)
 title.Position=UDim2.new(0.5,0,0.5,0)
-previewIcon("panel-left",40,false)
-previewIcon("undo-2",-22,true)
+previewIcon("panel-left",48,false)
+previewIcon("undo-2",-30,true)
 previewIcon("redo-2",-10,true)
 end
 
@@ -21001,7 +20991,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08l"
+	aw.__bottomSearchBuild = "2026-12-08m"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
