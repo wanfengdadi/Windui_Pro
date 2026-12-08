@@ -16472,10 +16472,9 @@ HorizontalAlignment="Center",
 }),
 })
 
-ar.UIElements.ContainerFrameCanvas=al("CanvasGroup",{
+ar.UIElements.ContainerFrameCanvas=al("Frame",{
 Size=UDim2.new(1,0,1,0),
 BackgroundTransparency=1,
-GroupTransparency=0,
 Visible=false,
 Parent=Window.UIElements.MainBar,
 ZIndex=5,
@@ -16977,20 +16976,21 @@ function ao.SelectTab(ap,aq)
 
 				if container ~= target and container ~= old then
 					container.Visible = false
-					container.GroupTransparency = 0
 					applyOffset(container, 0, nil)
 				end
 			end
 
 			target.Visible = true
-			target.GroupTransparency = 0
 			applyOffset(target, 0, nil)
 
 			if old then
 				old.Visible = true
-				old.GroupTransparency = 0
 				applyOffset(old, 0, nil)
+			end
 
+			if not old then
+				applyOffset(target, 0, nil)
+			else
 				local directions = ao.SlideDirections or {}
 				local tabTitle = ao.Tabs[aq] and ao.Tabs[aq].Title
 				local direction = directions[tabTitle]
@@ -17000,68 +17000,21 @@ function ao.SelectTab(ap,aq)
 					direction = forward and "left" or "right"
 				end
 
-				-- 保留左右位移动画：旧页往一边走、新页从另一边进来
 				local movingRight = direction == "right"
-				local travel = movingRight and 1 or -1
-				local duration = ao.SlideTime or 0.4
-				local fadeTime = ao.FadeTime or 0.32
-				local shift = ao.FadeShift or 0.035
-				local fadeIn = ao.FadeIn or 0.18
+				local duration = ao.SlideTime or 0.55
 
-				local twService = game:GetService("TweenService")
-
-				-- 新页面：从另一侧滑入，左侧带一点点淡入
-				applyOffset(target, -travel * shift, nil)
+				applyOffset(target, movingRight and -1 or 1, nil)
 				applyOffset(target, 0, duration)
-				target.GroupTransparency = tonumber(ao.FadeInStart) or 0.45
+				applyOffset(old, movingRight and 1 or -1, duration)
 
-				local inTween = twService:Create(target, TweenInfo.new(
-					fadeIn,
-					Enum.EasingStyle.Quad,
-					Enum.EasingDirection.Out
-				), {
-					GroupTransparency = 0,
-				})
-				inTween:Play()
-				table.insert(ao.__slideTweens, inTween)
-
-				-- 旧页面：先往那边走一点点，再"从右侧开始"渐变消失（淡出稍晚一点点开始）
-				applyOffset(old, 0, nil)
-
-				local outDelay = ao.FadeOutDelay or 0.04
-				local function startOldFade()
-					if ao.__slideToken ~= slideToken then
-						return
-					end
-					local outTween = twService:Create(old, TweenInfo.new(
-						fadeTime,
-						Enum.EasingStyle.Quad,
-						Enum.EasingDirection.Out
-					), {
-						GroupTransparency = 1,
-					})
-					outTween:Play()
-					table.insert(ao.__slideTweens, outTween)
-				end
-
-				applyOffset(old, travel * shift, duration)
-				if outDelay > 0 then
-					task.delay(outDelay, startOldFade)
-				else
-					startOldFade()
-				end
-
-				local cleanupDelay = math.max(duration, (outDelay or 0) + fadeTime) + 0.02
-				task.delay(cleanupDelay, function()
+				task.delay(duration + 0.02, function()
 					if ao.__slideToken ~= slideToken then
 						return
 					end
 
 					old.Visible = false
-					old.GroupTransparency = 0
 					applyOffset(old, 0, nil)
 					applyOffset(target, 0, nil)
-					target.GroupTransparency = 0
 				end)
 			end
 		end)
@@ -21787,7 +21740,7 @@ do
 		end
 
 		for _, child in ipairs(mainBar:GetChildren()) do
-			if child:IsA("GuiObject")
+			if child:IsA("Frame")
 				and child.Name ~= "TopFade"
 				and child.Name ~= "BottomFade"
 				and child.Name ~= "Background" then
