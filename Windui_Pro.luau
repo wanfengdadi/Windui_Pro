@@ -1097,8 +1097,8 @@ function r.AnimateTheme(z,A,B)
 	local D={}
 	local E={}
 	for F,G in pairs(r.Objects)do
-		if G.Object and G.Object.Parent then
-			if r.IsThemeObjectVisible(G.Object)then
+		if G.Object then
+			if G.Object.Parent and r.IsThemeObjectVisible(G.Object)then
 				table.insert(D,G)
 			else
 				table.insert(E,G)
@@ -1304,15 +1304,24 @@ end
 r.AnimatedGradients=r.AnimatedGradients or{}
 if not r.GradientLoopConnected then
 r.GradientLoopConnected=true
+local lastPulse=0
 d.RenderStepped:Connect(function()
-if next(r.AnimatedGradients)then
+if not next(r.AnimatedGradients)then
+return
+end
+-- 渐变主题下这个循环每帧给每个渐变推 Offset。限到 ~30fps，并且只推可见对象，
+-- 不然开关、小按钮这类小控件会跟着一起闪，手机端还会掉帧（渐变主题"卡"的主因之一）。
+local now=os.clock()
+if now-lastPulse<0.032 then
+return
+end
+lastPulse=now
 local offsetVal=math.sin(tick()*1.5)*0.6
 for grad in pairs(r.AnimatedGradients)do
-if grad and grad.Parent then
-grad.Offset=Vector2.new(offsetVal,0)
-else
+if not grad or not grad.Parent then
 r.AnimatedGradients[grad]=nil
-end
+elseif r.IsThemeObjectVisible(grad.Parent)then
+grad.Offset=Vector2.new(offsetVal,0)
 end
 end
 end)
@@ -1327,8 +1336,14 @@ function r.ApplyThemeEntry(C,v,x,z,A,B)
 
 				if J then
 					r.AnimatedGradients[J]=nil
+					local oldTween=C.Object:FindFirstChild"WindUIThemeGradientTween"
+					if oldTween then
+						oldTween:Destroy()
+					end
+					r.GradientTokens=r.GradientTokens or setmetatable({},{__mode="k"})
+					r.GradientTokens[C.Object]=(r.GradientTokens[C.Object]or 0)+1
 
-					if x then
+					if x and C.Object.Parent then
 						r.TweenGradient(J,H,NumberSequence.new(0),z or 0.2,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out,function()
 							if J and J.Parent then
 								J:Destroy()
@@ -1361,7 +1376,7 @@ function r.ApplyThemeEntry(C,v,x,z,A,B)
 					J.Transparency=NumberSequence.new(0)
 				end
 
-				if x then
+				if x and J.Parent and C.Object.Parent then
 					r.TweenGradient(J,H.Color,H.Transparency,z or 0.2,A or Enum.EasingStyle.Quint,B or Enum.EasingDirection.Out)
 				else
 					J.Color=H.Color
@@ -1375,7 +1390,19 @@ function r.ApplyThemeEntry(C,v,x,z,A,B)
 				end
 
 				local isText=C.Object:IsA"TextLabel"or C.Object:IsA"TextBox"or F=="TextColor3"
-				if not isText then
+				local isStatic=false
+				local node=C.Object
+				for L=1,6 do
+					if not node then
+						break
+					end
+					if node.GetAttribute and node:GetAttribute("WindUIStaticGradient")then
+						isStatic=true
+						break
+					end
+					node=node.Parent
+				end
+				if not isText and not isStatic then
 					r.AnimatedGradients[J]=true
 				else
 					r.AnimatedGradients[J]=nil
@@ -1410,8 +1437,8 @@ function r.UpdateTheme(u,v,x,z,A,B)
 		end
 	else
 		for C,F in pairs(r.Objects)do
-			if F.Object and F.Object.Parent then
-				r.ApplyThemeEntry(F,v,x,z,A,B)
+			if F.Object then
+				pcall(r.ApplyThemeEntry,F,v,x,z,A,B)
 			end
 		end
 	end
@@ -7181,6 +7208,11 @@ BackgroundTransparency=1,
 Parent=ai,
 })
 
+-- 开关内部是 13px 玻璃贴图 + 40x24 小轨道：
+-- 渐变主题在这里挂 UIGradient 只会让颜色发白、并且被全局 Offset 动画每帧推着闪。
+-- 标记成静态渐变，主题应用时只取纯色/静态渐变，不参与脉动。
+ap:SetAttribute("WindUIStaticGradient",true)
+
 local aq=ab.NewRoundFrame(an,"Squircle",{
 ImageTransparency=0.85,
 ThemeTag={
@@ -7301,6 +7333,40 @@ local at=ak and 30 or 20
 local au=aq.Size.X.Offset
 local visualOn=af==true
 
+local function SolidThemeColor(prop,fallback)
+local value=ab.GetThemeProperty(prop,ab.Theme)
+if typeof(value)=="table"and value.Color then
+return ab.GetAverageColor(value)
+end
+if typeof(value)=="Color3"then
+return value
+end
+return fallback or Color3.new(1,1,1)
+end
+
+-- 玻璃层（滑钮上的高光贴图）只用纯色：
+-- 渐变主题下原来的 SetThemeTag 会把整张玻璃贴图染成白色，还会残留 LibraryGradient。
+function am.SyncGlassColor(duration)
+local glass=aq.Frame.Bar.Highlight.Glass
+if not glass or not glass.Parent then
+return
+end
+local stale=glass:FindFirstChild"LibraryGradient"
+if stale then
+ab.AnimatedGradients[stale]=nil
+stale:Destroy()
+end
+ad(glass,duration or 0.15,{
+ImageColor3=SolidThemeColor(visualOn and"Toggle"or"Text",glass.ImageColor3),
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+
+ab:OnThemeChange(function()
+if aq and aq.Parent then
+am:SyncGlassColor(0.25)
+end
+end)
+
 function am.Set(av,aw,ax,ay)
 visualOn=aw and true or false
 if not ay then
@@ -7308,7 +7374,7 @@ if aw then
 ad(aq.Frame,0.35,{
 Position=UDim2.new(0,au-at-2,0.5,0),
 },Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
-ab.SetThemeTag(aq.Frame.Bar.Highlight.Glass,{ImageColor3="Toggle"},0.15)
+am:SyncGlassColor(0.15)
 
 ad(
 aq.Frame.Bar.Highlight.Glass,
@@ -7321,7 +7387,7 @@ else
 ad(aq.Frame,0.35,{
 Position=UDim2.new(0,2,0.5,0),
 },Enum.EasingStyle.Back,Enum.EasingDirection.Out):Play()
-ab.SetThemeTag(aq.Frame.Bar.Highlight.Glass,{ImageColor3="Text"},0.15)
+am:SyncGlassColor(0.15)
 ad(
 aq.Frame.Bar.Highlight.Glass,
 0.15,
@@ -7342,7 +7408,7 @@ if aw then
 ad(aq.Layer,0.1,{
 ImageTransparency=0,
 }):Play()
-ab.SetThemeTag(aq.Frame.Bar.Highlight.Glass,{ImageColor3="Toggle"},0.1)
+am:SyncGlassColor(0.1)
 ad(
 aq.Frame.Bar.Highlight.Glass,
 0.1,
@@ -7366,7 +7432,7 @@ else
 ad(aq.Layer,0.1,{
 ImageTransparency=1,
 }):Play()
-ab.SetThemeTag(aq.Frame.Bar.Highlight.Glass,{ImageColor3="Text"},0.1)
+am:SyncGlassColor(0.1)
 ad(
 aq.Frame.Bar.Highlight.Glass,
 0.1,
@@ -7398,16 +7464,42 @@ end)
 end
 
 function am.Animate(av,aw,ax)
+local aW=al.Window
+local aX=os.clock()
+-- 上一次拖拽如果没收到 InputEnded（切页/失焦/手机触摸被系统吞），
+-- Window.IsToggleDragging 会一直挂着：所有开关都拖不动，滑钮还会卡在 1.5 倍大小。
+if aW.IsToggleDragging and(aX-(aW.__toggleDragStarted or 0))>0.4 then
+if aW.__toggleDragCleanup then
+pcall(aW.__toggleDragCleanup)
+end
+aW.IsToggleDragging=false
+end
 if not al.Window.IsToggleDragging then
 al.Window.IsToggleDragging=true
+al.Window.__toggleDragStarted=aX
+aW.__toggleDragCleanup=function()
+if ar then
+ar:Disconnect()
+ar=nil
+end
+if as then
+as:Disconnect()
+as=nil
+end
+if aq and aq.Parent then
+aq.Frame.Bar.UIScale.Scale=1
+aq.Frame.Bar.Highlight.BarOverlay.ImageTransparency=0
+end
+end
 
 local ay=aw.Position.X
 local az=aw.Position.Y
 local aA=aq.Frame.Position.X.Offset
 local aB=false
 local b=false
-local offColor=aq.ImageColor3
-local onColor=aq.Layer.ImageColor3
+local stillDragging=true
+local offColor=SolidThemeColor("Text",aq.ImageColor3)
+local onColor=SolidThemeColor("Toggle",aq.Layer.ImageColor3)
 
 ad(
 aq.Frame.Bar.UIScale,
@@ -7478,7 +7570,22 @@ as:Disconnect()
 end
 
 as=ae.InputEnded:Connect(function(d)
+stillDragging=false
 if not al.Window.IsToggleDragging then
+-- 全局标记已被清掉（看门狗或别的开关收尾），这里仍然把本开关的视觉复位，
+-- 否则 UIScale 会永远停在 1.5，滑钮看起来比轨道还大。
+if ar then
+ar:Disconnect()
+ar=nil
+end
+if as then
+as:Disconnect()
+as=nil
+end
+if aq and aq.Parent then
+aq.Frame.Bar.UIScale.Scale=1
+aq.Frame.Bar.Highlight.BarOverlay.ImageTransparency=0
+end
 return
 end
 if
@@ -7489,6 +7596,7 @@ return
 end
 
 al.Window.IsToggleDragging=false
+al.Window.__toggleDragCleanup=nil
 
 if ar then
 ar:Disconnect()
@@ -7528,6 +7636,21 @@ aq.Frame.Bar.Highlight.BarOverlay,
 Enum.EasingStyle.Quint,
 Enum.EasingDirection.Out
 ):Play()
+end)
+task.delay(8,function()
+if aW.IsToggleDragging and aW.__toggleDragStarted==aX then
+aW.IsToggleDragging=false
+if aW.__toggleDragCleanup then
+pcall(aW.__toggleDragCleanup)
+end
+aW.__toggleDragCleanup=nil
+end
+if stillDragging and aq and aq.Parent then
+-- 这个开关自己一直没收到抬手（切页/失焦/系统吞触摸）：
+-- 直接把放大的滑钮复位，不然它会永远比轨道大一圈。
+aq.Frame.Bar.UIScale.Scale=1
+aq.Frame.Bar.Highlight.BarOverlay.ImageTransparency=0
+end
 end)
 end
 end
