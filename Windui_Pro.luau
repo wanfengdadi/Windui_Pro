@@ -9488,9 +9488,9 @@ preview.Parent=ay.UIElements.TabItem
 local dotColors={Color3.fromRGB(255,95,87),Color3.fromRGB(254,188,46),Color3.fromRGB(40,200,64)}
 for i=1,3 do
 local dot=al("Frame",{
-Size=UDim2.new(0,8,0,8),
+Size=UDim2.new(0,6,0,6),
 AnchorPoint=Vector2.new(0,0.5),
-Position=UDim2.new(0,12+(i-1)*11,0.5,0),
+Position=UDim2.new(0,12+(i-1)*9,0.5,0),
 BackgroundColor3=dotColors[i],
 BorderSizePixel=0,
 ZIndex=5,
@@ -9510,7 +9510,7 @@ Image=data[1],
 ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
 ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
 BackgroundTransparency=1,
-Size=UDim2.new(0,16,0,16),
+Size=UDim2.new(0,14,0,14),
 AnchorPoint=fromRight and Vector2.new(1,0.5)or Vector2.new(0,0.5),
 Position=fromRight and UDim2.new(1,x,0.5,0)or UDim2.new(0,x,0.5,0),
 ImageColor3=Color3.new(1,1,1),
@@ -9518,7 +9518,6 @@ ImageTransparency=0.3,
 ZIndex=5,
 })
 img.Parent=preview
-return img
 end
 
 local title=al("TextLabel",{
@@ -9529,34 +9528,29 @@ BackgroundTransparency=1,
 TextColor3=Color3.new(1,1,1),
 TextTransparency=0.08,
 FontFace=Font.new(ak.Font,Enum.FontWeight.Medium),
-Size=UDim2.new(0,100,1,-6),
+Size=UDim2.new(0.5,0,1,-6),
 ZIndex=5,
 })
 local titleConstraint=al("UITextSizeConstraint",{MaxTextSize=11,MinTextSize=7})
 titleConstraint.Parent=title
 title.Parent=preview
 
-local layoutFn
-
 if previewLayout=="Left"then
-previewIcon("panel-left",48,false)
-previewIcon("undo-2",70,false)
-previewIcon("redo-2",90,false)
-
-layoutFn=function(w)
+previewIcon("panel-left",44,false)
+previewIcon("undo-2",64,false)
+previewIcon("redo-2",84,false)
 title.AnchorPoint=Vector2.new(0,0.5)
-title.Position=UDim2.new(0,116,0.5,0)
-title.Size=UDim2.new(0,math.max(w-130,30),1,-6)
+title.Position=UDim2.new(0.38,0,0.5,0)
+title.Size=UDim2.new(0.58,0,1,-6)
 title.TextXAlignment="Right"
-end
 elseif previewLayout=="RightTab"then
-previewIcon("undo-2",-58,true)
-previewIcon("redo-2",-38,true)
+previewIcon("undo-2",-52,true)
+previewIcon("redo-2",-34,true)
 
 local divider=al("Frame",{
-Size=UDim2.new(0,1,0,14),
+Size=UDim2.new(0,1,0,12),
 AnchorPoint=Vector2.new(1,0.5),
-Position=UDim2.new(1,-28,0.5,0),
+Position=UDim2.new(1,-24,0.5,0),
 BackgroundColor3=Color3.new(1,1,1),
 BackgroundTransparency=0.5,
 BorderSizePixel=0,
@@ -9564,38 +9558,20 @@ ZIndex=5,
 })
 divider.Parent=preview
 
-previewIcon("panel-left",-8,true)
-
-layoutFn=function(w)
+previewIcon("panel-left",-6,true)
 title.AnchorPoint=Vector2.new(0,0.5)
-title.Position=UDim2.new(0,48,0.5,0)
-title.Size=UDim2.new(0,math.max(w-132,30),1,-6)
+title.Position=UDim2.new(0.22,0,0.5,0)
+title.Size=UDim2.new(0.50,0,1,-6)
 title.TextXAlignment="Center"
-end
 else
-previewIcon("panel-left",48,false)
-previewIcon("undo-2",-30,true)
+previewIcon("panel-left",44,false)
+previewIcon("undo-2",-28,true)
 previewIcon("redo-2",-10,true)
-
-layoutFn=function(w)
 title.AnchorPoint=Vector2.new(0,0.5)
-title.Position=UDim2.new(0,116,0.5,0)
-title.Size=UDim2.new(0,math.max(w-172,30),1,-6)
+title.Position=UDim2.new(0.30,0,0.5,0)
+title.Size=UDim2.new(0.46,0,1,-6)
 title.TextXAlignment="Center"
 end
-end
-
-local function fitPreviewTitle()
-local w=preview.AbsoluteSize.X
-if w<=0 then
-return
-end
-layoutFn(w)
-end
-
-af.AddSignal(preview:GetPropertyChangedSignal"AbsoluteSize",fitPreviewTitle)
-fitPreviewTitle()
-task.defer(fitPreviewTitle)
 end)
 end
 
@@ -10115,7 +10091,7 @@ end
 
 local holder=ag("Frame",{
 Name="PreviewHolder",
-Size=UDim2.new(1,-46,1,0),
+Size=UDim2.new(1,-44,1,0),
 BackgroundTransparency=1,
 ZIndex=5,
 })
@@ -10125,8 +10101,9 @@ local dotColors={Color3.fromRGB(255,95,87),Color3.fromRGB(254,188,46),Color3.fro
 local dots={}
 for i=1,3 do
 local dot=ag("Frame",{
-Size=UDim2.new(0,6,0,6),
+Size=UDim2.new(0,5,0,5),
 AnchorPoint=Vector2.new(0,0.5),
+Position=UDim2.new(0,8+(i-1)*7,0.5,0),
 BackgroundColor3=dotColors[i],
 BorderSizePixel=0,
 ZIndex=6,
@@ -10181,11 +10158,11 @@ TextWrapped=false,
 TextColor3=Color3.new(1,1,1),
 TextTransparency=0.15,
 FontFace=Font.new(af.Font,Enum.FontWeight.Medium),
-Size=UDim2.new(0,90,1,0),
+Size=UDim2.new(0.4,0,1,-6),
 ZIndex=6,
 })
-local markTitleConstraint=ag("UITextSizeConstraint",{MaxTextSize=10,MinTextSize=5})
-markTitleConstraint.Parent=markTitle
+local markConstraint=ag("UITextSizeConstraint",{MaxTextSize=10,MinTextSize=5})
+markConstraint.Parent=markTitle
 markTitle.Parent=holder
 
 local function placeMark(img,x,fromRight)
@@ -10198,15 +10175,6 @@ img.Visible=true
 end
 
 local function applyControlPreview(layout)
-local w=holder.AbsoluteSize.X
-if w<=0 then
-w=170
-end
-
-for i=1,3 do
-dots[i].Position=UDim2.new(0,12+(i-1)*8,0.5,0)
-end
-
 if markBack then
 markBack.Visible=false
 end
@@ -10218,32 +10186,30 @@ markCollapse.Visible=false
 end
 markDivider.Visible=false
 
+markTitle.AnchorPoint=Vector2.new(0,0.5)
+markTitle.TextXAlignment="Center"
+
 if layout=="Left"then
-placeMark(markCollapse,38,false)
-placeMark(markBack,54,false)
-placeMark(markForward,68,false)
+placeMark(markCollapse,30,false)
+placeMark(markBack,44,false)
+placeMark(markForward,56,false)
+markTitle.Position=UDim2.new(0.38,0,0.5,0)
+markTitle.Size=UDim2.new(0.58,0,1,-6)
 markTitle.TextXAlignment="Right"
-markTitle.AnchorPoint=Vector2.new(1,0.5)
-markTitle.Position=UDim2.new(1,-2,0.5,0)
-markTitle.Size=UDim2.new(0,math.max(w-82,20),1,0)
 elseif layout=="RightTab"then
-placeMark(markBack,-46,true)
-placeMark(markForward,-32,true)
+placeMark(markBack,-40,true)
+placeMark(markForward,-26,true)
 markDivider.Visible=true
-markDivider.Position=UDim2.new(1,-22,0.5,0)
+markDivider.Position=UDim2.new(1,-16,0.5,0)
 placeMark(markCollapse,-6,true)
-markTitle.TextXAlignment="Center"
-markTitle.AnchorPoint=Vector2.new(0.5,0.5)
-markTitle.Position=UDim2.new(0.5,0,0.5,0)
-markTitle.Size=UDim2.new(0,math.max(w-84,20),1,0)
+markTitle.Position=UDim2.new(0.20,0,0.5,0)
+markTitle.Size=UDim2.new(0.52,0,1,-6)
 else
-placeMark(markCollapse,38,false)
-placeMark(markBack,-24,true)
-placeMark(markForward,-6,true)
-markTitle.TextXAlignment="Center"
-markTitle.AnchorPoint=Vector2.new(0.5,0.5)
-markTitle.Position=UDim2.new(0.5,0,0.5,0)
-markTitle.Size=UDim2.new(0,math.max(w-72,20),1,0)
+placeMark(markCollapse,30,false)
+placeMark(markBack,-26,true)
+placeMark(markForward,-8,true)
+markTitle.Position=UDim2.new(0.28,0,0.5,0)
+markTitle.Size=UDim2.new(0.48,0,1,-6)
 end
 end
 
@@ -10269,8 +10235,6 @@ end
 if textLabel then
 af.AddSignal(textLabel:GetPropertyChangedSignal"Text",refreshControlPreview)
 end
-
-af.AddSignal(holder:GetPropertyChangedSignal"AbsoluteSize",refreshControlPreview)
 
 refreshControlPreview()
 task.defer(refreshControlPreview)
@@ -21208,7 +21172,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08u"
+	aw.__bottomSearchBuild = "2026-12-08v"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
