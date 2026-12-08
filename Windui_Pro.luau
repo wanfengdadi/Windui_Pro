@@ -10087,7 +10087,7 @@ Size=UDim2.new(1,-46,1,0),
 BackgroundTransparency=1,
 ZIndex=5,
 })
-holder.Parent=field
+holder.Parent=ap.UIElements.Dropdown
 
 local dotColors={Color3.fromRGB(255,95,87),Color3.fromRGB(254,188,46),Color3.fromRGB(40,200,64)}
 local dots={}
@@ -10170,7 +10170,7 @@ w=170
 end
 
 for i=1,3 do
-dots[i].Position=UDim2.new(0,(i-1)*8,0.5,0)
+dots[i].Position=UDim2.new(0,12+(i-1)*8,0.5,0)
 end
 
 if markBack then
@@ -10185,13 +10185,13 @@ end
 markDivider.Visible=false
 
 if layout=="Left"then
-placeMark(markCollapse,26,false)
-placeMark(markBack,42,false)
-placeMark(markForward,56,false)
+placeMark(markCollapse,38,false)
+placeMark(markBack,54,false)
+placeMark(markForward,68,false)
 markTitle.TextXAlignment="Right"
 markTitle.AnchorPoint=Vector2.new(1,0.5)
 markTitle.Position=UDim2.new(1,-2,0.5,0)
-markTitle.Size=UDim2.new(0,math.max(w-70,20),1,0)
+markTitle.Size=UDim2.new(0,math.max(w-82,20),1,0)
 elseif layout=="RightTab"then
 placeMark(markBack,-46,true)
 placeMark(markForward,-32,true)
@@ -10203,7 +10203,7 @@ markTitle.AnchorPoint=Vector2.new(0.5,0.5)
 markTitle.Position=UDim2.new(0.5,0,0.5,0)
 markTitle.Size=UDim2.new(0,math.max(w-96,20),1,0)
 else
-placeMark(markCollapse,26,false)
+placeMark(markCollapse,38,false)
 placeMark(markBack,-24,true)
 placeMark(markForward,-6,true)
 markTitle.TextXAlignment="Center"
@@ -21174,7 +21174,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08n"
+	aw.__bottomSearchBuild = "2026-12-08p"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
