@@ -19763,8 +19763,62 @@ ap(aw.UIElements.Main,0.08,{Size=B},Enum.EasingStyle.Quint,Enum.EasingDirection.
 end
 end
 
-function aw.SetBackgroundImage(A,B)
-aw.UIElements.Main.Background.ImageLabel.Image=B
+function aw.SetBackgroundImage(self,url,brightness)
+if type(self)=="string"then
+url=self
+end
+if type(url)~="string"or url==""then
+return aw
+end
+if tonumber(brightness)then
+aw.__manualBrightness=math.clamp(tonumber(brightness),0,1)
+end
+local background=aw.UIElements and aw.UIElements.Main and aw.UIElements.Main.Background
+if not background then
+return aw
+end
+if aw.BackgroundImage==url then
+return aw
+end
+aw.BackgroundImage=url
+
+local oldLabel=background:FindFirstChild("ImageLabel")
+if not oldLabel or not oldLabel:IsA"ImageLabel"then
+if i and i:IsA"ImageLabel"then
+i.Image=url
+end
+if aw.RefreshBackgroundContrast then
+aw:RefreshBackgroundContrast()
+end
+return aw
+end
+
+-- 直接换 Image 会闪一下，这里复制一张新的叠在上面做交叉淡入（渐变过渡）。
+local newLabel=oldLabel:Clone()
+newLabel.Name="ImageLabelNext"
+newLabel.Image=url
+newLabel.ImageTransparency=1
+newLabel.ZIndex=oldLabel.ZIndex
+newLabel.LayoutOrder=oldLabel.LayoutOrder
+newLabel.Parent=background
+
+local startTransparency=oldLabel.ImageTransparency
+an.Tween(newLabel,0.45,{ImageTransparency=startTransparency},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+an.Tween(oldLabel,0.45,{ImageTransparency=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+
+task.delay(0.47,function()
+if oldLabel.Parent then
+oldLabel.Image=url
+oldLabel.ImageTransparency=startTransparency
+end
+if newLabel.Parent then
+newLabel:Destroy()
+end
+if not aw.Destroyed then
+aw:RefreshBackgroundContrast()
+end
+end)
+return aw
 end
 function aw.SetBackgroundImageTransparency(A,B)
 local val = typeof(A) == "number" and A or (tonumber(B) or 0)
@@ -19772,6 +19826,9 @@ local targetVal = math.clamp(val, 0, 1)
 aw.BackgroundImageTransparency = targetVal
 if i and i:IsA"ImageLabel" then
 ap(i, 0.25, {ImageTransparency = targetVal}, Enum.EasingStyle.Quint, Enum.EasingDirection.Out):Play()
+end
+if aw.RefreshBackgroundContrast then
+aw:RefreshBackgroundContrast()
 end
 end
 
@@ -20390,9 +20447,301 @@ do
 	end
 end
 
+-- ===== 背景亮度检测 / 前景对比度自适应 =====
+-- 背景图过亮时，顶栏标题、作者、导航图标和左侧 tab 文字会自动切成深色，
+-- 背景图换掉后重新检测并平滑过渡回主题色。
+do
+local AssetService=game:GetService"AssetService"
+local brightnessCache={}
+local DarkTextColor=Color3.fromHex"#0B0B0F"
+local LightTextColor=Color3.new(1,1,1)
+
+local function normalizeAssetUrl(url)
+if type(url)~="string"then
+return nil
+end
+if url:match"^%d+$"then
+return"rbxassetid://"..url
+end
+if url:match"^rbxassetid://%d+"then
+return url
+end
+return nil
+end
+
+-- 用 EditableImage 读像素算平均亮度；拿不到（无权限/非 asset id/执行器不支持）就返回 nil，
+-- 这种情况可以手动 Window:SetBackgroundBrightness(0~1) 兜底。
+local function readImageLuminance(url)
+local assetUrl=normalizeAssetUrl(url)
+if not assetUrl then
+return nil
+end
+local cached=brightnessCache[assetUrl]
+if cached~=nil then
+return cached or nil
+end
+local ok,value=pcall(function()
+if not AssetService or not AssetService.CreateEditableImageAsync then
+return nil
+end
+if not Content or not Content.fromUri then
+return nil
+end
+local image=AssetService:CreateEditableImageAsync(Content.fromUri(assetUrl))
+if not image then
+return nil
+end
+local size=image.Size
+if not size or size.X<=0 or size.Y<=0 then
+image:Destroy()
+return nil
+end
+local readW=math.min(size.X,192)
+local readH=math.min(size.Y,192)
+local origin=Vector2.new(math.floor((size.X-readW)/2),math.floor((size.Y-readH)/2))
+local pixels=image:ReadPixels(origin,Vector2.new(readW,readH))
+image:Destroy()
+if not pixels then
+return nil
+end
+local total,count=0,0
+local step=math.max(1,math.floor((readW*readH)/1600))
+for index=0,(readW*readH)-1,step do
+local base=index*4
+local r=buffer.readu8(pixels,base)
+local g=buffer.readu8(pixels,base+1)
+local b=buffer.readu8(pixels,base+2)
+local a=buffer.readu8(pixels,base+3)
+if a>16 then
+total=total+(0.299*r+0.587*g+0.114*b)/255
+count=count+1
+end
+end
+if count<=0 then
+return nil
+end
+return total/count
+end)
+if not ok or value==nil then
+brightnessCache[assetUrl]=false
+if not aw.__contrastWarned then
+aw.__contrastWarned=true
+warn("[WindUI] 背景亮度检测不可用（EditableImage 读取失败），可用 Window:SetBackgroundBrightness(0~1) 手动指定")
+end
+return nil
+end
+brightnessCache[assetUrl]=value
+return value
+end
+
+local function themeColorFor(property)
+local value=an.GetThemeProperty(property=="TextColor3"and"Text"or"Icon",an.Theme)
+if typeof(value)=="Color3"then
+return value
+end
+if typeof(value)=="table"and value.Color then
+return an.GetAverageColor(value)
+end
+return nil
+end
+
+local function collectContrastTargets()
+local targets={}
+local function add(object,property)
+if object and object.Parent then
+table.insert(targets,{object,property})
+end
+end
+add(x,"TextColor3")
+add(u,"TextColor3")
+if sidebarIcon then
+add(sidebarIcon:FindFirstChildOfClass("ImageLabel",true),"ImageColor3")
+end
+add(navBackIcon,"ImageColor3")
+add(navForwardIcon,"ImageColor3")
+local tabs=aw.TabModule and aw.TabModule.Tabs
+if tabs then
+for _,tab in pairs(tabs)do
+local ui=tab.UIElements
+if ui then
+local frame=ui.Main and ui.Main.Frame
+add(frame and frame:FindFirstChild("TextLabel"),"TextColor3")
+local icon=ui.Icon
+if icon then
+add(icon:FindFirstChildOfClass("ImageLabel",true)or icon.ImageLabel,"ImageColor3")
+end
+end
+end
+end
+return targets
+end
+
+local function resolveThemeValue(value,fallbackProperty)
+if typeof(value)=="Color3"then
+return value
+end
+if typeof(value)=="string"then
+local resolved=an.GetThemeProperty(value,an.Theme)
+if typeof(resolved)=="Color3"then
+return resolved
+end
+if typeof(resolved)=="table"and resolved.Color then
+return an.GetAverageColor(resolved)
+end
+end
+return themeColorFor(fallbackProperty)
+end
+
+function aw.ApplyForegroundContrast(self,kind,instant)
+aw.__contrastKind=kind
+aw.__contrastThemeBackup=aw.__contrastThemeBackup or{}
+for _,entry in ipairs(collectContrastTargets())do
+local object,property=entry[1],entry[2]
+local target
+if kind=="dark"then
+target=DarkTextColor
+elseif kind=="light"then
+target=LightTextColor
+end
+
+-- 这些对象身上挂着 ThemeTag：tab 点击/主题切换时主题引擎会把颜色写回主题色，
+-- 所以把"生效颜色"也写进主题条目里，保证之后的重绘仍然是当前对比度颜色。
+local themeEntry=an.Objects[object]
+if themeEntry then
+local backup=aw.__contrastThemeBackup[object]
+if not backup or backup.property~=property then
+backup={property=property,value=themeEntry.Properties[property]}
+aw.__contrastThemeBackup[object]=backup
+end
+if kind==nil then
+if backup.value~=nil then
+themeEntry.Properties[property]=backup.value
+end
+target=target or resolveThemeValue(backup.value,property)
+else
+themeEntry.Properties[property]=target
+end
+elseif kind==nil then
+local backup=aw.__contrastThemeBackup[object]
+target=target or resolveThemeValue(backup and backup.value,property)
+end
+
+if target and object[property]~=target then
+if instant then
+object[property]=target
+else
+local transition=aw.ContrastTransition or{}
+an.Tween(object,tonumber(transition.Duration)or 0.45,{[property]=target},transition.Easing or Enum.EasingStyle.Quint,transition.Direction or Enum.EasingDirection.Out):Play()
+end
+end
+end
+return aw
+end
+
+function aw.RefreshBackgroundContrast(self,instant)
+if aw.Destroyed or aw.AutoContrast==false then
+return aw
+end
+local url=aw.BackgroundImage
+if not url and i and i:IsA"ImageLabel"then
+url=i.Image
+end
+task.spawn(function()
+local luminance=aw.__manualBrightness
+if luminance==nil then
+luminance=readImageLuminance(url)
+end
+if luminance==nil then
+return
+end
+aw.BackgroundLuminance=luminance
+local transparency=math.clamp(tonumber(aw.BackgroundImageTransparency)or 0,0,1)
+local themeBackground=an.GetThemeProperty("Background",an.Theme)
+if typeof(themeBackground)=="Color3"and transparency>0 then
+luminance=luminance*(1-transparency)+an.GetPerceivedBrightness(themeBackground)*transparency
+end
+if aw.Destroyed then
+return
+end
+local thresholds=aw.ContrastThresholds or{}
+local kind
+if luminance>=(tonumber(thresholds.Dark)or 0.55)then
+kind="dark"
+elseif luminance<=(tonumber(thresholds.Light)or 0.42)then
+kind="light"
+end
+aw:ApplyForegroundContrast(kind,instant==true)
+end)
+return aw
+end
+
+function aw.SetAutoContrast(self,enabled)
+aw.AutoContrast=enabled~=false
+if aw.AutoContrast then
+aw:RefreshBackgroundContrast()
+else
+aw:ApplyForegroundContrast(nil,false)
+end
+return aw
+end
+
+function aw.SetBackgroundBrightness(self,value)
+local number=tonumber(value)
+aw.__manualBrightness=number and math.clamp(number,0,1)or nil
+aw:RefreshBackgroundContrast()
+return aw
+end
+
+aw.AutoContrast=true
+aw.__contrastKind=nil
+-- 前景换色的过渡参数（可运行时改：Window.ContrastTransition.Duration = 0.6）
+aw.ContrastTransition={
+Duration=0.45,
+Easing=Enum.EasingStyle.Quint,
+Direction=Enum.EasingDirection.Out,
+}
+aw.ContrastThresholds={
+Dark=0.55,
+Light=0.42,
+}
+
+-- 就算外部代码直接改 ImageLabel.Image（不走 SetBackgroundImage），也重新检测一次
+if i and i:IsA"ImageLabel"then
+an.AddSignal(i:GetPropertyChangedSignal"Image",function()
+aw.BackgroundImage=i.Image
+aw:RefreshBackgroundContrast()
+end)
+end
+
+an:OnThemeChange(function()
+if aw.Destroyed then
+return
+end
+task.delay(0.65,function()
+if not aw.Destroyed then
+aw:RefreshBackgroundContrast()
+end
+end)
+end)
+
+task.defer(function()
+aw.BackgroundImage=aw.BackgroundImage or(typeof(aw.Background)=="string"and aw.Background or nil)
+task.wait(0.3)
+if not aw.Destroyed then
+aw:RefreshBackgroundContrast(true)
+end
+end)
+end
+
 function aw.Tab(H,J)
 J.Parent=aw.UIElements.SideBar.Frame
-return G.New(J,av.WindUI.UIScale)
+local L=G.New(J,av.WindUI.UIScale)
+if aw.__contrastKind then
+task.defer(function()
+aw:ApplyForegroundContrast(aw.__contrastKind,false)
+end)
+end
+return L
 end
 
 function aw.SelectTab(H,J)
