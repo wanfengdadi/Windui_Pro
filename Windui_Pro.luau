@@ -9097,7 +9097,7 @@ shadow,
 ap.UIElements.Menu,
 al("UISizeConstraint",{
 MinSize=Vector2.new(170,0),
-MaxSize=Vector2.new(300,400),
+MaxSize=Vector2.new(ap.MenuMaxWidth or 300,400),
 }),
 })
 
@@ -9946,6 +9946,7 @@ Locked=ao.Locked or false,
 LockedTitle=ao.LockedTitle,
 Values=ao.Values or{},
 MenuWidth=ao.MenuWidth or 180,
+MenuMaxWidth=ao.MenuMaxWidth or 300,
 Value=ao.Value,
 AllowNone=ao.AllowNone,
 SearchBarEnabled=ao.SearchBarEnabled or false,
@@ -10096,7 +10097,7 @@ oldIcon.Visible=false
 end
 
 if textLabel then
-textLabel.TextTransparency=1
+textLabel.Visible=false
 end
 
 local holder=ag("Frame",{
@@ -21192,7 +21193,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08r"
+	aw.__bottomSearchBuild = "2026-12-08s"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
