@@ -7346,7 +7346,7 @@ end
 
 -- 玻璃层（滑钮上的高光贴图）只用纯色：
 -- 渐变主题下原来的 SetThemeTag 会把整张玻璃贴图染成白色，还会残留 LibraryGradient。
-function am.SyncGlassColor(duration)
+function am.SyncGlassColor(self,duration)
 local glass=aq.Frame.Bar.Highlight.Glass
 if not glass or not glass.Parent then
 return
