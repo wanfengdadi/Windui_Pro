@@ -17640,7 +17640,7 @@ end
 
 -- 顶栏返回/回去按钮开关：NavButtons 或 BackForward 任一为 false 就不显示
 aw.Topbar.NavButtons=(aw.Topbar.NavButtons~=false)and(aw.Topbar.BackForward~=false)
-aw.TopbarAlign=(aw.Topbar.Align=="Right")and"Right"or"Left"
+aw.TopbarAlign=(aw.Topbar.Align=="Right"or aw.Topbar.Align=="RightTab")and aw.Topbar.Align or"Left"
 
 if not ai:IsStudio()and aw.Folder and writefile then
 if not isfolder("WindUI/"..aw.Folder)then
@@ -18822,9 +18822,10 @@ aw.UICorner-(aw.UIPadding/2),
 Size=UDim2.new(0,sidebarToggleBtnSize,0,sidebarToggleBtnSize),
 ThemeTag={ImageColor3="Text"},
 ImageTransparency=1,
-LayoutOrder=-999,
+AnchorPoint=Vector2.new(0,0.5),
+Position=UDim2.new(0,0,0.5,0),
 Name="SidebarToggle",
-Parent=aw.UIElements.Main.Main.Topbar.Left,
+Parent=aw.UIElements.Main.Main.Topbar,
 },
 {
 sidebarIcon,
@@ -18891,6 +18892,19 @@ if aw.Topbar.NavButtons then
 		3
 	)
 end
+
+local navDivider=ao("Frame",{
+	Name="NavDivider",
+	AnchorPoint=Vector2.new(0.5,0.5),
+	Position=UDim2.new(0,0,0.5,0),
+	Size=UDim2.new(0,1,0,16),
+	BackgroundColor3=Color3.new(1,1,1),
+	BackgroundTransparency=1,
+	BorderSizePixel=0,
+	ZIndex=3,
+	ThemeTag={BackgroundColor3="Text"},
+})
+navDivider.Parent=aw.UIElements.Main.Main.Topbar
 
 function aw.ToggleSidebar(self,state)
 if state==nil then
@@ -20375,7 +20389,6 @@ end,(aw.Topbar.ButtonsType=="Default"and 999 or 997),nil,Color3.fromHex"#F4695F"
 local function updateTopbarCenter()
 pcall(function()
 local topbar=aw.UIElements.Main.Main.Topbar
-local left=topbar.Left
 local right=topbar.Right
 local center=topbar.Center
 local dock=topbar:FindFirstChild("TitleDock")
@@ -20392,25 +20405,23 @@ local padR=pad and pad.PaddingRight.Offset or 0
 local contentW=math.max(topbarW-padL-padR,0)
 local dotsW=isMac and(right.AbsoluteSize.X/scale)or 0
 local rightW=(not isMac)and(right.AbsoluteSize.X/scale)or 0
-local leftW=left.AbsoluteSize.X/scale
 local dockW=dock and(dock.AbsoluteSize.X/scale)or 0
-local navW=(navGroup and navGroup.AbsoluteSize.X/scale)or 0
-
+local btnW=(sidebarBtn and sidebarBtn.AbsoluteSize.X/scale)or 0
 local leftX=isMac and(dotsW+aw.UIPadding-4)or 0
 
 local targetPos
 local targetSize
 
-if aw.TopbarAlign=="Right"then
+if aw.TopbarAlign=="Right"or aw.TopbarAlign=="RightTab"then
+local navLeft=aw.__navX or(contentW-rightW)
 local holderW=(center.Holder and center.Holder.AbsoluteSize.X/scale)or 120
 local tagW=math.clamp(holderW,24,260)
-local navLeft=contentW-rightW-navW
-local x=math.max(navLeft-10-tagW,leftX+leftW+8)
+local x=math.max(navLeft-10-tagW,leftX+btnW+16)
 targetPos=UDim2.new(0,x,0.5,0)
 targetSize=UDim2.new(0,tagW,0,30)
 else
-local startX=leftX+leftW+6
-local endX=contentW-rightW-dockW-8
+local startX=leftX+btnW+10
+local endX=contentW-rightW-dockW-12
 local space=math.max(endX-startX,0)
 targetPos=UDim2.new(0,startX,0.5,0)
 targetSize=UDim2.new(0,space,0,30)
@@ -20421,14 +20432,13 @@ center.Size=targetSize
 end)
 end
 
--- 顶栏标题块（收回按钮 + 返回/回去 + 标题）整体左右移动
 function aw.UpdateTopbarPosition(self,instant)
 local topbar=aw.UIElements.Main.Main.Topbar
-local left=topbar.Left
 local right=topbar.Right
 local dock=topbar:FindFirstChild("TitleDock")
+local divider=topbar:FindFirstChild("NavDivider")
 local scale=av.WindUI.UIScale or 1
-if scale<=0 or not dock then
+if scale<=0 or not dock or not sidebarBtn then
 return
 end
 
@@ -20440,44 +20450,68 @@ local padR=pad and pad.PaddingRight.Offset or 0
 local contentW=math.max(topbarW-padL-padR,0)
 local dotsW=isMac and(right.AbsoluteSize.X/scale)or 0
 local rightW=(not isMac)and(right.AbsoluteSize.X/scale)or 0
-local leftW=left.AbsoluteSize.X/scale
 local navW=(navGroup and navGroup.AbsoluteSize.X/scale)or 0
+local dockW=dock.AbsoluteSize.X/scale
+local btnW=sidebarBtn.AbsoluteSize.X/scale
 
 local leftX=isMac and(dotsW+aw.UIPadding-4)or 0
-
+local sideX
 local navX
 local dockX
-local dockW=dock.AbsoluteSize.X/scale
+local divX
+local divTransparency
 
-if aw.TopbarAlign=="Right"then
+if aw.TopbarAlign=="RightTab"then
+sideX=contentW-rightW-btnW
+divX=sideX-9
+navX=divX-9-navW
+dockX=contentW/2
+divTransparency=0.7
+elseif aw.TopbarAlign=="Right"then
+sideX=leftX+4
 navX=contentW-rightW-navW-(rightW>0 and 8 or 0)
 dockX=contentW/2
+divX=leftX+4+btnW+3
+divTransparency=1
 else
-navX=leftX+leftW+6
-dockX=contentW-rightW-dockW/2
+sideX=leftX+4
+navX=leftX+4+btnW+6
+dockX=contentW-rightW-12-dockW/2
+divX=leftX+4+btnW+3
+divTransparency=1
 end
 
-local leftTarget=UDim2.new(0,leftX,0,0)
+local sideTarget=UDim2.new(0,sideX,0.5,0)
 local navTarget=UDim2.new(0,navX,0.5,0)
 local dockTarget=UDim2.new(0,dockX,0.5,0)
+local divTarget=UDim2.new(0,divX,0.5,0)
+
+aw.__navX=navX
 
 if instant then
-left.Position=leftTarget
+sidebarBtn.Position=sideTarget
 dock.Position=dockTarget
 if navGroup then
 navGroup.Position=navTarget
 end
+if divider then
+divider.Position=divTarget
+divider.BackgroundTransparency=divTransparency
+end
 else
-ap(left,0.3,{Position=leftTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ap(sidebarBtn,0.3,{Position=sideTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 ap(dock,0.3,{Position=dockTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 if navGroup then
 ap(navGroup,0.3,{Position=navTarget},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+end
+if divider then
+ap(divider,0.3,{Position=divTarget,BackgroundTransparency=divTransparency},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 end
 end
 end
 
 function aw.SetTopbarAlign(self,side,instant)
-if side~="Right"then
+if side~="Right"and side~="RightTab"then
 side="Left"
 end
 aw.TopbarAlign=side
@@ -20723,7 +20757,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08g"
+	aw.__bottomSearchBuild = "2026-12-08h"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
