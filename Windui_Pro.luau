@@ -9465,6 +9465,7 @@ true
 )
 
 if type(ax)=="table"and ax.Preview then
+pcall(function()
 local previewLayout=type(ax.Preview)=="table"and(ax.Preview.Layout or ax.Title)or ax.Title
 
 if az then
@@ -9530,7 +9531,7 @@ img.Parent=preview
 end
 
 local title=al("TextLabel",{
-Text=aw.Title or"UI",
+Text=(ao.Window and ao.Window.Title)or"UI",
 TextSize=9,
 TextTruncate="AtEnd",
 BackgroundTransparency=1,
@@ -9574,6 +9575,7 @@ previewIcon("redo-2",-10,true)
 end
 
 title.Parent=preview
+end)
 end
 
 if ay.Locked then
@@ -20942,7 +20944,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08j"
+	aw.__bottomSearchBuild = "2026-12-08k"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
