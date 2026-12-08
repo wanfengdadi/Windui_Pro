@@ -16982,7 +16982,6 @@ function ao.SelectTab(ap,aq)
 				end
 			end
 
-			-- 新页面直接出现，不做淡入；只有旧页面"走的时候"做渐变
 			target.Visible = true
 			target.GroupTransparency = 0
 			applyOffset(target, 0, nil)
@@ -17001,24 +17000,59 @@ function ao.SelectTab(ap,aq)
 					direction = forward and "left" or "right"
 				end
 
+				-- 保留左右位移动画：旧页往一边走、新页从另一边进来
 				local movingRight = direction == "right"
-				local fadeTime = ao.FadeTime or 0.28
-				-- 旧页面先"往左挪一点点"，同时开始淡出
-				local shift = ao.FadeShift or 0.018
+				local travel = movingRight and 1 or -1
+				local duration = ao.SlideTime or 0.4
+				local fadeTime = ao.FadeTime or 0.32
+				local shift = ao.FadeShift or 0.035
+				local fadeIn = ao.FadeIn or 0.18
 
-				local fadeTween = game:GetService("TweenService"):Create(old, TweenInfo.new(
-					fadeTime,
-					Enum.EasingStyle.Quint,
+				local twService = game:GetService("TweenService")
+
+				-- 新页面：从另一侧滑入，左侧带一点点淡入
+				applyOffset(target, -travel * shift, nil)
+				applyOffset(target, 0, duration)
+				target.GroupTransparency = tonumber(ao.FadeInStart) or 0.45
+
+				local inTween = twService:Create(target, TweenInfo.new(
+					fadeIn,
+					Enum.EasingStyle.Quad,
 					Enum.EasingDirection.Out
 				), {
-					GroupTransparency = 1,
+					GroupTransparency = 0,
 				})
-				fadeTween:Play()
-				table.insert(ao.__slideTweens, fadeTween)
+				inTween:Play()
+				table.insert(ao.__slideTweens, inTween)
 
-				applyOffset(old, movingRight and shift or -shift, fadeTime)
+				-- 旧页面：先往那边走一点点，再"从右侧开始"渐变消失（淡出稍晚一点点开始）
+				applyOffset(old, 0, nil)
 
-				task.delay(fadeTime + 0.02, function()
+				local outDelay = ao.FadeOutDelay or 0.04
+				local function startOldFade()
+					if ao.__slideToken ~= slideToken then
+						return
+					end
+					local outTween = twService:Create(old, TweenInfo.new(
+						fadeTime,
+						Enum.EasingStyle.Quad,
+						Enum.EasingDirection.Out
+					), {
+						GroupTransparency = 1,
+					})
+					outTween:Play()
+					table.insert(ao.__slideTweens, outTween)
+				end
+
+				applyOffset(old, travel * shift, duration)
+				if outDelay > 0 then
+					task.delay(outDelay, startOldFade)
+				else
+					startOldFade()
+				end
+
+				local cleanupDelay = math.max(duration, (outDelay or 0) + fadeTime) + 0.02
+				task.delay(cleanupDelay, function()
 					if ao.__slideToken ~= slideToken then
 						return
 					end
@@ -17027,6 +17061,7 @@ function ao.SelectTab(ap,aq)
 					old.GroupTransparency = 0
 					applyOffset(old, 0, nil)
 					applyOffset(target, 0, nil)
+					target.GroupTransparency = 0
 				end)
 			end
 		end)
