@@ -18757,8 +18757,11 @@ PaddingBottom=UDim.new(0,aw.UIPadding),
 aw.SideBarCollapsed=false
 
 local initialIcon=an.Icon("panel-left-close") and "panel-left-close" or "panel-left"
+local sidebarToggleIsMac=(aw.Topbar.ButtonsType=="Mac")
+local sidebarToggleBtnSize=sidebarToggleIsMac and 34 or(aw.Topbar.Height-16)
+local sidebarToggleIconSize=sidebarToggleIsMac and 18 or(aw.TopBarButtonIconSize or 16)
 local sidebarIcon=an.Image(initialIcon,"sidebar",0,aw.Folder,"WindowTopbarIcon",true,nil,"WindowTopbarButtonIcon")
-sidebarIcon.Size=UDim2.new(0,aw.TopBarButtonIconSize or 16,0,aw.TopBarButtonIconSize or 16)
+sidebarIcon.Size=UDim2.new(0,sidebarToggleIconSize,0,sidebarToggleIconSize)
 sidebarIcon.AnchorPoint=Vector2.new(0.5,0.5)
 sidebarIcon.Position=UDim2.new(0.5,0,0.5,0)
 
@@ -18791,7 +18794,7 @@ local sidebarBtn=an.NewRoundFrame(
 aw.UICorner-(aw.UIPadding/2),
 "Squircle",
 {
-Size=UDim2.new(0,aw.Topbar.Height-16,0,aw.Topbar.Height-16),
+Size=UDim2.new(0,sidebarToggleBtnSize,0,sidebarToggleBtnSize),
 ThemeTag={ImageColor3="Text"},
 ImageTransparency=1,
 LayoutOrder=-999,
