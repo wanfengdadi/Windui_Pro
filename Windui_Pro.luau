@@ -9985,6 +9985,63 @@ ap.UIElements.Dropdown.Size=UDim2.new(0,ap.Width,0,36)
 ap.UIElements.Dropdown.Position=UDim2.new(1,0,ao.Window.NewElements and 0 or 0.5,0)
 ap.UIElements.Dropdown.AnchorPoint=Vector2.new(1,ao.Window.NewElements and 0 or 0.5)
 
+local dropdownHasIcon=false
+for _,value in ipairs(ap.Values)do
+if typeof(value)=="table"and value.Icon then
+dropdownHasIcon=true
+break
+end
+end
+
+if dropdownHasIcon then
+local inner=ap.UIElements.Dropdown.Frame.Frame
+local textLabel=inner.TextLabel
+local iconLabel=ag("ImageLabel",{
+Name="SelectedIcon",
+BackgroundTransparency=1,
+Size=UDim2.new(0,16,0,16),
+LayoutOrder=-1,
+ImageTransparency=0,
+ThemeTag={
+ImageColor3="Icon",
+},
+})
+iconLabel.Parent=inner
+
+if textLabel then
+textLabel.Size=UDim2.new(1,textLabel.Size.X.Offset-24,0,0)
+end
+
+local function applyDropdownIcon()
+local current=textLabel and textLabel.Text or""
+local iconName=nil
+
+for _,value in ipairs(ap.Values)do
+if typeof(value)=="table"and value.Title==current then
+iconName=value.Icon
+break
+end
+end
+
+local data=iconName and af.Icon(iconName)or nil
+
+if data then
+iconLabel.Image=data[1]
+iconLabel.ImageRectSize=data[2]and data[2].ImageRectSize or Vector2.new(0,0)
+iconLabel.ImageRectOffset=data[2]and data[2].ImageRectPosition or Vector2.new(0,0)
+iconLabel.Visible=true
+else
+iconLabel.Visible=false
+end
+end
+
+if textLabel then
+af.AddSignal(textLabel:GetPropertyChangedSignal"Text",applyDropdownIcon)
+end
+
+task.defer(applyDropdownIcon)
+end
+
 
 
 
@@ -20944,7 +21001,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08k"
+	aw.__bottomSearchBuild = "2026-12-08l"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
