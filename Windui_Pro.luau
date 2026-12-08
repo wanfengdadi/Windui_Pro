@@ -18720,8 +18720,8 @@ ao("Frame",{
 Name="TitleDock",
 AutomaticSize="XY",
 BackgroundTransparency=1,
-AnchorPoint=Vector2.new(1,0.5),
-Position=UDim2.new(1,-aw.UIPadding,0.5,0),
+AnchorPoint=Vector2.new(0.5,0.5),
+Position=UDim2.new(0,0,0.5,0),
 ZIndex=3,
 },{
 ao("UIListLayout",{
@@ -20397,16 +20397,27 @@ local dockW=dock and(dock.AbsoluteSize.X/scale)or 0
 local navW=(navGroup and navGroup.AbsoluteSize.X/scale)or 0
 
 local leftX=isMac and(dotsW+aw.UIPadding-4)or 0
-local startX=leftX+leftW+6
-local endX=contentW-rightW-dockW-8
+
+local targetPos
+local targetSize
 
 if aw.TopbarAlign=="Right"then
-endX=endX-navW-8
+local holderW=(center.Holder and center.Holder.AbsoluteSize.X/scale)or 120
+local tagW=math.clamp(holderW,24,260)
+local navLeft=contentW-rightW-navW
+local x=math.max(navLeft-10-tagW,leftX+leftW+8)
+targetPos=UDim2.new(0,x,0.5,0)
+targetSize=UDim2.new(0,tagW,0,30)
+else
+local startX=leftX+leftW+6
+local endX=contentW-rightW-dockW-8
+local space=math.max(endX-startX,0)
+targetPos=UDim2.new(0,startX,0.5,0)
+targetSize=UDim2.new(0,space,0,30)
 end
 
-local space=math.max(endX-startX,0)
-center.Position=UDim2.new(0,startX,0.5,0)
-center.Size=UDim2.new(0,space,0,30)
+center.Position=targetPos
+center.Size=targetSize
 end)
 end
 
@@ -20435,19 +20446,20 @@ local navW=(navGroup and navGroup.AbsoluteSize.X/scale)or 0
 local leftX=isMac and(dotsW+aw.UIPadding-4)or 0
 
 local navX
-local dockRight
+local dockX
+local dockW=dock.AbsoluteSize.X/scale
 
 if aw.TopbarAlign=="Right"then
 navX=contentW-rightW-navW-(rightW>0 and 8 or 0)
-dockRight=rightW+navW+(rightW>0 and 8 or 0)
+dockX=contentW/2
 else
 navX=leftX+leftW+6
-dockRight=rightW
+dockX=contentW-rightW-dockW/2
 end
 
 local leftTarget=UDim2.new(0,leftX,0,0)
 local navTarget=UDim2.new(0,navX,0.5,0)
-local dockTarget=UDim2.new(1,-dockRight,0.5,0)
+local dockTarget=UDim2.new(0,dockX,0.5,0)
 
 if instant then
 left.Position=leftTarget
@@ -20711,7 +20723,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08f"
+	aw.__bottomSearchBuild = "2026-12-08g"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
