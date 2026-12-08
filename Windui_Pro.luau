@@ -16472,9 +16472,10 @@ HorizontalAlignment="Center",
 }),
 })
 
-ar.UIElements.ContainerFrameCanvas=al("Frame",{
+ar.UIElements.ContainerFrameCanvas=al("CanvasGroup",{
 Size=UDim2.new(1,0,1,0),
 BackgroundTransparency=1,
+GroupTransparency=0,
 Visible=false,
 Parent=Window.UIElements.MainBar,
 ZIndex=5,
@@ -16976,21 +16977,21 @@ function ao.SelectTab(ap,aq)
 
 				if container ~= target and container ~= old then
 					container.Visible = false
+					container.GroupTransparency = 0
 					applyOffset(container, 0, nil)
 				end
 			end
 
+			-- 新页面直接出现，不做淡入；只有旧页面"走的时候"做渐变
 			target.Visible = true
+			target.GroupTransparency = 0
 			applyOffset(target, 0, nil)
 
 			if old then
 				old.Visible = true
+				old.GroupTransparency = 0
 				applyOffset(old, 0, nil)
-			end
 
-			if not old then
-				applyOffset(target, 0, nil)
-			else
 				local directions = ao.SlideDirections or {}
 				local tabTitle = ao.Tabs[aq] and ao.Tabs[aq].Title
 				local direction = directions[tabTitle]
@@ -17001,18 +17002,29 @@ function ao.SelectTab(ap,aq)
 				end
 
 				local movingRight = direction == "right"
-				local duration = ao.SlideTime or 0.55
+				local fadeTime = ao.FadeTime or 0.28
+				-- 旧页面先"往左挪一点点"，同时开始淡出
+				local shift = ao.FadeShift or 0.018
 
-				applyOffset(target, movingRight and -1 or 1, nil)
-				applyOffset(target, 0, duration)
-				applyOffset(old, movingRight and 1 or -1, duration)
+				local fadeTween = game:GetService("TweenService"):Create(old, TweenInfo.new(
+					fadeTime,
+					Enum.EasingStyle.Quint,
+					Enum.EasingDirection.Out
+				), {
+					GroupTransparency = 1,
+				})
+				fadeTween:Play()
+				table.insert(ao.__slideTweens, fadeTween)
 
-				task.delay(duration + 0.02, function()
+				applyOffset(old, movingRight and shift or -shift, fadeTime)
+
+				task.delay(fadeTime + 0.02, function()
 					if ao.__slideToken ~= slideToken then
 						return
 					end
 
 					old.Visible = false
+					old.GroupTransparency = 0
 					applyOffset(old, 0, nil)
 					applyOffset(target, 0, nil)
 				end)
@@ -21740,7 +21752,7 @@ do
 		end
 
 		for _, child in ipairs(mainBar:GetChildren()) do
-			if child:IsA("Frame")
+			if child:IsA("GuiObject")
 				and child.Name ~= "TopFade"
 				and child.Name ~= "BottomFade"
 				and child.Name ~= "Background" then
