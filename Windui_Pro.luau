@@ -10060,6 +10060,189 @@ Parent=ap.UIElements.Dropdown and ap.UIElements.Dropdown.Frame
 or ap.DropdownFrame.UIElements.Main,
 })
 
+local previewCount=0
+for _,value in ipairs(ap.Values)do
+if typeof(value)=="table"and value.Preview then
+previewCount=previewCount+1
+end
+end
+
+if previewCount>0 and ap.UIElements.Dropdown then
+pcall(function()
+local field=ap.UIElements.Dropdown.Frame.Frame
+local textLabel=field.TextLabel
+local oldIcon=field:FindFirstChild("SelectedIcon")
+
+if oldIcon then
+oldIcon.Visible=false
+end
+
+if textLabel then
+textLabel.TextTransparency=1
+end
+
+local holder=ag("Frame",{
+Name="PreviewHolder",
+Size=UDim2.new(1,-46,1,0),
+BackgroundTransparency=1,
+ZIndex=5,
+})
+holder.Parent=field
+
+local dotColors={Color3.fromRGB(255,95,87),Color3.fromRGB(254,188,46),Color3.fromRGB(40,200,64)}
+local dots={}
+for i=1,3 do
+local dot=ag("Frame",{
+Size=UDim2.new(0,6,0,6),
+AnchorPoint=Vector2.new(0,0.5),
+BackgroundColor3=dotColors[i],
+BorderSizePixel=0,
+ZIndex=6,
+})
+local dotCorner=ag("UICorner",{CornerRadius=UDim.new(1,0)})
+dotCorner.Parent=dot
+dot.Parent=holder
+dots[i]=dot
+end
+
+local function makeMark(name)
+local data=af.Icon(name)
+if not data then
+return nil
+end
+local img=ag("ImageLabel",{
+Image=data[1],
+ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
+ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
+BackgroundTransparency=1,
+Size=UDim2.new(0,12,0,12),
+AnchorPoint=Vector2.new(0,0.5),
+ImageColor3=Color3.new(1,1,1),
+ImageTransparency=0.3,
+Visible=false,
+ZIndex=6,
+})
+img.Parent=holder
+return img
+end
+
+local markBack=makeMark("undo-2")
+local markForward=makeMark("redo-2")
+local markCollapse=makeMark("panel-left")
+
+local markDivider=ag("Frame",{
+Size=UDim2.new(0,1,0,12),
+AnchorPoint=Vector2.new(1,0.5),
+BackgroundColor3=Color3.new(1,1,1),
+BackgroundTransparency=0.5,
+BorderSizePixel=0,
+Visible=false,
+ZIndex=6,
+})
+markDivider.Parent=holder
+
+local markTitle=ag("TextLabel",{
+BackgroundTransparency=1,
+Text="",
+TextSize=12,
+TextTruncate="AtEnd",
+TextColor3=Color3.new(1,1,1),
+TextTransparency=0.15,
+FontFace=Font.new(af.Font,Enum.FontWeight.Medium),
+Size=UDim2.new(0,90,1,0),
+ZIndex=6,
+})
+markTitle.Parent=holder
+
+local function placeMark(img,x,fromRight)
+if not img then
+return
+end
+img.AnchorPoint=fromRight and Vector2.new(1,0.5)or Vector2.new(0,0.5)
+img.Position=fromRight and UDim2.new(1,x,0.5,0)or UDim2.new(0,x,0.5,0)
+img.Visible=true
+end
+
+local function applyControlPreview(layout)
+local w=holder.AbsoluteSize.X
+if w<=0 then
+w=170
+end
+
+for i=1,3 do
+dots[i].Position=UDim2.new(0,(i-1)*8,0.5,0)
+end
+
+if markBack then
+markBack.Visible=false
+end
+if markForward then
+markForward.Visible=false
+end
+if markCollapse then
+markCollapse.Visible=false
+end
+markDivider.Visible=false
+
+if layout=="Left"then
+placeMark(markCollapse,26,false)
+placeMark(markBack,42,false)
+placeMark(markForward,56,false)
+markTitle.TextXAlignment="Right"
+markTitle.AnchorPoint=Vector2.new(1,0.5)
+markTitle.Position=UDim2.new(1,-2,0.5,0)
+markTitle.Size=UDim2.new(0,math.max(w-70,20),1,0)
+elseif layout=="RightTab"then
+placeMark(markBack,-46,true)
+placeMark(markForward,-32,true)
+markDivider.Visible=true
+markDivider.Position=UDim2.new(1,-22,0.5,0)
+placeMark(markCollapse,-6,true)
+markTitle.TextXAlignment="Center"
+markTitle.AnchorPoint=Vector2.new(0.5,0.5)
+markTitle.Position=UDim2.new(0.5,0,0.5,0)
+markTitle.Size=UDim2.new(0,math.max(w-96,20),1,0)
+else
+placeMark(markCollapse,26,false)
+placeMark(markBack,-24,true)
+placeMark(markForward,-6,true)
+markTitle.TextXAlignment="Center"
+markTitle.AnchorPoint=Vector2.new(0.5,0.5)
+markTitle.Position=UDim2.new(0.5,0,0.5,0)
+markTitle.Size=UDim2.new(0,math.max(w-80,20),1,0)
+end
+end
+
+local function refreshControlPreview()
+local current=textLabel and textLabel.Text or""
+local layout=nil
+
+for _,value in ipairs(ap.Values)do
+if typeof(value)=="table"and value.Title==current then
+layout=type(value.Preview)=="table"and(value.Preview.Layout or value.Title)or value.Title
+break
+end
+end
+
+if not layout then
+layout="Left"
+end
+
+markTitle.Text=(ao.Window and ao.Window.Title)or"UI"
+applyControlPreview(layout)
+end
+
+if textLabel then
+af.AddSignal(textLabel:GetPropertyChangedSignal"Text",refreshControlPreview)
+end
+
+af.AddSignal(holder:GetPropertyChangedSignal"AbsoluteSize",refreshControlPreview)
+
+refreshControlPreview()
+task.defer(refreshControlPreview)
+end)
+end
+
 function ap.Lock(aq)
 ap.Locked=true
 if ap.Opened or ap.UIElements.MenuCanvas.Visible then
@@ -20991,7 +21174,7 @@ do
 	aw.__bottomSearchAnimToken = 0
 	aw.__bottomSearchOpen = false
 	aw.__bottomSearchShown = false
-	aw.__bottomSearchBuild = "2026-12-08m"
+	aw.__bottomSearchBuild = "2026-12-08n"
 
 	-- 侧栏是否收起：兼容 ToggleSidebar / Visible 隐藏 / 宽度归零
 	local function isSideBarCollapsed()
