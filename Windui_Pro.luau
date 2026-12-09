@@ -21257,6 +21257,8 @@ local rightW=(not isMac)and(right.AbsoluteSize.X/scale)or 0
 local dockW=dock and(dock.AbsoluteSize.X/scale)or 0
 local btnW=(sidebarBtn and sidebarBtn.AbsoluteSize.X/scale)or 0
 local leftX=isMac and(dotsW+aw.UIPadding-4)or 0
+local leftFrame=topbar:FindFirstChild("Left")
+local leftW=(leftFrame and leftFrame.AbsoluteSize.X/scale)or 0
 
 local holderContentW=0
 if center.Holder then
@@ -21278,7 +21280,7 @@ if navOnLeft then
 areaLeft=navLeft+navW+8
 areaRight=contentW-rightW-dockW-12
 else
-areaLeft=leftX+btnW+10
+areaLeft=leftX+leftW+btnW+12
 areaRight=navLeft-10
 end
 if areaRight<areaLeft then
@@ -21360,6 +21362,11 @@ local dockX
 local divX
 local divTransparency
 
+local leftFrame=topbar:FindFirstChild("Left")
+local leftW=(leftFrame and leftFrame.AbsoluteSize.X/scale)or 0
+-- 侧栏按钮排在 Topbar.Left 内容的右边，避免和左侧自建按钮（如收起 tab 后的快捷按钮）叠在一起
+local sideBase=leftX+leftW+6
+
 if aw.TopbarAlign=="RightTab"then
 sideX=contentW-rightW-btnW
 divX=sideX-9
@@ -21367,17 +21374,33 @@ navX=divX-9-navW
 dockX=contentW/2
 divTransparency=0.7
 elseif aw.TopbarAlign=="Right"then
-sideX=leftX+4
+sideX=sideBase
 navX=contentW-rightW-navW-(rightW>0 and 8 or 0)
 dockX=contentW/2
-divX=leftX+4+btnW+3
+divX=sideX+btnW+3
 divTransparency=1
 else
-sideX=leftX+4
-navX=leftX+4+btnW+6
-dockX=contentW-rightW-12-dockW/2
-divX=leftX+4+btnW+3
+sideX=sideBase
+navX=sideX+btnW+6
+dockX=sideX+btnW+14+dockW/2
+divX=sideX+btnW+3
 divTransparency=1
+end
+
+-- 标题位置：默认靠左（跟着侧栏按钮右边），可用 Topbar.TitleAlign = "center"/"right" 改
+local titleAlign=string.lower(tostring(aw.Topbar.TitleAlign or"left"))
+local titleLeftBase
+if aw.TopbarAlign=="RightTab"then
+titleLeftBase=leftX+leftW+10
+else
+titleLeftBase=sideX+btnW+14
+end
+if titleAlign=="center"then
+dockX=contentW/2
+elseif titleAlign=="right"then
+dockX=contentW-rightW-12-dockW/2
+else
+dockX=titleLeftBase+dockW/2
 end
 
 local sideTarget=UDim2.new(0,sideX,0.5,0)
@@ -21490,6 +21513,10 @@ updateTopbarCenter()
 end)
 an.AddSignal(dock:GetPropertyChangedSignal"AbsoluteSize",function()
 updateTopbarCenter()
+-- 标题宽度变了要重算左对齐的位置，否则文本变长会往两边长
+if aw.UpdateTopbarPosition then
+aw:UpdateTopbarPosition(true)
+end
 end)
 end
 end
