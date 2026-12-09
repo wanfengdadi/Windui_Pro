@@ -7333,6 +7333,34 @@ local at=ak and 30 or 20
 local au=aq.Size.X.Offset
 local visualOn=af==true
 
+-- 开关轨道内的文字（可选）：开启时显示、关闭时隐藏；拖动滑钮时立即隐藏，不做动画
+local trackLabel
+do
+local labelText=al and(al.Label or al.LabelText)
+if labelText and tostring(labelText)~="" then
+trackLabel=ac("TextLabel",{
+BackgroundTransparency=1,
+Size=UDim2.new(1,0,1,0),
+Text=tostring(labelText),
+TextSize=tonumber(al.LabelSize)or 13,
+FontFace=Font.new(ab.Font,Enum.FontWeight.SemiBold),
+TextXAlignment="Left",
+TextYAlignment="Center",
+ThemeTag={TextColor3="ToggleBar"},
+TextTransparency=1,
+ZIndex=1,
+})
+ac("UIPadding",{
+PaddingLeft=UDim.new(0,8),
+Parent=trackLabel,
+})
+trackLabel.Parent=aq
+if aq.Frame then
+aq.Frame.ZIndex=2
+end
+end
+end
+
 local function SolidThemeColor(prop,fallback)
 local value=ab.GetThemeProperty(prop,ab.Theme)
 if typeof(value)=="table"and value.Color then
@@ -7369,6 +7397,9 @@ end)
 
 function am.Set(av,aw,ax,ay)
 visualOn=aw and true or false
+if trackLabel then
+ad(trackLabel,0.12,{TextTransparency=visualOn and 0 or 1}):Play()
+end
 if not ay then
 if aw then
 ad(aq.Frame,0.35,{
@@ -7500,6 +7531,10 @@ local b=false
 local stillDragging=true
 local offColor=SolidThemeColor("Text",aq.ImageColor3)
 local onColor=SolidThemeColor("Toggle",aq.Layer.ImageColor3)
+
+if trackLabel then
+trackLabel.TextTransparency=1
+end
 
 ad(
 aq.Frame.Bar.UIScale,
@@ -16080,6 +16115,53 @@ end
 return bdModule
 end
 
+function a.be()
+local aa={}
+local ab=a.load'd'
+local ac=ab.New
+local ad=ab.NewRoundFrame
+
+function aa.New(ae,af)
+local ag={
+__type="Note",
+Text=af.Text or af.Desc or"",
+Radius=af.Radius or(af.Window and af.Window.ElementConfig and af.Window.ElementConfig.UICorner)or 16,
+TextSize=af.TextSize or 14,
+}
+-- 默认只显示文字，不画任何容器背景；需要背景时传 Box = true
+ag.Box=af.Box==true
+local ah=ad(ag.Radius,"Squircle",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+Parent=af.Parent,
+ThemeTag=ag.Box and{ImageColor3="Text"}or nil,
+ImageTransparency=ag.Box and 0.93 or 1,
+},{
+ac("UIPadding",{
+PaddingTop=UDim.new(0,12),
+PaddingBottom=UDim.new(0,12),
+PaddingLeft=UDim.new(0,14),
+PaddingRight=UDim.new(0,14),
+}),
+ac("TextLabel",{
+BackgroundTransparency=1,
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+TextWrapped=true,
+TextXAlignment="Left",
+Text=ag.Text,
+TextSize=ag.TextSize,
+ThemeTag={TextColor3="Text"},
+TextTransparency=0.35,
+FontFace=Font.new(ab.Font,Enum.FontWeight.Medium),
+}),
+})
+ag.ElementFrame=ah
+return ag.__type,ag
+end
+return aa
+end
+
 function a._()
 
 return{
@@ -16106,6 +16188,7 @@ Card=a.load'ba',
 Tabbox=a.load'bb',
 FAQ=a.load'bc',
 GameCard=a.load'bd',
+Note=a.load'be',
 },
 Load=function(aa,af,ai,ak,al,am,an,ao,ap)
 for aq,ar in next,ai do
