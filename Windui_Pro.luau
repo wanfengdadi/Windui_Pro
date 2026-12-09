@@ -21303,15 +21303,13 @@ local tagW=math.clamp(holderW,24,260)
 tagW=math.min(tagW,math.max(areaRight-areaLeft,24))
 
 -- 默认贴着标题放（优先右侧）；可用 Window:TagV2{Align="left"/"right"} 指定
-local gap=8
+local gap=12
 local alignMode=aw.__tagAlign or"title"
 if alignMode=="right"then
 targetPos=UDim2.new(0,math.max(areaRight-tagW,areaLeft),0.5,0)
 elseif alignMode=="left"then
 targetPos=UDim2.new(0,areaLeft,0.5,0)
 elseif dock then
--- 标题永远压在标签上面，避免任何情况下被标签盖住看不见
-dock.ZIndex=math.max(dock.ZIndex or 0,6)
 if dockW<=1 then
 -- 标题 dock 还没量到宽度：这一帧先不摆标签，否则会压在标题上
 task.defer(function()
@@ -21326,6 +21324,24 @@ end
 local topbarAbsX=topbar.AbsolutePosition.X
 local dockLeftAbs=(dock.AbsolutePosition.X-topbarAbsX)/scale
 local dockRightAbs=dockLeftAbs+(dock.AbsoluteSize.X/scale)
+
+-- dock 宽度有时比文字的实际宽度慢一帧，直接取子项(标题/作者)的最右边界更稳，
+-- 否则标签会贴着旧宽度摆，看起来像压在标题上/躲在标题后面。
+local labelLeft=math.huge
+local labelRight=0
+for _,child in ipairs(dock:GetChildren())do
+if child:IsA("GuiObject")and child.Visible then
+local cl=(child.AbsolutePosition.X-topbarAbsX)/scale
+local cr=cl+(child.AbsoluteSize.X/scale)
+labelLeft=math.min(labelLeft,cl)
+labelRight=math.max(labelRight,cr)
+end
+end
+if labelRight>0 then
+dockRightAbs=math.max(dockRightAbs,labelRight)
+dockLeftAbs=math.min(dockLeftAbs,labelLeft)
+end
+
 local dockRight=dockRightAbs+gap
 local dockLeft=dockLeftAbs-gap-tagW
 if dockRight+tagW<=areaRight then
@@ -21334,6 +21350,15 @@ elseif dockLeft>=areaLeft then
 targetPos=UDim2.new(0,dockLeft,0.5,0)
 else
 targetPos=UDim2.new(0,math.clamp(dockLeft,areaLeft,math.max(areaRight-tagW,areaLeft)),0.5,0)
+end
+
+-- 兜底：算出来的位置如果和标题水平重叠，就把标签推到右侧按钮前，绝不允许压住标题
+local tagLeft=targetPos.X.Offset
+if tagLeft<dockRightAbs and(tagLeft+tagW)>dockLeftAbs then
+local rightSide=contentW-rightW-12-tagW
+if rightSide>=areaLeft then
+targetPos=UDim2.new(0,rightSide,0.5,0)
+end
 end
 else
 targetPos=UDim2.new(0,areaLeft,0.5,0)
