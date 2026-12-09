@@ -9665,36 +9665,41 @@ Size=UDim2.new(0,112,0,14),
 ZIndex=5,
 })
 
-if previewLayout=="Left"then
-title.AnchorPoint=Vector2.new(1,0.5)
-title.Position=UDim2.new(1,-10,0.5,0)
-previewIcon("panel-left",40,false)
-previewIcon("undo-2",54,false)
-previewIcon("redo-2",66,false)
-elseif previewLayout=="RightTab"then
-title.AnchorPoint=Vector2.new(0.5,0.5)
-title.Position=UDim2.new(0.5,0,0.5,0)
-previewIcon("undo-2",-46,true)
-previewIcon("redo-2",-34,true)
+-- 预览要和真实顶栏一致：标题默认靠左、侧栏按钮在左；RightTab 时侧栏按钮到右侧，
+-- 只有显式开启了 NavButtons 才画返回/前进箭头（默认没有）。
+local navOn=ao.Window and ao.Window.Topbar and ao.Window.Topbar.NavButtons and true or false
+local isRightTab=(previewLayout=="RightTab")
 
-local divider=al("Frame",{
-Size=UDim2.new(0,1,0,10),
-AnchorPoint=Vector2.new(1,0.5),
-Position=UDim2.new(1,-22,0.5,0),
-BackgroundColor3=Color3.new(1,1,1),
-BackgroundTransparency=0.55,
-BorderSizePixel=0,
-ZIndex=5,
-})
-divider.Parent=preview
+title.AnchorPoint=Vector2.new(0,0.5)
+title.Size=UDim2.new(0,isRightTab and 96 or 80,0,14)
+title.Position=UDim2.new(0,isRightTab and 44 or 60,0.5,0)
 
-previewIcon("panel-left",-9,true)
+if isRightTab then
+	if navOn then
+		previewIcon("undo-2",-46,true)
+		previewIcon("redo-2",-34,true)
+
+		local divider=al("Frame",{
+			Size=UDim2.new(0,1,0,10),
+			AnchorPoint=Vector2.new(1,0.5),
+			Position=UDim2.new(1,-22,0.5,0),
+			BackgroundColor3=Color3.new(1,1,1),
+			BackgroundTransparency=0.55,
+			BorderSizePixel=0,
+			ZIndex=5,
+		})
+		divider.Parent=preview
+	end
+	previewIcon("panel-left",-8,true)
 else
-title.AnchorPoint=Vector2.new(0.5,0.5)
-title.Position=UDim2.new(0.5,0,0.5,0)
-previewIcon("panel-left",40,false)
-previewIcon("undo-2",-22,true)
-previewIcon("redo-2",-10,true)
+	previewIcon("panel-left",42,false)
+	local titleX=58
+	if navOn then
+		previewIcon("undo-2",58,false)
+		previewIcon("redo-2",70,false)
+		titleX=84
+	end
+	title.Position=UDim2.new(0,titleX,0.5,0)
 end
 
 title.Parent=preview
@@ -21452,11 +21457,12 @@ end
 
 -- 标题位置：默认靠左（跟着侧栏按钮右边），可用 Topbar.TitleAlign = "center"/"right" 改
 local titleAlign=string.lower(tostring(aw.Topbar.TitleAlign or"left"))
-local titleLeftBase
+local titleLeftBase=sideX+btnW+14
 if aw.TopbarAlign=="RightTab"then
 titleLeftBase=leftX+leftW+10
-else
-titleLeftBase=sideX+btnW+14
+elseif aw.Topbar.NavButtons and(navX+navW+14)>titleLeftBase then
+-- 顺序：红黄绿 → 侧栏按钮 → 返回/前进 → 标题 → Tag
+titleLeftBase=navX+navW+14
 end
 if titleAlign=="center"then
 dockX=contentW/2
