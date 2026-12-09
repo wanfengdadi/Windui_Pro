@@ -21274,14 +21274,21 @@ local targetSize
 local navW=(navGroup and navGroup.AbsoluteSize.X/scale)or 0
 local navLeft=aw.__navX or(contentW-rightW)
 local navOnLeft=(aw.TopbarAlign~="Right"and aw.TopbarAlign~="RightTab")
+local navEnabled=(aw.Topbar.NavButtons and navW>0)and true or false
 local areaLeft
 local areaRight
+if navEnabled then
 if navOnLeft then
 areaLeft=navLeft+navW+8
 areaRight=contentW-rightW-dockW-12
 else
 areaLeft=leftX+leftW+btnW+12
 areaRight=navLeft-10
+end
+else
+-- 没有导航按钮时 navX 指向侧栏按钮旁边，不能拿它当右边界，否则标签会被挤到标题上
+areaLeft=leftX+leftW+btnW+12
+areaRight=contentW-rightW-12
 end
 if areaRight<areaLeft then
 areaLeft=leftX+btnW+10
@@ -21303,9 +21310,24 @@ targetPos=UDim2.new(0,math.max(areaRight-tagW,areaLeft),0.5,0)
 elseif alignMode=="left"then
 targetPos=UDim2.new(0,areaLeft,0.5,0)
 elseif dock then
-local dockCenterX=dock.Position.X.Offset
-local dockRight=dockCenterX+dockW/2+gap
-local dockLeft=dockCenterX-dockW/2-gap-tagW
+-- 标题永远压在标签上面，避免任何情况下被标签盖住看不见
+dock.ZIndex=math.max(dock.ZIndex or 0,6)
+if dockW<=1 then
+-- 标题 dock 还没量到宽度：这一帧先不摆标签，否则会压在标题上
+task.defer(function()
+if not aw.Destroyed then
+updateTopbarCenter(animate)
+end
+end)
+return
+end
+
+-- 用绝对坐标反推标题实际占用区间，比读 Position.Offset 稳（锚点/补间中都不会错位）
+local topbarAbsX=topbar.AbsolutePosition.X
+local dockLeftAbs=(dock.AbsolutePosition.X-topbarAbsX)/scale
+local dockRightAbs=dockLeftAbs+(dock.AbsoluteSize.X/scale)
+local dockRight=dockRightAbs+gap
+local dockLeft=dockLeftAbs-gap-tagW
 if dockRight+tagW<=areaRight then
 targetPos=UDim2.new(0,dockRight,0.5,0)
 elseif dockLeft>=areaLeft then
