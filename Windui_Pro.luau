@@ -21338,8 +21338,15 @@ labelRight=math.max(labelRight,cr)
 end
 end
 if x and x.Parent then
-labelRight=math.max(labelRight,(x.AbsolutePosition.X-topbarAbsX)/scale+(x.AbsoluteSize.X/scale))
-labelLeft=math.min(labelLeft,(x.AbsolutePosition.X-topbarAbsX)/scale)
+local xLeft=(x.AbsolutePosition.X-topbarAbsX)/scale
+local boundsW=0
+if x.TextBounds then
+boundsW=x.TextBounds.X
+end
+-- 取"标签实际宽度"和"文字实测宽度"的较大值：AutomaticSize 偶尔会慢一帧，
+-- 只信 AbsoluteSize 会让标签贴到文字中间。
+labelRight=math.max(labelRight,xLeft+math.max(x.AbsoluteSize.X/scale,boundsW))
+labelLeft=math.min(labelLeft,xLeft)
 end
 if u and u.Parent then
 labelRight=math.max(labelRight,(u.AbsolutePosition.X-topbarAbsX)/scale+(u.AbsoluteSize.X/scale))
