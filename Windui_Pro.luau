@@ -9608,31 +9608,53 @@ ZIndex=4,
 })
 preview.Parent=ay.UIElements.TabItem
 
-local dots=al("Frame",{
-Size=UDim2.new(0,26,0,6),
+-- 预览只保留：脚本标题 + Tag 位置 + 侧栏按钮示意（去掉红黄绿、返回/前进等无关装饰）
+local isRightTab=(previewLayout=="RightTab")
+
+local bar=al("Frame",{
+Size=UDim2.new(1,-44,1,0),
+Position=UDim2.new(0,isRightTab and 10 or 32,0,0),
 BackgroundTransparency=1,
-AnchorPoint=Vector2.new(0,0.5),
-Position=UDim2.new(0,10,0.5,0),
 ZIndex=5,
 })
-dots.Parent=preview
+bar.Parent=preview
 
-local dotColors={Color3.fromRGB(255,95,87),Color3.fromRGB(254,188,46),Color3.fromRGB(40,200,64)}
-for i=1,3 do
-local dot=al("Frame",{
-Size=UDim2.new(0,6,0,6),
-Position=UDim2.new(0,(i-1)*10,0.5,0),
-AnchorPoint=Vector2.new(0,0.5),
-BackgroundColor3=dotColors[i],
-BackgroundTransparency=0,
+al("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Center",
+Padding=UDim.new(0,6),
+SortOrder="LayoutOrder",
+Parent=bar,
+})
+
+local title=al("TextLabel",{
+Text=(ao.Window and ao.Window.Title)or"UI",
+TextSize=10,
+TextTruncate="AtEnd",
+TextXAlignment=Enum.TextXAlignment.Left,
+BackgroundTransparency=1,
+TextColor3=Color3.new(1,1,1),
+TextTransparency=0.2,
+FontFace=Font.new(ak.Font,Enum.FontWeight.Medium),
+Size=UDim2.new(1,-56,1,0),
+LayoutOrder=1,
+ZIndex=5,
+})
+title.Parent=bar
+
+-- Tag 位置示意：真实顶栏里 Tag 紧跟在标题右边
+local tagPill=al("Frame",{
+Size=UDim2.new(0,38,0,14),
+BackgroundColor3=Color3.new(1,1,1),
+BackgroundTransparency=0.72,
 BorderSizePixel=0,
+LayoutOrder=2,
 ZIndex=5,
 })
-local dotCorner=al("UICorner",{CornerRadius=UDim.new(1,0)})
-dotCorner.Parent=dot
-dot.Parent=dots
-end
+tagPill.Parent=bar
+al("UICorner",{CornerRadius=UDim.new(1,0),Parent=tagPill})
 
+-- 侧栏按钮示意：RightTab 在右边，其它在左边
 local function previewIcon(name,x,fromRight)
 local data=ak.Icon(name)
 if not data then
@@ -9653,56 +9675,23 @@ ZIndex=5,
 img.Parent=preview
 end
 
-local title=al("TextLabel",{
-Text=tostring(ax.Title or previewLayout or"Layout"),
-TextSize=9,
-TextTruncate="AtEnd",
+previewIcon("panel-left",isRightTab and -9 or 9,isRightTab)
+
+-- 布局名（RightTab / Right / Left）放在右端，避免三行长得一模一样
+local nameLabel=al("TextLabel",{
+Text=tostring(previewLayout),
+Size=UDim2.new(0,72,1,0),
+AnchorPoint=Vector2.new(1,0),
+Position=UDim2.new(1,-8,0,0),
+TextXAlignment=Enum.TextXAlignment.Right,
+TextSize=10,
 BackgroundTransparency=1,
 TextColor3=Color3.new(1,1,1),
-TextTransparency=0.15,
+TextTransparency=0.4,
 FontFace=Font.new(ak.Font,Enum.FontWeight.Medium),
-Size=UDim2.new(0,112,0,14),
-ZIndex=5,
+ZIndex=6,
 })
-
--- 预览要和真实顶栏一致：标题默认靠左、侧栏按钮在左；RightTab 时侧栏按钮到右侧，
--- 只有显式开启了 NavButtons 才画返回/前进箭头（默认没有）。
-local navOn=ao.Window and ao.Window.Topbar and ao.Window.Topbar.NavButtons and true or false
-local isRightTab=(previewLayout=="RightTab")
-
-title.AnchorPoint=Vector2.new(0,0.5)
-title.Size=UDim2.new(0,isRightTab and 96 or 80,0,14)
-title.Position=UDim2.new(0,isRightTab and 44 or 60,0.5,0)
-
-if isRightTab then
-	if navOn then
-		previewIcon("undo-2",-46,true)
-		previewIcon("redo-2",-34,true)
-
-		local divider=al("Frame",{
-			Size=UDim2.new(0,1,0,10),
-			AnchorPoint=Vector2.new(1,0.5),
-			Position=UDim2.new(1,-22,0.5,0),
-			BackgroundColor3=Color3.new(1,1,1),
-			BackgroundTransparency=0.55,
-			BorderSizePixel=0,
-			ZIndex=5,
-		})
-		divider.Parent=preview
-	end
-	previewIcon("panel-left",-8,true)
-else
-	previewIcon("panel-left",42,false)
-	if navOn then
-		previewIcon("undo-2",58,false)
-		previewIcon("redo-2",70,false)
-	end
-	title.AnchorPoint=Vector2.new(1,0.5)
-	title.Position=UDim2.new(1,-8,0.5,0)
-	title.TextXAlignment=Enum.TextXAlignment.Right
-end
-
-title.Parent=preview
+nameLabel.Parent=preview
 end)
 end
 
