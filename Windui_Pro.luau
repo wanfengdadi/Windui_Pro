@@ -21337,6 +21337,15 @@ labelLeft=math.min(labelLeft,cl)
 labelRight=math.max(labelRight,cr)
 end
 end
+if x and x.Parent then
+labelRight=math.max(labelRight,(x.AbsolutePosition.X-topbarAbsX)/scale+(x.AbsoluteSize.X/scale))
+labelLeft=math.min(labelLeft,(x.AbsolutePosition.X-topbarAbsX)/scale)
+end
+if u and u.Parent then
+labelRight=math.max(labelRight,(u.AbsolutePosition.X-topbarAbsX)/scale+(u.AbsoluteSize.X/scale))
+labelLeft=math.min(labelLeft,(u.AbsolutePosition.X-topbarAbsX)/scale)
+end
+
 if labelRight>0 then
 dockRightAbs=math.max(dockRightAbs,labelRight)
 dockLeftAbs=math.min(dockLeftAbs,labelLeft)
@@ -21580,6 +21589,12 @@ aw:UpdateTopbarPosition(true)
 end
 local createdTag=at:New(M,center.Holder)
 updateTopbarCenter(true)
+-- 标题文字尺寸可能晚一帧才稳定，这里补一次定位，避免标签停在旧位置
+task.delay(0.25,function()
+if not aw.Destroyed then
+updateTopbarCenter(false)
+end
+end)
 return createdTag
 end
 
@@ -21661,6 +21676,11 @@ pill.Parent=center.Holder
 updateTopbarCenter(true)
 task.defer(function()
 updateTopbarCenter(true)
+end)
+task.delay(0.25,function()
+if not aw.Destroyed then
+updateTopbarCenter(false)
+end
 end)
 end
 
@@ -22612,6 +22632,19 @@ Scale=aa.UIScale,
 })
 
 aa.UIScaleObj=ax
+
+-- 同一个执行器里重复运行脚本时，先把上一份 WindUI 的 ScreenGui 清掉，
+-- 否则新的一份会叠在旧窗口上（表现为"开了好几个窗口"、通知重复弹）。
+pcall(function()
+for _,child in ipairs(aw:GetChildren())do
+if child:IsA("ScreenGui")then
+local name=child.Name
+if name=="WindUI"or name=="WindUI/Notifications"or name=="WindUI/Dropdowns"or name=="WindUI/Tooltips"then
+child:Destroy()
+end
+end
+end
+end)
 
 aa.ScreenGui=at("ScreenGui",{
 Name="WindUI",
