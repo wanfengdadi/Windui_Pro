@@ -16983,7 +16983,16 @@ function ao.SelectTab(ap,aq)
 			end
 
 			if not old then
-				applyOffset(target, 0, nil)
+				-- 第一次显示某个 tab（没有上一页）时也做进入动画：从左侧滑入，向右显示。
+				-- 重复点击当前 tab 则不动画，避免每次点都重播。
+				if previousTab ~= aq then
+					local entryDuration = ao.EntryTime or ao.SlideTime or 0.55
+					local entryShift = tonumber(ao.EntryShift) or 0.15
+					applyOffset(target, -entryShift, nil)
+					applyOffset(target, 0, entryDuration)
+				else
+					applyOffset(target, 0, nil)
+				end
 			else
 				local directions = ao.SlideDirections or {}
 				local tabTitle = ao.Tabs[aq] and ao.Tabs[aq].Title
