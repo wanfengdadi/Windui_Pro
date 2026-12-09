@@ -9608,12 +9608,51 @@ ZIndex=4,
 })
 preview.Parent=ay.UIElements.TabItem
 
--- 预览只保留：脚本标题 + Tag 位置 + 侧栏按钮示意（去掉红黄绿、返回/前进等无关装饰）
+-- 预览和真实顶栏一致：标题靠左、Tag 跟在标题后；侧栏按钮/返回前进按布局分布
 local isRightTab=(previewLayout=="RightTab")
+local isRight=(previewLayout=="Right")
+
+local function previewIcon(name,x,fromRight)
+local data=ak.Icon(name)
+if not data then
+return
+end
+local img=al("ImageLabel",{
+Image=data[1],
+ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
+ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
+BackgroundTransparency=1,
+Size=UDim2.new(0,10,0,10),
+AnchorPoint=fromRight and Vector2.new(1,0.5)or Vector2.new(0,0.5),
+Position=fromRight and UDim2.new(1,x,0.5,0)or UDim2.new(0,x,0.5,0),
+ImageColor3=Color3.new(1,1,1),
+ImageTransparency=0.35,
+ZIndex=5,
+})
+img.Parent=preview
+end
+
+local barX
+if isRightTab then
+previewIcon("panel-left",-9,true)
+previewIcon("undo-2",-42,true)
+previewIcon("redo-2",-30,true)
+barX=10
+elseif isRight then
+previewIcon("panel-left",9,false)
+previewIcon("undo-2",-42,true)
+previewIcon("redo-2",-30,true)
+barX=30
+else
+previewIcon("panel-left",9,false)
+previewIcon("undo-2",32,false)
+previewIcon("redo-2",44,false)
+barX=58
+end
 
 local bar=al("Frame",{
-Size=UDim2.new(1,-44,1,0),
-Position=UDim2.new(0,isRightTab and 10 or 32,0,0),
+Size=UDim2.new(1,-(barX+56),1,0),
+Position=UDim2.new(0,barX,0,0),
 BackgroundTransparency=1,
 ZIndex=5,
 })
@@ -9636,7 +9675,7 @@ BackgroundTransparency=1,
 TextColor3=Color3.new(1,1,1),
 TextTransparency=0.2,
 FontFace=Font.new(ak.Font,Enum.FontWeight.Medium),
-Size=UDim2.new(1,-56,1,0),
+Size=UDim2.new(1,-48,1,0),
 LayoutOrder=1,
 ZIndex=5,
 })
@@ -9653,45 +9692,6 @@ ZIndex=5,
 })
 tagPill.Parent=bar
 al("UICorner",{CornerRadius=UDim.new(1,0),Parent=tagPill})
-
--- 侧栏按钮示意：RightTab 在右边，其它在左边
-local function previewIcon(name,x,fromRight)
-local data=ak.Icon(name)
-if not data then
-return
-end
-local img=al("ImageLabel",{
-Image=data[1],
-ImageRectSize=data[2] and data[2].ImageRectSize or Vector2.new(0,0),
-ImageRectOffset=data[2] and data[2].ImageRectPosition or Vector2.new(0,0),
-BackgroundTransparency=1,
-Size=UDim2.new(0,10,0,10),
-AnchorPoint=fromRight and Vector2.new(1,0.5)or Vector2.new(0,0.5),
-Position=fromRight and UDim2.new(1,x,0.5,0)or UDim2.new(0,x,0.5,0),
-ImageColor3=Color3.new(1,1,1),
-ImageTransparency=0.35,
-ZIndex=5,
-})
-img.Parent=preview
-end
-
-previewIcon("panel-left",isRightTab and -9 or 9,isRightTab)
-
--- 布局名（RightTab / Right / Left）放在右端，避免三行长得一模一样
-local nameLabel=al("TextLabel",{
-Text=tostring(previewLayout),
-Size=UDim2.new(0,72,1,0),
-AnchorPoint=Vector2.new(1,0),
-Position=UDim2.new(1,-8,0,0),
-TextXAlignment=Enum.TextXAlignment.Right,
-TextSize=10,
-BackgroundTransparency=1,
-TextColor3=Color3.new(1,1,1),
-TextTransparency=0.4,
-FontFace=Font.new(ak.Font,Enum.FontWeight.Medium),
-ZIndex=6,
-})
-nameLabel.Parent=preview
 end)
 end
 
