@@ -21200,6 +21200,20 @@ store[key]=tw
 tw:Play()
 end
 
+local function CancelLayoutTween(key)
+local store=aw.__topbarLayoutTweens
+if not store then
+return
+end
+local tween=store[key]
+if tween and tween.Cancel then
+pcall(function()
+tween:Cancel()
+end)
+end
+store[key]=nil
+end
+
 local function CancelLayoutTweens()
 local store=aw.__topbarLayoutTweens
 if not store then
@@ -21220,6 +21234,10 @@ local topbar=aw.UIElements.Main.Main.Topbar
 local right=topbar.Right
 local center=topbar.Center
 local dock=topbar:FindFirstChild("TitleDock")
+if not center.Visible then
+-- 没有显示标签时不用算中间区域，省掉每帧的重排
+return
+end
 local scale=GetTopbarLayoutScale()
 if scale<=0 then
 return
@@ -21300,7 +21318,9 @@ center.Size=targetSize
 if animate then
 PlayLayoutTween("center",center,{Position=targetPos})
 else
-CancelLayoutTweens()
+-- 只取消"中间标签"自己的补间；这里若取消全部，会把正在跑的
+-- 标题/导航/侧栏位移补间一起掐掉，切换 Topbar Layout 时动画就卡在半路。
+CancelLayoutTween("center")
 center.Position=targetPos
 end
 end)
