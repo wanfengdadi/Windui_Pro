@@ -17933,7 +17933,9 @@ aw.Topbar={Height=52,ButtonsType="Default"}
 end
 
 -- 顶栏返回/回去按钮开关：NavButtons 或 BackForward 任一为 false 就不显示
-aw.Topbar.NavButtons=(aw.Topbar.NavButtons~=false)and(aw.Topbar.BackForward~=false)
+-- 默认不显示"返回/前进"按钮：只有在 Topbar 里显式写 NavButtons/BackForward = true 时才创建，
+-- 避免没有定制顶栏的脚本凭空多出两个按钮，也顺带影响 RightTab 下的整体位置。
+aw.Topbar.NavButtons=(aw.Topbar.NavButtons==true)or(aw.Topbar.BackForward==true)
 aw.TopbarAlign=(aw.Topbar.Align=="Right"or aw.Topbar.Align=="RightTab")and aw.Topbar.Align or"Left"
 
 if not ai:IsStudio()and aw.Folder and writefile then
@@ -19198,6 +19200,7 @@ local navDivider=ao("Frame",{
 	ZIndex=3,
 	ThemeTag={BackgroundColor3="Text"},
 })
+navDivider.Visible=aw.Topbar.NavButtons and true or false
 navDivider.Parent=aw.UIElements.Main.Main.Topbar
 
 function aw.ToggleSidebar(self,state)
@@ -21382,6 +21385,10 @@ local navTarget=UDim2.new(0,navX,0.5,0)
 local dockTarget=UDim2.new(0,dockX,0.5,0)
 local divTarget=UDim2.new(0,divX,0.5,0)
 
+if not aw.Topbar.NavButtons then
+divTransparency=1
+end
+
 aw.__navX=navX
 
 if instant then
@@ -21497,7 +21504,8 @@ M.Window=aw
 if aw.UpdateTopbarPosition then
 aw:UpdateTopbarPosition(true)
 end
-local createdTag=at:New(M,center.Holder)
+-- a.y 的签名是 (title, cfg, parent)：原来只传了 (cfg, parent)，标签会拿不到标题、也没有父节点
+local createdTag=at:New(M.Title,M,center.Holder)
 updateTopbarCenter(true)
 return createdTag
 end
