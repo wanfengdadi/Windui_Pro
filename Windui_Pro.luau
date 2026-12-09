@@ -21237,23 +21237,64 @@ local dockW=dock and(dock.AbsoluteSize.X/scale)or 0
 local btnW=(sidebarBtn and sidebarBtn.AbsoluteSize.X/scale)or 0
 local leftX=isMac and(dotsW+aw.UIPadding-4)or 0
 
+local holderContentW=0
+if center.Holder then
+local holderLayout=center.Holder:FindFirstChildOfClass("UIListLayout")
+if holderLayout then
+holderContentW=holderLayout.AbsoluteContentSize.X
+end
+end
+
 local targetPos
 local targetSize
 
-if aw.TopbarAlign=="Right"or aw.TopbarAlign=="RightTab"then
+local navW=(navGroup and navGroup.AbsoluteSize.X/scale)or 0
 local navLeft=aw.__navX or(contentW-rightW)
-local holderW=(center.Holder and center.Holder.AbsoluteSize.X/scale)or 120
-local tagW=math.clamp(holderW,24,260)
-local x=math.max(navLeft-10-tagW,leftX+btnW+16)
-targetPos=UDim2.new(0,x,0.5,0)
-targetSize=UDim2.new(0,tagW,0,30)
+local navOnLeft=(aw.TopbarAlign~="Right"and aw.TopbarAlign~="RightTab")
+local areaLeft
+local areaRight
+if navOnLeft then
+areaLeft=navLeft+navW+8
+areaRight=contentW-rightW-dockW-12
 else
-local startX=leftX+btnW+10
-local endX=contentW-rightW-dockW-12
-local space=math.max(endX-startX,0)
-targetPos=UDim2.new(0,startX,0.5,0)
-targetSize=UDim2.new(0,space,0,30)
+areaLeft=leftX+btnW+10
+areaRight=navLeft-10
 end
+if areaRight<areaLeft then
+areaLeft=leftX+btnW+10
+areaRight=contentW-rightW-12
+end
+
+local holderW=math.max(center.Holder and center.Holder.AbsoluteSize.X or 0,holderContentW)/scale
+if holderW<=0 then
+holderW=120
+end
+local tagW=math.clamp(holderW,24,260)
+tagW=math.min(tagW,math.max(areaRight-areaLeft,24))
+
+-- 默认贴着标题放（优先右侧）；可用 Window:TagV2{Align="left"/"right"} 指定
+local gap=8
+local alignMode=aw.__tagAlign or"title"
+if alignMode=="right"then
+targetPos=UDim2.new(0,math.max(areaRight-tagW,areaLeft),0.5,0)
+elseif alignMode=="left"then
+targetPos=UDim2.new(0,areaLeft,0.5,0)
+elseif dock then
+local dockCenterX=dock.Position.X.Offset
+local dockRight=dockCenterX+dockW/2+gap
+local dockLeft=dockCenterX-dockW/2-gap-tagW
+if dockRight+tagW<=areaRight then
+targetPos=UDim2.new(0,dockRight,0.5,0)
+elseif dockLeft>=areaLeft then
+targetPos=UDim2.new(0,dockLeft,0.5,0)
+else
+targetPos=UDim2.new(0,math.clamp(dockLeft,areaLeft,math.max(areaRight-tagW,areaLeft)),0.5,0)
+end
+else
+targetPos=UDim2.new(0,areaLeft,0.5,0)
+end
+
+targetSize=UDim2.new(0,tagW,0,30)
 
 center.Size=targetSize
 if animate then
@@ -21397,12 +21438,43 @@ task.defer(function()
 relayoutTopbar(true)
 end)
 
+-- Tag / Tag v2 的内容宽度变化时重排顶栏中间区域（Holder 宽度是派生值，不能当依据）
+do
+local centerCanvas=aw.UIElements.Main.Main.Topbar.Center
+local holder=centerCanvas and centerCanvas:FindFirstChild("Holder")
+local holderLayout=holder and holder:FindFirstChildOfClass("UIListLayout")
+if holderLayout then
+an.AddSignal(holderLayout:GetPropertyChangedSignal"AbsoluteContentSize",function()
+updateTopbarCenter(true)
+end)
+end
+end
+
+-- 标题位置/宽度变化时（改标题、窗口缩放、顶栏对齐切换的补间过程中）标签要贴住标题，
+-- 否则会停在旧位置压到标题文字上。
+do
+local topbar=aw.UIElements.Main.Main.Topbar
+local dock=topbar:FindFirstChild("TitleDock")
+if dock then
+an.AddSignal(dock:GetPropertyChangedSignal"AbsolutePosition",function()
+updateTopbarCenter()
+end)
+an.AddSignal(dock:GetPropertyChangedSignal"AbsoluteSize",function()
+updateTopbarCenter()
+end)
+end
+end
+
 function aw.Tag(L,M)
 local center=aw.UIElements.Main.Main.Topbar.Center
 if center.Visible==false then
 center.Visible=true
 end
+center.ZIndex=4
 M.Window=aw
+if aw.UpdateTopbarPosition then
+aw:UpdateTopbarPosition(true)
+end
 local createdTag=at:New(M,center.Holder)
 updateTopbarCenter(true)
 return createdTag
@@ -21410,6 +21482,11 @@ end
 
 function aw.TagV2(L,M)
 M=M or{}
+
+if M.Align then
+local mode=string.lower(tostring(M.Align))
+aw.__tagAlign=(mode=="left"or mode=="right")and mode or"title"
+end
 
 local accent=M.Color or Color3.fromRGB(255,77,77)
 local textColor=M.TextColor or accent
@@ -21473,6 +21550,10 @@ pill.Parent=M.Parent
 else
 local center=aw.UIElements.Main.Main.Topbar.Center
 center.Visible=true
+center.ZIndex=4
+if aw.UpdateTopbarPosition then
+aw:UpdateTopbarPosition(true)
+end
 pill.Parent=center.Holder
 updateTopbarCenter(true)
 task.defer(function()
