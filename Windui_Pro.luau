@@ -7334,10 +7334,31 @@ local au=aq.Size.X.Offset
 local visualOn=af==true
 
 -- 开关轨道内的文字（可选）：开启时显示、关闭时隐藏；拖动滑钮时立即隐藏，不做动画
+-- 开关上的 O / I
+-- 传表 {On="I",Off="O"}：字画在滑钮里（对准图片的样子）
+-- 传字符串：字画在轨道左侧，开启显示、关闭隐藏
 local trackLabel
+local knobLetter
+local labelOn,labelOff,labelHideOff
 do
 local labelText=al and(al.Label or al.LabelText)
-if labelText and tostring(labelText)~="" then
+if type(labelText)=="table"then
+labelOn=tostring(labelText.On or labelText[1]or"I")
+labelOff=tostring(labelText.Off or labelText[2]or"O")
+knobLetter=ac("TextLabel",{
+BackgroundTransparency=1,
+Size=UDim2.new(1,0,1,0),
+Position=UDim2.new(0,0,0,0),
+Text=labelOff,
+TextSize=tonumber(al.LabelSize)or 12,
+FontFace=Font.new(ab.Font,Enum.FontWeight.Bold),
+TextXAlignment="Center",
+TextYAlignment="Center",
+TextColor3=Color3.fromRGB(150,150,155),
+ZIndex=1000,
+})
+knobLetter.Parent=aq.Frame.Bar
+elseif labelText and tostring(labelText)~=""then
 trackLabel=ac("TextLabel",{
 BackgroundTransparency=1,
 Size=UDim2.new(1,0,1,0),
@@ -7397,8 +7418,27 @@ end)
 
 function am.Set(av,aw,ax,ay)
 visualOn=aw and true or false
+if knobLetter then
+knobLetter.Text=visualOn and labelOn or labelOff
+knobLetter.TextColor3=visualOn and Color3.new(1,1,1)or Color3.fromRGB(150,150,155)
+knobLetter.TextTransparency=0
+local knobOverlay=aq.Frame.Bar.Highlight.BarOverlay
+if knobOverlay then
+ad(knobOverlay,0.12,{
+ImageColor3=visualOn and SolidThemeColor("Toggle")or Color3.fromRGB(205,205,210),
+}):Play()
+end
+end
 if trackLabel then
-ad(trackLabel,0.12,{TextTransparency=visualOn and 0 or 1}):Play()
+if visualOn then
+trackLabel.Text=labelOn
+ad(trackLabel,0.12,{TextTransparency=0}):Play()
+elseif labelHideOff then
+ad(trackLabel,0.12,{TextTransparency=1}):Play()
+else
+trackLabel.Text=labelOff
+ad(trackLabel,0.12,{TextTransparency=0}):Play()
+end
 end
 if not ay then
 if aw then
@@ -7534,6 +7574,9 @@ local onColor=SolidThemeColor("Toggle",aq.Layer.ImageColor3)
 
 if trackLabel then
 trackLabel.TextTransparency=1
+end
+if knobLetter then
+knobLetter.TextTransparency=1
 end
 
 ad(
