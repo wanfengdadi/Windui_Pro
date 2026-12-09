@@ -19841,12 +19841,16 @@ if main.Parent then
 main.Image=""
 main.ImageTransparency=1
 end
+if aw.ApplyForegroundContrast then
 aw:ApplyForegroundContrast(nil,false)
+end
 end)
 elseif i and i:IsA"ImageLabel"then
 i.Image=""
 i.ImageTransparency=1
+if aw.ApplyForegroundContrast then
 aw:ApplyForegroundContrast(nil,false)
+end
 end
 return aw
 end
@@ -21246,6 +21250,10 @@ if not center.Visible then
 -- 没有显示标签时不用算中间区域，省掉每帧的重排
 return
 end
+if topbar.AbsoluteSize.X<=0 or topbar.AbsoluteSize.Y<=0 then
+-- 窗口收起/尚未展开时顶栏尺寸为 0，此时不做任何计算，避免无效重排
+return
+end
 local scale=GetTopbarLayoutScale()
 if scale<=0 then
 return
@@ -21310,28 +21318,20 @@ tagW=math.min(tagW,math.max(areaRight-areaLeft,24))
 -- 默认贴着标题放（优先右侧）；可用 Window:TagV2{Align="left"/"right"} 指定
 local gap=12
 local alignMode=aw.__tagAlign or"title"
+local placed=false
+
 if alignMode=="right"then
 targetPos=UDim2.new(0,math.max(areaRight-tagW,areaLeft),0.5,0)
+placed=true
 elseif alignMode=="left"then
 targetPos=UDim2.new(0,areaLeft,0.5,0)
+placed=true
 elseif dock then
-if dockW<=1 then
--- 标题 dock 还没量到宽度：这一帧先不摆标签，否则会压在标题上
-task.defer(function()
-if not aw.Destroyed then
-updateTopbarCenter(animate)
-end
-end)
-return
-end
-
--- 用绝对坐标反推标题实际占用区间，比读 Position.Offset 稳（锚点/补间中都不会错位）
 local topbarAbsX=topbar.AbsolutePosition.X
 local dockLeftAbs=(dock.AbsolutePosition.X-topbarAbsX)/scale
 local dockRightAbs=dockLeftAbs+(dock.AbsoluteSize.X/scale)
 
--- dock 宽度有时比文字的实际宽度慢一帧，直接取子项(标题/作者)的最右边界更稳，
--- 否则标签会贴着旧宽度摆，看起来像压在标题上/躲在标题后面。
+-- dock 宽度偶尔比文字实际宽度慢一帧，直接取子项（标题/作者）的绝对边界更稳
 local labelLeft=math.huge
 local labelRight=0
 for _,child in ipairs(dock:GetChildren())do
@@ -21344,25 +21344,34 @@ end
 end
 if x and x.Parent then
 local xLeft=(x.AbsolutePosition.X-topbarAbsX)/scale
-local boundsW=0
-if x.TextBounds then
-boundsW=x.TextBounds.X
-end
--- 取"标签实际宽度"和"文字实测宽度"的较大值：AutomaticSize 偶尔会慢一帧，
--- 只信 AbsoluteSize 会让标签贴到文字中间。
+local boundsW=x.TextBounds and x.TextBounds.X or 0
 labelRight=math.max(labelRight,xLeft+math.max(x.AbsoluteSize.X/scale,boundsW))
 labelLeft=math.min(labelLeft,xLeft)
 end
 if u and u.Parent then
-labelRight=math.max(labelRight,(u.AbsolutePosition.X-topbarAbsX)/scale+(u.AbsoluteSize.X/scale))
-labelLeft=math.min(labelLeft,(u.AbsolutePosition.X-topbarAbsX)/scale)
+local uLeft=(u.AbsolutePosition.X-topbarAbsX)/scale
+labelRight=math.max(labelRight,uLeft+(u.AbsoluteSize.X/scale))
+labelLeft=math.min(labelLeft,uLeft)
 end
-
 if labelRight>0 then
 dockRightAbs=math.max(dockRightAbs,labelRight)
 dockLeftAbs=math.min(dockLeftAbs,labelLeft)
 end
 
+if dockW<=1 then
+-- 标题还没量到宽度：先放左侧兜底，最多补一次重排；
+-- 不能在这里 defer 自己，否则 dock 一直为 0 宽时会无限递归（卡死/黑屏）。
+if not aw.__centerRetryPending then
+aw.__centerRetryPending=true
+task.defer(function()
+aw.__centerRetryPending=false
+if not aw.Destroyed then
+updateTopbarCenter(false)
+end
+end)
+end
+targetPos=UDim2.new(0,areaLeft,0.5,0)
+else
 local dockRight=dockRightAbs+gap
 local dockLeft=dockLeftAbs-gap-tagW
 if dockRight+tagW<=areaRight then
@@ -21373,7 +21382,7 @@ else
 targetPos=UDim2.new(0,math.clamp(dockLeft,areaLeft,math.max(areaRight-tagW,areaLeft)),0.5,0)
 end
 
--- 兜底：算出来的位置如果和标题水平重叠，就把标签推到右侧按钮前，绝不允许压住标题
+-- 兜底：和标题水平重叠就推到右侧，绝不压字
 local tagLeft=targetPos.X.Offset
 if tagLeft<dockRightAbs and(tagLeft+tagW)>dockLeftAbs then
 local rightSide=contentW-rightW-12-tagW
@@ -21381,7 +21390,11 @@ if rightSide>=areaLeft then
 targetPos=UDim2.new(0,rightSide,0.5,0)
 end
 end
-else
+end
+placed=true
+end
+
+if not placed then
 targetPos=UDim2.new(0,areaLeft,0.5,0)
 end
 
