@@ -21531,8 +21531,7 @@ M.Window=aw
 if aw.UpdateTopbarPosition then
 aw:UpdateTopbarPosition(true)
 end
--- a.y 的签名是 (title, cfg, parent)：原来只传了 (cfg, parent)，标签会拿不到标题、也没有父节点
-local createdTag=at:New(M.Title,M,center.Holder)
+local createdTag=at:New(M,center.Holder)
 updateTopbarCenter(true)
 return createdTag
 end
