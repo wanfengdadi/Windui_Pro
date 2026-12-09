@@ -9654,7 +9654,7 @@ img.Parent=preview
 end
 
 local title=al("TextLabel",{
-Text=(ao.Window and ao.Window.Title)or"UI",
+Text=tostring(ax.Title or previewLayout or"Layout"),
 TextSize=9,
 TextTruncate="AtEnd",
 BackgroundTransparency=1,
@@ -9693,13 +9693,13 @@ if isRightTab then
 	previewIcon("panel-left",-8,true)
 else
 	previewIcon("panel-left",42,false)
-	local titleX=58
 	if navOn then
 		previewIcon("undo-2",58,false)
 		previewIcon("redo-2",70,false)
-		titleX=84
 	end
-	title.Position=UDim2.new(0,titleX,0.5,0)
+	title.AnchorPoint=Vector2.new(1,0.5)
+	title.Position=UDim2.new(1,-8,0.5,0)
+	title.TextXAlignment=Enum.TextXAlignment.Right
 end
 
 title.Parent=preview
@@ -21460,8 +21460,8 @@ local titleAlign=string.lower(tostring(aw.Topbar.TitleAlign or"left"))
 local titleLeftBase=sideX+btnW+14
 if aw.TopbarAlign=="RightTab"then
 titleLeftBase=leftX+leftW+10
-elseif aw.Topbar.NavButtons and(navX+navW+14)>titleLeftBase then
--- 顺序：红黄绿 → 侧栏按钮 → 返回/前进 → 标题 → Tag
+elseif aw.Topbar.NavButtons and(navX+navW*0.5)<(contentW*0.5)and(navX+navW+14)>titleLeftBase then
+-- 只有导航按钮在左边时，标题才排到它们后面：红黄绿 → 侧栏 → 返回/前进 → 标题 → Tag
 titleLeftBase=navX+navW+14
 end
 if titleAlign=="center"then
