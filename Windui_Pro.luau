@@ -21183,7 +21183,7 @@ end
 
 -- 顶栏布局补间统一管理：同一元素只保留一个补间，
 -- 即时排布（窗口拉伸/缩放跟随）前先取消旧补间，避免两套目标互相拉扯造成抖动。
-local function PlayLayoutTween(key,obj,props)
+local function PlayLayoutTween(key,obj,props,duration)
 local store=aw.__topbarLayoutTweens
 if not store then
 store={}
@@ -21195,7 +21195,7 @@ pcall(function()
 prev:Cancel()
 end)
 end
-local tw=ap(obj,0.3,props,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
+local tw=ap(obj,duration or 0.3,props,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 store[key]=tw
 tw:Play()
 end
@@ -21314,13 +21314,15 @@ end
 
 targetSize=UDim2.new(0,tagW,0,30)
 
-center.Size=targetSize
-if animate then
-PlayLayoutTween("center",center,{Position=targetPos})
+local centerDelta=math.abs(center.Position.X.Offset-targetPos.X.Offset)
+if animate or centerDelta>=48 then
+-- 位置跨度大（换对齐、标签增减）时滑过去，而不是瞬移
+PlayLayoutTween("center",center,{Position=targetPos,Size=targetSize},0.28)
 else
 -- 只取消"中间标签"自己的补间；这里若取消全部，会把正在跑的
 -- 标题/导航/侧栏位移补间一起掐掉，切换 Topbar Layout 时动画就卡在半路。
 CancelLayoutTween("center")
+center.Size=targetSize
 center.Position=targetPos
 end
 end)
