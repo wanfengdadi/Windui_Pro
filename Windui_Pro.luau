@@ -6287,6 +6287,7 @@ local aa=a.load'd'
 local ab=aa.New
 local ac=aa.NewRoundFrame
 local ad=aa.Tween
+local ad=aa.Tween
 
 local ae=(cloneref or clonereference or function(ae)
 return ae
@@ -16250,6 +16251,10 @@ local newStyle=ah.Window and ah.Window.NewElements or false
 local header=ah.Header or{}
 local items=ah.Items or{}
 
+local headRow
+local action=header.Action
+local actionPanel,actionOpen
+
 local headerIcon=header.Icon
 if (headerIcon==nil or headerIcon=="")and ah.DefaultAvatar~=false then
 local players=game:GetService("Players")
@@ -16293,8 +16298,8 @@ SortOrder="LayoutOrder",
 }),
 })
 
-if headerIcon or header.Title then
-local headRow=ab("Frame",{
+if headerIcon or header.Title or action then
+headRow=ab("Frame",{
 Size=UDim2.new(1,0,0,0),
 AutomaticSize="Y",
 BackgroundTransparency=1,
@@ -16374,10 +16379,159 @@ Parent=headText,
 end
 end
 
+if headRow and action then
+local btnSize=action.Size or 30
+
+local btn=ab("Frame",{
+Size=UDim2.new(0,btnSize,0,btnSize),
+BackgroundTransparency=1,
+LayoutOrder=3,
+Parent=headRow,
+})
+
+local btnBg=ac(math.floor(btnSize/2),"Squircle",{
+Size=UDim2.new(1,0,1,0),
+ImageTransparency=1,
+ThemeTag={ImageColor3="Text"},
+Parent=btn,
+})
+
+if action.Icon then
+local iconImg=aa.Image(action.Icon,action.Icon,0,folder,"CardBoard",true,nil,"ElementIcon")
+if iconImg then
+iconImg.Size=UDim2.new(0,math.floor(btnSize*0.58),0,math.floor(btnSize*0.58))
+iconImg.AnchorPoint=Vector2.new(0.5,0.5)
+iconImg.Position=UDim2.new(0.5,0,0.5,0)
+iconImg.Parent=btn
+el.ActionIcon=iconImg
+end
+end
+
+local hit=ab("TextButton",{
+Size=UDim2.new(1,0,1,0),
+BackgroundTransparency=1,
+Text="",
+ZIndex=5,
+Parent=btn,
+})
+
+hit.MouseEnter:Connect(function()
+ad(btnBg,0.12,{ImageTransparency=0.88}):Play()
+end)
+
+hit.MouseLeave:Connect(function()
+ad(btnBg,0.12,{ImageTransparency=1}):Play()
+end)
+
+hit.MouseButton1Click:Connect(function()
+if not actionPanel then
+return
+end
+actionOpen=not actionOpen
+if actionOpen then
+actionPanel.Visible=true
+actionPanel.UIScale.Scale=0.96
+ad(actionPanel.UIScale,0.18,{Scale=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+else
+actionPanel.Visible=false
+end
+end)
+end
+
+if action and action.Panel and #action.Panel>0 then
+local panel=ab("Frame",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+Visible=false,
+LayoutOrder=2,
+Parent=root,
+})
+
+ab("UIScale",{Scale=1,Parent=panel})
+
+ac(math.max(radius-4,6),"Squircle",{
+Size=UDim2.new(1,0,1,0),
+ThemeTag={ImageColor3="Text"},
+ImageTransparency=0.92,
+Parent=panel,
+})
+
+local content=ab("Frame",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+Parent=panel,
+},{
+ab("UIPadding",{
+PaddingTop=UDim.new(0,10),
+PaddingBottom=UDim.new(0,10),
+PaddingLeft=UDim.new(0,14),
+PaddingRight=UDim.new(0,14),
+}),
+ab("UIListLayout",{
+FillDirection="Vertical",
+Padding=UDim.new(0,6),
+SortOrder="LayoutOrder",
+}),
+})
+
+local switchModule=a.load'F'
+
+for i,item in ipairs(action.Panel)do
+local row=ab("Frame",{
+Size=UDim2.new(1,0,0,28),
+BackgroundTransparency=1,
+LayoutOrder=i,
+Parent=content,
+})
+
+ab("TextLabel",{
+Text=tostring(item.Text or""),
+TextSize=13,
+FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
+TextXAlignment="Left",
+Size=UDim2.new(1,-52,1,0),
+BackgroundTransparency=1,
+ThemeTag={TextColor3="Text"},
+Parent=row,
+})
+
+local state=item.Value and true or false
+
+el.PanelControls=el.PanelControls or{}
+
+local sw,swm=switchModule.New(state,nil,18,row,function(v)
+state=v and true or false
+if item.OnChange then
+task.spawn(item.OnChange,state)
+end
+end,false,nil)
+
+el.PanelControls[i]=swm
+
+if sw then
+sw.AnchorPoint=Vector2.new(1,0.5)
+sw.Position=UDim2.new(1,0,0.5,0)
+sw.Size=UDim2.new(0,2,0,26)
+
+local swHit=sw.ToggleFrame and sw.ToggleFrame.Hitbox
+if swHit then
+swHit.MouseButton1Click:Connect(function()
+swm:Set(not state,true)
+end)
+end
+end
+end
+
+actionPanel=panel
+actionOpen=false
+end
+
 ab("Frame",{
 Size=UDim2.new(1,0,0,ah.Spacer or 6),
 BackgroundTransparency=1,
-LayoutOrder=2,
+LayoutOrder=3,
 Parent=root,
 })
 
@@ -16482,7 +16636,7 @@ local grid=ab("Frame",{
 Size=UDim2.new(1,0,0,0),
 AutomaticSize="Y",
 BackgroundTransparency=1,
-LayoutOrder=3,
+LayoutOrder=4,
 Parent=root,
 },{
 ab("UIListLayout",{
@@ -16544,17 +16698,20 @@ local buttons=ah.Buttons
 if buttons and #buttons>0 then
 local btnGap=8
 
+local btnSpacer=tonumber(ah.ButtonSpacer)or 0
+if btnSpacer>0 then
 ab("Frame",{
-Size=UDim2.new(1,0,0,ah.ButtonSpacer or 12),
+Size=UDim2.new(1,0,0,btnSpacer),
 BackgroundTransparency=1,
-LayoutOrder=(columns>1)and 4 or(2+#items+1),
+LayoutOrder=(columns>1)and 5 or(3+#items+1),
 Parent=root,
 })
+end
 
 local btnRow=ab("Frame",{
 Size=UDim2.new(1,0,0,36),
 BackgroundTransparency=1,
-LayoutOrder=(columns>1)and 5 or(2+#items+2),
+LayoutOrder=(columns>1)and 6 or(3+#items+2),
 Parent=root,
 },{
 ab("UIListLayout",{
