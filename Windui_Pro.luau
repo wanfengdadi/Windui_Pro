@@ -3338,15 +3338,14 @@ aj.UIElements.FullScreen.Active=true
 ac(aj.UIElements.FullScreen,0.35,{BackgroundTransparency=0.65},Enum.EasingStyle.Exponential,Enum.EasingDirection.Out):Play()
 end
 
-local openPos=aj.OpenPosition or UDim2.new(0.5,0,0.5,0)
 aj.UIElements.MainContainer.Visible=true
-aj.UIElements.MainContainer.Position=UDim2.new(openPos.X.Scale,openPos.X.Offset,openPos.Y.Scale,openPos.Y.Offset+18)
+aj.UIElements.MainContainer.Position=UDim2.new(0.5,0,0.5,18)
 aj.UIElements.MainContainer.ImageTransparency=1
 aj.UIElements.Main.GroupTransparency=1
 cardScale.Scale=0.92
 
 ac(aj.UIElements.MainContainer,0.42,{
-Position=openPos,
+Position=UDim2.new(0.5,0,0.5,0),
 ImageTransparency=0,
 },Enum.EasingStyle.Exponential,Enum.EasingDirection.Out):Play()
 
@@ -3368,9 +3367,8 @@ ac(aj.UIElements.FullScreen,0.28,{BackgroundTransparency=1},Enum.EasingStyle.Exp
 aj.UIElements.FullScreen.Active=false
 end
 
-local closePos=aj.OpenPosition or UDim2.new(0.5,0,0.5,0)
 ac(aj.UIElements.MainContainer,0.28,{
-Position=UDim2.new(closePos.X.Scale,closePos.X.Offset,closePos.Y.Scale,closePos.Y.Offset+14),
+Position=UDim2.new(0.5,0,0.5,14),
 ImageTransparency=1,
 },Enum.EasingStyle.Exponential,Enum.EasingDirection.Out):Play()
 
@@ -11176,42 +11174,15 @@ return ai end function a.S()
         local d = b.Create(nil, "Dialog", aw, ax, aw.UIElements.Main.Main)
 
         az.ColorpickerFrame = d
-        -- 面板内部全是绝对定位，所以按内容给一个明确尺寸（340×330，内容区 316×306），
-        -- 不走 AutomaticSize，避免绝对定位的子项量不出高度。
-        local pickerWidth = tonumber(av.Width) or 340
-        local pickerHeight = 330
+        -- 面板内部全是绝对定位，所以按内容给一个明确尺寸（不走 AutomaticSize）。
+        -- 高度按输入框列 + 按钮行收紧，避免按钮下面空一大块。
+        local pickerWidth = tonumber(av.Width) or (aB and 430 or 400)
+        local pickerHeight = aB and 320 or 284
         d.UIElements.Main.AutomaticSize = "None"
         d.UIElements.Main.Size = UDim2.new(0, pickerWidth, 0, pickerHeight)
         d.UIElements.MainContainer.AutomaticSize = "None"
         d.UIElements.MainContainer.Size = UDim2.new(0, pickerWidth, 0, pickerHeight)
 
-        -- 居中到「面板区域」（侧栏右边、顶栏下面），而不是整个窗口。
-        -- 按整个窗口居中会压住标题栏和侧栏、右边又露出半截控件，看起来就是错位。
-        local sideW = 0
-        local sideBarContainer = aw.UIElements and aw.UIElements.SideBarContainer
-        if sideBarContainer and sideBarContainer.Visible then
-            sideW = math.max(sideBarContainer.Size.X.Offset or 0, 0)
-        end
-        local topH = (aw.Topbar and aw.Topbar.Height) or 52
-        local winW = (aw.Size and aw.Size.X.Offset) or 580
-        local winH = (aw.Size and aw.Size.Y.Offset) or 460
-        local openX = sideW + (winW - sideW) / 2
-        local openY = topH + (winH - topH) / 2
-
-        -- 窗口被拉得很小时也要尽量留在面板里，别把卡片顶到标题栏上/切出窗口
-        local halfW, halfH = pickerWidth / 2, pickerHeight / 2
-        local minX, maxX = halfW + 4, winW - halfW - 4
-        if minX <= maxX then
-            openX = math.clamp(openX, minX, maxX)
-        end
-        local minY, maxY = topH + halfH + 4, winH - halfH - 4
-        if minY <= maxY then
-            openY = math.clamp(openY, minY, maxY)
-        else
-            openY = math.max((winH - pickerHeight) / 2, 4)
-        end
-
-        d.OpenPosition = UDim2.fromOffset(openX, openY)
 
         local origClose = d.Close
         function d.Close(ak)
@@ -11272,8 +11243,8 @@ return ai end function a.S()
         })
 
         az.UIElements.SatVibMap = af("ImageLabel", {
-            Size = UDim2.fromOffset(140, 138),
-            Position = UDim2.fromOffset(0, 44),
+            Size = UDim2.fromOffset(160, 158),
+            Position = UDim2.fromOffset(0, 40 + az.TextPadding),
             Image = "rbxassetid://4155801252",
             BackgroundColor3 = Color3.fromHSV(f, 1, 1),
             BackgroundTransparency = 0,
@@ -11310,7 +11281,7 @@ return ai end function a.S()
         az.UIElements.Inputs = af("Frame", {
             AutomaticSize = "XY",
             Size = UDim2.new(0, 0, 0, 0),
-            Position = UDim2.fromOffset(186, 44),
+            Position = UDim2.fromOffset(aB and 240 or 210, 40 + az.TextPadding),
             BackgroundTransparency = 1,
             Parent = d.UIElements.Main,
         }, {
@@ -11336,8 +11307,8 @@ return ai end function a.S()
             ScaleType = Enum.ScaleType.Tile,
             TileSize = UDim2.fromOffset(40, 40),
             BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(72, 190),
-            Size = UDim2.fromOffset(66, 22),
+            Position = UDim2.fromOffset(85, 208 + az.TextPadding),
+            Size = UDim2.fromOffset(75, 24),
             Parent = d.UIElements.Main,
         }, {
             af("UICorner", {
@@ -11385,8 +11356,8 @@ return ai end function a.S()
             ScaleType = Enum.ScaleType.Tile,
             TileSize = UDim2.fromOffset(40, 40),
             BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(0, 190),
-            Size = UDim2.fromOffset(66, 22),
+            Position = UDim2.fromOffset(0, 208 + az.TextPadding),
+            Size = UDim2.fromOffset(75, 24),
             Parent = d.UIElements.Main,
         }, {
             af("UICorner", {
@@ -11447,8 +11418,8 @@ return ai end function a.S()
         })
 
         local x = af("Frame", {
-            Size = UDim2.fromOffset(6, 166),
-            Position = UDim2.fromOffset(152, 44),
+            Size = UDim2.fromOffset(6, 192),
+            Position = UDim2.fromOffset(180, 40 + az.TextPadding),
             Parent = d.UIElements.Main,
         }, {
             af("UICorner", {
@@ -11478,11 +11449,11 @@ return ai end function a.S()
 
             af("UIScale", {
                 Parent = B,
-                Scale = 0.85,
+                Scale = 1,
             })
 
             B.Frame.Frame.TextBox.Text = A
-            B.Size = UDim2.new(0, 124, 0, 40)
+            B.Size = UDim2.new(0, 150, 0, 36)
 
             return B
         end
@@ -11505,9 +11476,9 @@ return ai end function a.S()
         end
 
         local G = af("Frame", {
-            Size = UDim2.new(0, 0, 0, 38),
+            Size = UDim2.new(0, 0, 0, 40),
             AutomaticSize = "Y",
-            Position = UDim2.new(0, 0, 0, 266),
+            Position = UDim2.new(0, 0, 0, (aB and 256 or 220)),
             BackgroundTransparency = 1,
             Parent = d.UIElements.Main,
             LayoutOrder = 4,
@@ -11530,7 +11501,7 @@ return ai end function a.S()
                 0,
                 d.UIElements.Main.AbsoluteSize.X / av.UIScale - d.UIPadding * 2,
                 0,
-                38
+                40
             )
         end)
 
@@ -11562,7 +11533,7 @@ return ai end function a.S()
                 d,
                 true
             )
-            M.Size = UDim2.new(0.5, -3, 0, 38)
+            M.Size = UDim2.new(0.5, -3, 0, 40)
             M.AutomaticSize = "None"
         end
 
@@ -11611,8 +11582,8 @@ return ai end function a.S()
             })
 
             J = af("Frame", {
-                Size = UDim2.fromOffset(6, 166),
-                Position = UDim2.fromOffset(168, 44),
+                Size = UDim2.fromOffset(6, 192),
+                Position = UDim2.fromOffset(210, 40 + az.TextPadding),
                 Parent = d.UIElements.Main,
                 BackgroundTransparency = 1,
             }, {
