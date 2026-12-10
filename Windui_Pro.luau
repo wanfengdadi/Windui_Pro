@@ -20157,6 +20157,16 @@ table.clear(aw.__sidebarTextLabels)
 end
 end
 
+local userCard=aw.UIElements.UserCard
+
+if userCard then
+if state then
+userCard.Visible=false
+else
+userCard.Visible=(aw.User and aw.User.Enabled)or false
+end
+end
+
 local width=state and(aw.SideBarIconWidth or 56)or aw.SideBarWidth
 
 ap(container,0.22,{
