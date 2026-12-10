@@ -19975,7 +19975,7 @@ PaddingBottom=UDim.new(0,aw.UIPadding),
 
 aw.SideBarCollapsed=false
 aw.SidebarCollapseMode="All"
-aw.SideBarIconWidth=56
+aw.SideBarIconWidth=48
 
 local initialIcon=an.Icon("panel-left-close") and "panel-left-close" or "panel-left"
 local sidebarToggleIsMac=(aw.Topbar.ButtonsType=="Mac")
