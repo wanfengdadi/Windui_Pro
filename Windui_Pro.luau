@@ -16236,6 +16236,7 @@ function a.bf()
 local aa=a.load'd'
 local ab=aa.New
 local ac=aa.NewRoundFrame
+local ad=aa.Tween
 
 local af={}
 
