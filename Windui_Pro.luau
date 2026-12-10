@@ -20133,14 +20133,33 @@ local list=aw.UIElements.SideBar and aw.UIElements.SideBar.Frame
 if list then
 local recorded=aw.__sidebarTextLabels
 
-if not recorded or #recorded==0 then
+local function needsScan()
+if not recorded then
+return true
+end
+
+for _,entry in ipairs(recorded)do
+if not(entry[1]and entry[1].Parent)then
+return true
+end
+end
+
+return #recorded==0
+end
+
+if needsScan()then
 recorded={}
 
 for _,child in ipairs(list:GetChildren())do
 if child:IsA("GuiObject")then
 for _,desc in ipairs(child:GetDescendants())do
-if desc:IsA("TextLabel")then
-table.insert(recorded,{desc,desc.Visible})
+if desc.Text~=nil and(desc:IsA("TextLabel")or desc:IsA("TextButton")or desc:IsA("TextBox"))then
+table.insert(recorded,{
+desc,
+desc.Text,
+desc.Visible,
+desc.TextTransparency,
+})
 end
 end
 end
@@ -20150,8 +20169,18 @@ aw.__sidebarTextLabels=recorded
 end
 
 for _,entry in ipairs(recorded)do
-if entry[1]and entry[1].Parent then
-entry[1].Visible=state and false or entry[2]
+local label=entry[1]
+
+if label and label.Parent then
+if state then
+label.Text=""
+label.Visible=false
+label.TextTransparency=1
+else
+label.Text=entry[2]
+label.Visible=entry[3]
+label.TextTransparency=entry[4]
+end
 end
 end
 end
