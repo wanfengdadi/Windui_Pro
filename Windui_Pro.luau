@@ -251,7 +251,21 @@ return d end function a.b()
 
 local b=(cloneref or clonereference or function(b)return b end)
 
-local d=b(game:GetService"ReplicatedStorage":WaitForChild("GetIcons",99999):InvokeServer())
+local d
+do
+local rf=game:GetService"ReplicatedStorage":FindFirstChild("GetIcons")
+local ok,res=false,nil
+if rf then
+ok,res=pcall(function()
+return rf:InvokeServer()
+end)
+end
+if ok and type(res)=="table"then
+d=res
+else
+d={Icons={},Spritesheets={}}
+end
+end
 
 local function parseIconString(e)
 if type(e)=="string"then
@@ -453,7 +467,7 @@ if not l and j[2].Parts then
 for p,r in next,j[2].Parts do
 local u=d.Icon(r,g.Type)
 
-local v=Instance.New"ImageLabel"
+local v=Instance.new"ImageLabel"
 v.Size=UDim2.new(1,0,1,0)
 v.BackgroundTransparency=1
 v.ImageColor3=h[1+p].Color
@@ -756,9 +770,14 @@ return x
 end
 
 function r.DisconnectAll()
-for u,v in next,r.Signals do
-local x=table.remove(r.Signals,u)
+for i=#r.Signals,1,-1 do
+local x=r.Signals[i]
+r.Signals[i]=nil
+if x then
+pcall(function()
 x:Disconnect()
+end)
+end
 end
 end
 
@@ -1839,10 +1858,14 @@ end
 end)
 end)
 if not M then
+
 warn(
-"[ WindUI.Creator ]  '"..identifyexecutor()
-or"Studio".."' doesnt support the URL Images. Error: "..N
+"[ WindUI.Creator ]  '"
+..tostring(identifyexecutor and identifyexecutor()or"Studio")
+.."' doesnt support the URL Images. Error: "
+..tostring(N)
 )
+
 
 J:Destroy()
 end
@@ -6713,17 +6736,19 @@ ah.UIElements.Main=d
 ah.UIElements.Locked=av
 
 if ah.Hover then
+aa.AddSignal(d.MouseMoved,function(g)
+if not am then
+return
+end
+local rel=(g-d.AbsolutePosition.X)/d.AbsoluteSize.X-0.5
+aB.HoverGradient.Offset=Vector2.new(rel,0)
+aA.HoverGradient.Offset=Vector2.new(rel,0)
+end)
 aa.AddSignal(d.MouseEnter,function()
 if am then
 
 ad(aB,0.12,{ImageTransparency=0.9}):Play()
 ad(aA,0.12,{ImageTransparency=0.8}):Play()
-aa.AddSignal(d.MouseMoved,function(g,h)
-aB.HoverGradient.Offset=
-Vector2.new(((g-d.AbsolutePosition.X)/d.AbsoluteSize.X)-0.5,0)
-aA.HoverGradient.Offset=
-Vector2.new(((g-d.AbsolutePosition.X)/d.AbsoluteSize.X)-0.5,0)
-end)
 end
 end)
 aa.AddSignal(d.InputEnded,function()
@@ -7333,6 +7358,59 @@ local at=ak and 30 or 20
 local au=aq.Size.X.Offset
 local visualOn=af==true
 
+-- 开关轨道内的 O / I：放在白色滑钮旁边，不放在滑钮里
+-- 关闭：滑钮在左、字在右；开启：字在左、滑钮在右
+-- 传表 {On="I",Off="O"}；拖动滑钮时字立刻隐藏，不做动画
+-- 传字符串：字画在轨道左侧，开启显示、关闭隐藏
+local trackLabel
+local knobLetter
+local labelOn,labelOff,labelHideOff
+local labelOnX,labelOffX
+do
+local labelText=al and(al.Label or al.LabelText)
+if type(labelText)=="table"then
+labelOn=tostring(labelText.On or labelText[1]or"I")
+labelOff=tostring(labelText.Off or labelText[2]or"O")
+local labelW=math.max(au-at-4,10)
+labelOnX=2
+labelOffX=math.max(au-2-labelW,2)
+knobLetter=ac("TextLabel",{
+BackgroundTransparency=1,
+Size=UDim2.new(0,labelW,1,0),
+Position=UDim2.new(0,labelOffX,0,0),
+Text=labelOff,
+TextSize=tonumber(al.LabelSize)or 12,
+FontFace=Font.new(ab.Font,Enum.FontWeight.Bold),
+TextXAlignment="Center",
+TextYAlignment="Center",
+TextColor3=Color3.fromRGB(150,150,155),
+ZIndex=2,
+})
+knobLetter.Parent=aq
+elseif labelText and tostring(labelText)~=""then
+trackLabel=ac("TextLabel",{
+BackgroundTransparency=1,
+Size=UDim2.new(1,0,1,0),
+Text=tostring(labelText),
+TextSize=tonumber(al.LabelSize)or 13,
+FontFace=Font.new(ab.Font,Enum.FontWeight.SemiBold),
+TextXAlignment="Left",
+TextYAlignment="Center",
+ThemeTag={TextColor3="ToggleBar"},
+TextTransparency=1,
+ZIndex=1,
+})
+ac("UIPadding",{
+PaddingLeft=UDim.new(0,8),
+Parent=trackLabel,
+})
+trackLabel.Parent=aq
+if aq.Frame then
+aq.Frame.ZIndex=2
+end
+end
+end
+
 local function SolidThemeColor(prop,fallback)
 local value=ab.GetThemeProperty(prop,ab.Theme)
 if typeof(value)=="table"and value.Color then
@@ -7369,6 +7447,23 @@ end)
 
 function am.Set(av,aw,ax,ay)
 visualOn=aw and true or false
+if knobLetter then
+knobLetter.Text=visualOn and labelOn or labelOff
+knobLetter.TextColor3=visualOn and Color3.new(1,1,1)or Color3.fromRGB(150,150,155)
+knobLetter.TextTransparency=0
+knobLetter.Position=UDim2.new(0,visualOn and labelOnX or labelOffX,0,0)
+end
+if trackLabel then
+if visualOn then
+trackLabel.Text=labelOn
+ad(trackLabel,0.12,{TextTransparency=0}):Play()
+elseif labelHideOff then
+ad(trackLabel,0.12,{TextTransparency=1}):Play()
+else
+trackLabel.Text=labelOff
+ad(trackLabel,0.12,{TextTransparency=0}):Play()
+end
+end
 if not ay then
 if aw then
 ad(aq.Frame,0.35,{
@@ -7500,6 +7595,13 @@ local b=false
 local stillDragging=true
 local offColor=SolidThemeColor("Text",aq.ImageColor3)
 local onColor=SolidThemeColor("Toggle",aq.Layer.ImageColor3)
+
+if trackLabel then
+trackLabel.TextTransparency=1
+end
+if knobLetter then
+knobLetter.TextTransparency=1
+end
 
 ad(
 aq.Frame.Bar.UIScale,
@@ -15922,9 +16024,10 @@ end
 
 local function notifyServer(title,content)
 local called=false
-if type(a)=="table"and type(a.Notify)=="function"then
+local windui=ah and ah.WindUI
+if windui and type(windui.Notify)=="function"then
 local ok=pcall(function()
-a:Notify({
+windui:Notify({
 Title=title,
 Content=content,
 Duration=3,
@@ -16080,6 +16183,336 @@ end
 return bdModule
 end
 
+function a.be()
+local aa={}
+local ab=a.load'd'
+local ac=ab.New
+local ad=ab.NewRoundFrame
+
+function aa.New(ae,af)
+local ag={
+__type="Note",
+Text=af.Text or af.Desc or"",
+Radius=af.Radius or(af.Window and af.Window.ElementConfig and af.Window.ElementConfig.UICorner)or 16,
+TextSize=af.TextSize or 14,
+}
+-- 默认只显示文字，不画任何容器背景；需要背景时传 Box = true
+ag.Box=af.Box==true
+local ah=ad(ag.Radius,"Squircle",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+Parent=af.Parent,
+ThemeTag=ag.Box and{ImageColor3="Text"}or nil,
+ImageTransparency=ag.Box and 0.93 or 1,
+},{
+ac("UIPadding",{
+PaddingTop=UDim.new(0,12),
+PaddingBottom=UDim.new(0,12),
+PaddingLeft=UDim.new(0,14),
+PaddingRight=UDim.new(0,14),
+}),
+ac("TextLabel",{
+BackgroundTransparency=1,
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+TextWrapped=true,
+TextXAlignment="Left",
+Text=ag.Text,
+TextSize=ag.TextSize,
+ThemeTag={TextColor3="Text"},
+TextTransparency=0.35,
+FontFace=Font.new(ab.Font,Enum.FontWeight.Medium),
+}),
+})
+ag.ElementFrame=ah
+return ag.__type,ag
+end
+return aa
+end
+
+
+function a.bf()
+
+local aa=a.load'd'
+local ab=aa.New
+local ac=aa.NewRoundFrame
+
+local af={}
+local PAD=12
+
+function af.New(ag,ah)
+ah=ah or{}
+
+local radius=ah.Radius or(ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UICorner)or 16
+local iconSize=ah.IconSize or 42
+local gap=ah.Gap or 10
+local folder=ah.Window and ah.Window.Folder or"Temp"
+local newStyle=ah.Window and ah.Window.NewElements or false
+
+local el={
+__type="CardBoard",
+Title=ah.Title,
+Items=ah.Items or{},
+Rows={},
+UIElements={},
+}
+
+local root=ab("Frame",{
+Name="CardBoard",
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+Parent=ah.Parent,
+},{
+ab("UIListLayout",{
+FillDirection="Vertical",
+Padding=UDim.new(0,gap),
+SortOrder="LayoutOrder",
+}),
+})
+
+if ah.Title and ah.Title~=""then
+el.TitleLabel=ab("TextLabel",{
+Text=tostring(ah.Title),
+TextSize=16,
+FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
+TextXAlignment="Left",
+AutomaticSize="Y",
+Size=UDim2.new(1,0,0,0),
+BackgroundTransparency=1,
+LayoutOrder=-1,
+ThemeTag={TextColor3="ElementTitle"},
+Parent=root,
+})
+end
+
+local function buildRow(index,data)
+local size=data.IconSize or iconSize
+
+local card=ac(radius,"Squircle",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+LayoutOrder=index,
+Parent=root,
+ThemeTag={
+ImageColor3=newStyle and"ElementBackground"or"Text",
+ImageTransparency=newStyle and"ElementBackgroundTransparency"or nil,
+},
+ImageTransparency=(not newStyle)and 0.93 or nil,
+},{
+ab("UIPadding",{
+PaddingTop=UDim.new(0,PAD),
+PaddingLeft=UDim.new(0,PAD),
+PaddingRight=UDim.new(0,PAD),
+PaddingBottom=UDim.new(0,PAD),
+}),
+ab("UIListLayout",{
+FillDirection="Vertical",
+Padding=UDim.new(0,4),
+SortOrder="LayoutOrder",
+}),
+})
+
+local row=ab("Frame",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=1,
+Parent=card,
+},{
+ab("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Center",
+Padding=UDim.new(0,12),
+SortOrder="LayoutOrder",
+}),
+})
+
+local icon
+if data.Icon and data.Icon~=""then
+icon=aa.Image(
+data.Icon,
+tostring(index)..":"..tostring(data.Icon),
+math.max(radius-4,4),
+folder,
+"CardBoard",
+true,
+data.IconThemed,
+"ElementIcon"
+)
+icon.Size=UDim2.new(0,size,0,size)
+icon.LayoutOrder=1
+icon.Parent=row
+end
+
+local col=ab("Frame",{
+Size=UDim2.new(1,icon and(-size-12)or 0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=2,
+Parent=row,
+},{
+ab("UIListLayout",{
+FillDirection="Vertical",
+Padding=UDim.new(0,3),
+SortOrder="LayoutOrder",
+}),
+})
+
+local title=ab("TextLabel",{
+Text=tostring(data.Title or""),
+TextSize=16,
+FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
+TextXAlignment="Left",
+TextWrapped=true,
+AutomaticSize="Y",
+Size=UDim2.new(1,0,0,0),
+BackgroundTransparency=1,
+LayoutOrder=1,
+ThemeTag={TextColor3="ElementTitle"},
+Parent=col,
+})
+
+local desc
+if data.Desc and data.Desc~=""then
+desc=ab("TextLabel",{
+Text=tostring(data.Desc),
+TextSize=13,
+FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
+TextXAlignment="Left",
+TextWrapped=true,
+TextTransparency=0.35,
+AutomaticSize="Y",
+Size=UDim2.new(1,0,0,0),
+BackgroundTransparency=1,
+LayoutOrder=2,
+ThemeTag={TextColor3="ElementDesc"},
+Parent=col,
+})
+end
+
+local record={Card=card,Icon=icon,Title=title,Desc=desc,Data=data}
+el.Rows[index]=record
+
+if data.Key~=nil then
+el.Rows[data.Key]=record
+end
+
+return record
+end
+
+for i,item in ipairs(el.Items)do
+buildRow(i,item)
+end
+
+function el.SetValue(self,key,value)
+local r=el.Rows[key]
+if not r then
+return false
+end
+
+local text=tostring(value)
+if r.Title then
+r.Title.Text=text
+end
+r.Data.Title=text
+
+return true
+end
+
+function el.SetValueDesc(self,key,value)
+local r=el.Rows[key]
+if not r then
+return false
+end
+
+local text=tostring(value)
+r.Data.Desc=text
+
+if r.Desc then
+r.Desc.Text=text
+elseif r.Title and r.Title.Parent then
+r.Desc=ab("TextLabel",{
+Text=text,
+TextSize=13,
+FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
+TextXAlignment="Left",
+TextWrapped=true,
+TextTransparency=0.35,
+AutomaticSize="Y",
+Size=UDim2.new(1,0,0,0),
+BackgroundTransparency=1,
+LayoutOrder=2,
+ThemeTag={TextColor3="ElementDesc"},
+Parent=r.Title.Parent,
+})
+end
+
+return true
+end
+
+function el.GetValue(self,key)
+local r=el.Rows[key]
+return r and r.Title and r.Title.Text or nil
+end
+
+function el.SetIcon(self,key,url)
+local r=el.Rows[key]
+if not r or not r.Icon then
+return false
+end
+
+local img=r.Icon:FindFirstChildOfClass("ImageLabel")
+if img then
+img.Image=url
+end
+
+return true
+end
+
+function el.AddRow(self,data)
+local index=#el.Items+1
+table.insert(el.Items,index,data)
+local record=buildRow(index,data)
+record.Card.LayoutOrder=index
+return record
+end
+
+el.BoardFrame={
+UIElements={Main=root},
+
+SetTitle=function(a1,a2)
+local text=type(a1)=="string"and a1 or a2
+if text and el.Rows[1] then
+el.Rows[1].Title.Text=tostring(text)
+end
+end,
+
+SetDesc=function(a1,a2)
+local text=type(a1)=="string"and a1 or a2
+if text then
+el.SetValueDesc(el,1,text)
+end
+end,
+
+Destroy=function()
+root:Destroy()
+end,
+
+Highlight=function() end,
+SetImage=function() end,
+SetThumbnail=function() end,
+}
+
+el.ElementFrame=root
+
+return el.__type,el
+end
+
+return af
+end
+
+
 function a._()
 
 return{
@@ -16106,6 +16539,8 @@ Card=a.load'ba',
 Tabbox=a.load'bb',
 FAQ=a.load'bc',
 GameCard=a.load'bd',
+Note=a.load'be',
+CardBoard=a.load'bf',
 },
 Load=function(aa,af,ai,ak,al,am,an,ao,ap)
 for aq,ar in next,ai do
