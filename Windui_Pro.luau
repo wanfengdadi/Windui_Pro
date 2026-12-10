@@ -16540,6 +16540,49 @@ buildRow(root,2+i,i,item)
 end
 end
 
+local buttons=ah.Buttons
+if buttons and #buttons>0 then
+local btnGap=8
+
+ab("Frame",{
+Size=UDim2.new(1,0,0,ah.ButtonSpacer or 12),
+BackgroundTransparency=1,
+LayoutOrder=(columns>1)and 4 or(2+#items+1),
+Parent=root,
+})
+
+local btnRow=ab("Frame",{
+Size=UDim2.new(1,0,0,36),
+BackgroundTransparency=1,
+LayoutOrder=(columns>1)and 5 or(2+#items+2),
+Parent=root,
+},{
+ab("UIListLayout",{
+FillDirection="Horizontal",
+Padding=UDim.new(0,btnGap),
+SortOrder="LayoutOrder",
+}),
+})
+
+local buttonModule=a.load'm'
+
+for i,b in ipairs(buttons)do
+local btn=buttonModule.New(
+b.Title or"",
+b.Icon,
+b.Callback,
+b.Variant or"Secondary",
+btnRow,
+nil,
+nil,
+math.max(radius-6,8)
+)
+btn.AutomaticSize=Enum.AutomaticSize.None
+btn.Size=UDim2.new(0.5,-(btnGap/2),0,36)
+btn.LayoutOrder=i
+end
+end
+
 function el.SetValue(self,key,value)
 local r=el.Rows[key]
 if not r then
