@@ -20131,29 +20131,28 @@ local mainBar=aw.UIElements.MainBar
 local list=aw.UIElements.SideBar and aw.UIElements.SideBar.Frame
 
 if list then
-aw.__sidebarTextLabels=aw.__sidebarTextLabels or{}
+local recorded=aw.__sidebarTextLabels
 
-if state then
-table.clear(aw.__sidebarTextLabels)
+if not recorded or #recorded==0 then
+recorded={}
 
 for _,child in ipairs(list:GetChildren())do
 if child:IsA("GuiObject")then
 for _,desc in ipairs(child:GetDescendants())do
 if desc:IsA("TextLabel")then
-table.insert(aw.__sidebarTextLabels,{desc,desc.Visible})
-desc.Visible=false
+table.insert(recorded,{desc,desc.Visible})
 end
 end
-end
-end
-else
-for _,entry in ipairs(aw.__sidebarTextLabels)do
-if entry[1]and entry[1].Parent then
-entry[1].Visible=entry[2]
 end
 end
 
-table.clear(aw.__sidebarTextLabels)
+aw.__sidebarTextLabels=recorded
+end
+
+for _,entry in ipairs(recorded)do
+if entry[1]and entry[1].Parent then
+entry[1].Visible=state and false or entry[2]
+end
 end
 end
 
