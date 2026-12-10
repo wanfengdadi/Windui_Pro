@@ -16334,7 +16334,7 @@ el.HeaderIcon=avatar
 end
 
 local headText=ab("Frame",{
-Size=UDim2.new(1,headerIcon and(-headSize-12)or 0,0,0),
+Size=UDim2.new(1,-((headerIcon and(headSize+12)or 0)+((action and((action.Size or 30)+12))or 0)),0,0),
 AutomaticSize="Y",
 BackgroundTransparency=1,
 LayoutOrder=2,
@@ -16423,29 +16423,38 @@ hit.MouseLeave:Connect(function()
 ad(btnBg,0.12,{ImageTransparency=1}):Play()
 end)
 
-hit.MouseButton1Click:Connect(function()
+function el.TogglePanel()
 if not actionPanel then
 return
 end
 actionOpen=not actionOpen
 if actionOpen then
 actionPanel.Visible=true
-actionPanel.UIScale.Scale=0.96
-ad(actionPanel.UIScale,0.18,{Scale=1},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+ad(actionPanel,0.22,{GroupTransparency=0},Enum.EasingStyle.Quad,Enum.EasingDirection.Out):Play()
 else
+ad(actionPanel,0.18,{GroupTransparency=1},Enum.EasingStyle.Quad,Enum.EasingDirection.In):Play()
+task.delay(0.2,function()
+if not actionOpen and actionPanel then
 actionPanel.Visible=false
 end
 end)
 end
+end
+
+hit.MouseButton1Click:Connect(function()
+el.TogglePanel()
+end)
+end
 
 if action and action.Panel and #action.Panel>0 then
-local panel=ab("Frame",{
+local panel=ab("CanvasGroup",{
 Size=UDim2.new(1,0,0,0),
 AutomaticSize="Y",
 BackgroundTransparency=1,
+GroupTransparency=1,
 Visible=false,
-LayoutOrder=2,
-Parent=root,
+LayoutOrder=1,
+Parent=root.Parent,
 })
 
 ab("UIScale",{Scale=1,Parent=panel})
@@ -16526,6 +16535,14 @@ end
 
 actionPanel=panel
 actionOpen=false
+
+function el.ClosePanel()
+if actionPanel then
+actionOpen=false
+actionPanel.Visible=false
+actionPanel.GroupTransparency=1
+end
+end
 end
 
 ab("Frame",{
