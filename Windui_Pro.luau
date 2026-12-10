@@ -16249,6 +16249,15 @@ local newStyle=ah.Window and ah.Window.NewElements or false
 
 local header=ah.Header or{}
 local items=ah.Items or{}
+
+local headerIcon=header.Icon
+if (headerIcon==nil or headerIcon=="")and ah.DefaultAvatar~=false then
+local players=game:GetService("Players")
+local lp=players and players.LocalPlayer
+if lp then
+headerIcon="rbxthumb://type=AvatarHeadShot&id="..tostring(lp.UserId).."&w=150&h=150"
+end
+end
 local columns=tonumber(ah.Columns)or 2
 local columnGap=ah.ColumnGap or 16
 
@@ -16284,7 +16293,7 @@ SortOrder="LayoutOrder",
 }),
 })
 
-if header.Icon or header.Title then
+if headerIcon or header.Title then
 local headRow=ab("Frame",{
 Size=UDim2.new(1,0,0,0),
 AutomaticSize="Y",
@@ -16302,9 +16311,9 @@ SortOrder="LayoutOrder",
 
 local headSize=header.IconSize or 48
 
-if header.Icon and header.Icon~=""then
+if headerIcon and headerIcon~=""then
 local avatar=aa.Image(
-header.Icon,
+headerIcon,
 tostring(header.Title or"avatar")..":avatar",
 math.max(radius-6,6),
 folder,
@@ -16320,7 +16329,7 @@ el.HeaderIcon=avatar
 end
 
 local headText=ab("Frame",{
-Size=UDim2.new(1,header.Icon and(-headSize-12)or 0,0,0),
+Size=UDim2.new(1,headerIcon and(-headSize-12)or 0,0,0),
 AutomaticSize="Y",
 BackgroundTransparency=1,
 LayoutOrder=2,
@@ -16372,6 +16381,7 @@ LayoutOrder=2,
 Parent=root,
 })
 
+local rowHeight=tonumber(ah.RowHeight)or(columns>1 and 44 or 0)
 local rowIcon=columns>1 and 22 or 26
 local titleSize=columns>1 and 14 or 15
 local descSize=columns>1 and 11 or 12
@@ -16380,8 +16390,8 @@ local function buildRow(parent,order,index,data)
 local size=data.IconSize or rowIcon
 
 local row=ab("Frame",{
-Size=UDim2.new(1,0,0,0),
-AutomaticSize="Y",
+Size=rowHeight>0 and UDim2.new(1,0,0,rowHeight)or UDim2.new(1,0,0,0),
+AutomaticSize=rowHeight>0 and"None"or"Y",
 BackgroundTransparency=1,
 LayoutOrder=order,
 Parent=parent,
