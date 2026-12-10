@@ -16230,7 +16230,6 @@ end
 return aa
 end
 
-
 function a.bf()
 
 local aa=a.load'd'
@@ -16238,62 +16237,34 @@ local ab=aa.New
 local ac=aa.NewRoundFrame
 
 local af={}
-local PAD=12
 
 function af.New(ag,ah)
 ah=ah or{}
 
 local radius=ah.Radius or(ah.Window and ah.Window.ElementConfig and ah.Window.ElementConfig.UICorner)or 16
-local iconSize=ah.IconSize or 42
+local pad=ah.Padding or 14
 local gap=ah.Gap or 10
 local folder=ah.Window and ah.Window.Folder or"Temp"
 local newStyle=ah.Window and ah.Window.NewElements or false
 
+local header=ah.Header or{}
+local items=ah.Items or{}
+local columns=tonumber(ah.Columns)or 2
+local columnGap=ah.ColumnGap or 16
+
 local el={
 __type="CardBoard",
-Title=ah.Title,
-Items=ah.Items or{},
+Header=header,
+Items=items,
 Rows={},
 UIElements={},
+Columns=columns,
 }
 
-local root=ab("Frame",{
-Name="CardBoard",
+local root=ac(radius,"Squircle",{
 Size=UDim2.new(1,0,0,0),
 AutomaticSize="Y",
-BackgroundTransparency=1,
 Parent=ah.Parent,
-},{
-ab("UIListLayout",{
-FillDirection="Vertical",
-Padding=UDim.new(0,gap),
-SortOrder="LayoutOrder",
-}),
-})
-
-if ah.Title and ah.Title~=""then
-el.TitleLabel=ab("TextLabel",{
-Text=tostring(ah.Title),
-TextSize=16,
-FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
-TextXAlignment="Left",
-AutomaticSize="Y",
-Size=UDim2.new(1,0,0,0),
-BackgroundTransparency=1,
-LayoutOrder=-1,
-ThemeTag={TextColor3="ElementTitle"},
-Parent=root,
-})
-end
-
-local function buildRow(index,data)
-local size=data.IconSize or iconSize
-
-local card=ac(radius,"Squircle",{
-Size=UDim2.new(1,0,0,0),
-AutomaticSize="Y",
-LayoutOrder=index,
-Parent=root,
 ThemeTag={
 ImageColor3=newStyle and"ElementBackground"or"Text",
 ImageTransparency=newStyle and"ElementBackgroundTransparency"or nil,
@@ -16301,24 +16272,25 @@ ImageTransparency=newStyle and"ElementBackgroundTransparency"or nil,
 ImageTransparency=(not newStyle)and 0.93 or nil,
 },{
 ab("UIPadding",{
-PaddingTop=UDim.new(0,PAD),
-PaddingLeft=UDim.new(0,PAD),
-PaddingRight=UDim.new(0,PAD),
-PaddingBottom=UDim.new(0,PAD),
+PaddingTop=UDim.new(0,pad),
+PaddingLeft=UDim.new(0,pad),
+PaddingRight=UDim.new(0,pad),
+PaddingBottom=UDim.new(0,pad),
 }),
 ab("UIListLayout",{
 FillDirection="Vertical",
-Padding=UDim.new(0,4),
+Padding=UDim.new(0,gap),
 SortOrder="LayoutOrder",
 }),
 })
 
-local row=ab("Frame",{
+if header.Icon or header.Title then
+local headRow=ab("Frame",{
 Size=UDim2.new(1,0,0,0),
 AutomaticSize="Y",
 BackgroundTransparency=1,
 LayoutOrder=1,
-Parent=card,
+Parent=root,
 },{
 ab("UIListLayout",{
 FillDirection="Horizontal",
@@ -16328,12 +16300,106 @@ SortOrder="LayoutOrder",
 }),
 })
 
+local headSize=header.IconSize or 48
+
+if header.Icon and header.Icon~=""then
+local avatar=aa.Image(
+header.Icon,
+tostring(header.Title or"avatar")..":avatar",
+math.max(radius-6,6),
+folder,
+"CardBoard",
+true,
+header.IconThemed,
+"ElementIcon"
+)
+avatar.Size=UDim2.new(0,headSize,0,headSize)
+avatar.LayoutOrder=1
+avatar.Parent=headRow
+el.HeaderIcon=avatar
+end
+
+local headText=ab("Frame",{
+Size=UDim2.new(1,header.Icon and(-headSize-12)or 0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=2,
+Parent=headRow,
+},{
+ab("UIListLayout",{
+FillDirection="Vertical",
+Padding=UDim.new(0,3),
+SortOrder="LayoutOrder",
+}),
+})
+
+el.HeaderTitle=ab("TextLabel",{
+Text=tostring(header.Title or""),
+TextSize=17,
+FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
+TextXAlignment="Left",
+TextTruncate="AtEnd",
+AutomaticSize="Y",
+Size=UDim2.new(1,0,0,0),
+BackgroundTransparency=1,
+LayoutOrder=1,
+ThemeTag={TextColor3="ElementTitle"},
+Parent=headText,
+})
+
+if header.Desc and header.Desc~=""then
+el.HeaderDesc=ab("TextLabel",{
+Text=tostring(header.Desc),
+TextSize=13,
+FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
+TextXAlignment="Left",
+TextTransparency=0.4,
+TextTruncate="AtEnd",
+AutomaticSize="Y",
+Size=UDim2.new(1,0,0,0),
+BackgroundTransparency=1,
+LayoutOrder=2,
+ThemeTag={TextColor3="ElementDesc"},
+Parent=headText,
+})
+end
+end
+
+ab("Frame",{
+Size=UDim2.new(1,0,0,ah.Spacer or 6),
+BackgroundTransparency=1,
+LayoutOrder=2,
+Parent=root,
+})
+
+local rowIcon=columns>1 and 22 or 26
+local titleSize=columns>1 and 14 or 15
+local descSize=columns>1 and 11 or 12
+
+local function buildRow(parent,order,index,data)
+local size=data.IconSize or rowIcon
+
+local row=ab("Frame",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=order,
+Parent=parent,
+},{
+ab("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Center",
+Padding=UDim.new(0,8),
+SortOrder="LayoutOrder",
+}),
+})
+
 local icon
 if data.Icon and data.Icon~=""then
 icon=aa.Image(
 data.Icon,
 tostring(index)..":"..tostring(data.Icon),
-math.max(radius-4,4),
+math.max(radius-9,4),
 folder,
 "CardBoard",
 true,
@@ -16346,7 +16412,7 @@ icon.Parent=row
 end
 
 local col=ab("Frame",{
-Size=UDim2.new(1,icon and(-size-12)or 0,0,0),
+Size=UDim2.new(1,icon and(-size-8)or 0,0,0),
 AutomaticSize="Y",
 BackgroundTransparency=1,
 LayoutOrder=2,
@@ -16354,17 +16420,17 @@ Parent=row,
 },{
 ab("UIListLayout",{
 FillDirection="Vertical",
-Padding=UDim.new(0,3),
+Padding=UDim.new(0,1),
 SortOrder="LayoutOrder",
 }),
 })
 
 local title=ab("TextLabel",{
 Text=tostring(data.Title or""),
-TextSize=16,
+TextSize=titleSize,
 FontFace=Font.new(aa.Font,Enum.FontWeight.SemiBold),
 TextXAlignment="Left",
-TextWrapped=true,
+TextTruncate="AtEnd",
 AutomaticSize="Y",
 Size=UDim2.new(1,0,0,0),
 BackgroundTransparency=1,
@@ -16377,11 +16443,11 @@ local desc
 if data.Desc and data.Desc~=""then
 desc=ab("TextLabel",{
 Text=tostring(data.Desc),
-TextSize=13,
+TextSize=descSize,
 FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
 TextXAlignment="Left",
-TextWrapped=true,
-TextTransparency=0.35,
+TextTruncate="AtEnd",
+TextTransparency=0.45,
 AutomaticSize="Y",
 Size=UDim2.new(1,0,0,0),
 BackgroundTransparency=1,
@@ -16391,7 +16457,7 @@ Parent=col,
 })
 end
 
-local record={Card=card,Icon=icon,Title=title,Desc=desc,Data=data}
+local record={Row=row,Icon=icon,Title=title,Desc=desc,Data=data,Column=parent}
 el.Rows[index]=record
 
 if data.Key~=nil then
@@ -16401,8 +16467,67 @@ end
 return record
 end
 
-for i,item in ipairs(el.Items)do
-buildRow(i,item)
+if columns>1 then
+local grid=ab("Frame",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=3,
+Parent=root,
+},{
+ab("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Top",
+Padding=UDim.new(0,columnGap),
+SortOrder="LayoutOrder",
+}),
+})
+
+local half=-(columnGap/2)
+
+local left=ab("Frame",{
+Size=UDim2.new(0.5,half,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=1,
+Parent=grid,
+},{
+ab("UIListLayout",{
+FillDirection="Vertical",
+Padding=UDim.new(0,gap),
+SortOrder="LayoutOrder",
+}),
+})
+
+local right=ab("Frame",{
+Size=UDim2.new(0.5,half,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=2,
+Parent=grid,
+},{
+ab("UIListLayout",{
+FillDirection="Vertical",
+Padding=UDim.new(0,gap),
+SortOrder="LayoutOrder",
+}),
+})
+
+el.ColumnsFrames={Left=left,Right=right}
+
+local mid=math.ceil(#items/2)
+
+for i,item in ipairs(items)do
+if i<=mid then
+buildRow(left,i,i,item)
+else
+buildRow(right,i-mid,i,item)
+end
+end
+else
+for i,item in ipairs(items)do
+buildRow(root,2+i,i,item)
+end
 end
 
 function el.SetValue(self,key,value)
@@ -16434,11 +16559,11 @@ r.Desc.Text=text
 elseif r.Title and r.Title.Parent then
 r.Desc=ab("TextLabel",{
 Text=text,
-TextSize=13,
+TextSize=descSize,
 FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
 TextXAlignment="Left",
-TextWrapped=true,
-TextTransparency=0.35,
+TextTruncate="AtEnd",
+TextTransparency=0.45,
 AutomaticSize="Y",
 Size=UDim2.new(1,0,0,0),
 BackgroundTransparency=1,
@@ -16470,12 +16595,44 @@ end
 return true
 end
 
+function el.SetHeader(self,title,desc)
+if el.HeaderTitle then
+el.HeaderTitle.Text=tostring(title or"")
+end
+if desc~=nil and el.HeaderDesc then
+el.HeaderDesc.Text=tostring(desc)
+end
+return el
+end
+
 function el.AddRow(self,data)
 local index=#el.Items+1
-table.insert(el.Items,index,data)
-local record=buildRow(index,data)
-record.Card.LayoutOrder=index
-return record
+el.Items[index]=data
+
+if el.ColumnsFrames then
+local left=el.ColumnsFrames.Left
+local right=el.ColumnsFrames.Right
+local leftCount=0
+local rightCount=0
+
+for i in ipairs(el.Items)do
+local r=el.Rows[i]
+if r then
+if r.Column==left then
+leftCount=leftCount+1
+elseif r.Column==right then
+rightCount=rightCount+1
+end
+end
+end
+
+if leftCount<=rightCount then
+return buildRow(left,leftCount+1,index,data)
+end
+return buildRow(right,rightCount+1,index,data)
+end
+
+return buildRow(root,2+index,index,data)
 end
 
 el.BoardFrame={
@@ -16483,15 +16640,15 @@ UIElements={Main=root},
 
 SetTitle=function(a1,a2)
 local text=type(a1)=="string"and a1 or a2
-if text and el.Rows[1] then
-el.Rows[1].Title.Text=tostring(text)
+if text and el.HeaderTitle then
+el.HeaderTitle.Text=tostring(text)
 end
 end,
 
 SetDesc=function(a1,a2)
 local text=type(a1)=="string"and a1 or a2
-if text then
-el.SetValueDesc(el,1,text)
+if text and el.HeaderDesc then
+el.HeaderDesc.Text=tostring(text)
 end
 end,
 
@@ -16511,7 +16668,6 @@ end
 
 return af
 end
-
 
 function a._()
 
