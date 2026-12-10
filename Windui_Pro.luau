@@ -17207,6 +17207,72 @@ end
 return af
 end
 
+-- ===== Text：把 Desc 直接当标题显示的灰字容器 =====
+-- 用法：Tab:Text{ Desc = "..." }，也支持 Text = / Title = 传入同一段文字
+function a.bg()
+
+local aa=a.load'd'
+local ac=a.load'C'
+
+local ad={}
+
+function ad.New(ae,af)
+local ag=af.Desc or af.Text or af.Title or""
+
+local ah={
+__type="Text",
+Title=ag,
+Desc=nil,
+Locked=af.Locked or false,
+TextSize=af.TextSize or 15,
+TextColor=af.Color or"ElementDesc",
+TextTransparency=af.TextTransparency or 0.3,
+UIElements={},
+}
+
+ah.TextFrame=ac{
+Title=ag,
+Window=af.Window,
+Parent=af.Parent,
+TextOffset=0,
+Hover=false,
+Tab=af.Tab,
+Index=af.Index,
+ElementTable=ah,
+ParentConfig=af,
+Tags=af.Tags,
+}
+
+local ai=ah.TextFrame.UIElements.Title
+if ai then
+ai.TextSize=ah.TextSize
+ai.FontFace=Font.new(aa.Font,Enum.FontWeight.Medium)
+ai.TextTransparency=ah.TextTransparency
+aa.SetThemeTag(ai,{TextColor3=ah.TextColor},0)
+end
+
+if ah.Locked then
+ah.TextFrame:Lock(af.LockedTitle)
+end
+
+function ah.SetText(ax,ay)
+ah.Title=tostring(ay or"")
+if ai then
+ai.Text=ah.Title
+end
+return ah
+end
+
+function ah.GetText(ax)
+return ah.Title
+end
+
+return ah.__type,ah
+end
+
+return ad
+end
+
 function a._()
 
 return{
@@ -17235,6 +17301,7 @@ FAQ=a.load'bc',
 GameCard=a.load'bd',
 Note=a.load'be',
 CardBoard=a.load'bf',
+Text=a.load'bg',
 },
 Load=function(aa,af,ai,ak,al,am,an,ao,ap)
 for aq,ar in next,ai do
@@ -18359,6 +18426,7 @@ Input="text-cursor-input",
 Dropdown="chevrons-up-down",
 Code="terminal",
 Colorpicker="palette",
+Text="align-left",
 }end function a.ad()
 local aa=(cloneref or clonereference or function(aa)
 return aa
