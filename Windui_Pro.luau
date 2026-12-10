@@ -16546,6 +16546,65 @@ end
 end
 end
 
+if header.Meta and #header.Meta>0 then
+local metaBox=ab("Frame",{
+Size=UDim2.new(1,0,0,0),
+AutomaticSize="Y",
+BackgroundTransparency=1,
+LayoutOrder=2,
+Parent=root,
+},{
+ab("UIListLayout",{
+FillDirection="Vertical",
+Padding=UDim.new(0,4),
+SortOrder="LayoutOrder",
+}),
+})
+
+el.MetaRows={}
+
+for i,item in ipairs(header.Meta)do
+local row=ab("Frame",{
+Size=UDim2.new(1,0,0,16),
+BackgroundTransparency=1,
+LayoutOrder=i,
+Parent=metaBox,
+},{
+ab("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Center",
+Padding=UDim.new(0,8),
+SortOrder="LayoutOrder",
+}),
+})
+
+if item.Icon then
+local metaIcon=aa.Image(item.Icon,item.Icon,0,folder,"CardBoard",true,nil,"ElementIcon")
+if metaIcon then
+metaIcon.Size=UDim2.new(0,14,0,14)
+metaIcon.LayoutOrder=1
+metaIcon.Parent=row
+end
+end
+
+local metaLabel=ab("TextLabel",{
+Text=tostring(item.Text or""),
+TextSize=12,
+FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
+TextXAlignment="Left",
+AutomaticSize="X",
+Size=UDim2.new(0,0,1,0),
+BackgroundTransparency=1,
+TextTransparency=0.45,
+LayoutOrder=2,
+ThemeTag={TextColor3="ElementDesc"},
+Parent=row,
+})
+
+el.MetaRows[i]=metaLabel
+end
+end
+
 ab("Frame",{
 Size=UDim2.new(1,0,0,ah.Spacer or 6),
 BackgroundTransparency=1,
@@ -16755,6 +16814,13 @@ math.max(radius-6,8)
 btn.AutomaticSize=Enum.AutomaticSize.None
 btn.Size=UDim2.new(0.5,-(btnGap/2),0,36)
 btn.LayoutOrder=i
+end
+end
+
+function el.SetMeta(index,text)
+local label=el.MetaRows and el.MetaRows[index]
+if label then
+label.Text=tostring(text)
 end
 end
 
