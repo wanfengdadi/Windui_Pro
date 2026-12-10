@@ -20167,14 +20167,12 @@ userCard.Visible=(aw.User and aw.User.Enabled)or false
 end
 end
 
-local width=state and(aw.SideBarIconWidth or 56)or aw.SideBarWidth
+local narrow=aw.SideBarIconWidth or 56
 
-ap(container,0.22,{
-Size=UDim2.new(0,width,1,container.Size.Y.Offset),
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+container.Size=UDim2.new(0,aw.SideBarWidth,1,container.Size.Y.Offset)
 
 ap(mainBar,0.22,{
-Size=UDim2.new(1,-width,1,-aw.Topbar.Height),
+Size=UDim2.new(1,state and-narrow or-aw.SideBarWidth,1,-aw.Topbar.Height),
 },Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
 
 if aw.UpdateBottomSearch then
