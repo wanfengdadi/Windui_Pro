@@ -20153,7 +20153,7 @@ recorded={}
 for _,child in ipairs(list:GetChildren())do
 if child:IsA("GuiObject")then
 for _,desc in ipairs(child:GetDescendants())do
-if desc.Text~=nil and(desc:IsA("TextLabel")or desc:IsA("TextButton")or desc:IsA("TextBox"))then
+if desc:IsA("TextLabel")or desc:IsA("TextButton")or desc:IsA("TextBox")then
 table.insert(recorded,{
 desc,
 desc.Text,
