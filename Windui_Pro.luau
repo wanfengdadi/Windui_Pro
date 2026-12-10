@@ -19974,8 +19974,6 @@ PaddingBottom=UDim.new(0,aw.UIPadding),
 })
 
 aw.SideBarCollapsed=false
-aw.SidebarCollapseMode="All"
-aw.SideBarIconWidth=48
 
 local initialIcon=an.Icon("panel-left-close") and "panel-left-close" or "panel-left"
 local sidebarToggleIsMac=(aw.Topbar.ButtonsType=="Mac")
@@ -20122,107 +20120,9 @@ local navDivider=ao("Frame",{
 navDivider.Visible=aw.Topbar.NavButtons and true or false
 navDivider.Parent=aw.UIElements.Main.Main.Topbar
 
-function aw.__collapseTextOnly(state)
-aw.SideBarCollapsed=state
-aw.__sideBarAnimUntil=os.clock()+0.34
-
-local container=aw.UIElements.SideBarContainer
-local mainBar=aw.UIElements.MainBar
-local list=aw.UIElements.SideBar and aw.UIElements.SideBar.Frame
-
-if list then
-local recorded=aw.__sidebarTextLabels
-
-local function needsScan()
-if not recorded then
-return true
-end
-
-for _,entry in ipairs(recorded)do
-if not(entry[1]and entry[1].Parent)then
-return true
-end
-end
-
-return #recorded==0
-end
-
-if needsScan()then
-recorded={}
-
-for _,child in ipairs(list:GetChildren())do
-if child:IsA("GuiObject")then
-for _,desc in ipairs(child:GetDescendants())do
-if desc:IsA("TextLabel")or desc:IsA("TextButton")or desc:IsA("TextBox")then
-table.insert(recorded,{
-desc,
-desc.Text,
-desc.Visible,
-desc.TextTransparency,
-})
-end
-end
-end
-end
-
-aw.__sidebarTextLabels=recorded
-end
-
-for _,entry in ipairs(recorded)do
-local label=entry[1]
-
-if label and label.Parent then
-if state then
-label.Text=""
-label.Visible=false
-label.TextTransparency=1
-else
-label.Text=entry[2]
-label.Visible=entry[3]
-label.TextTransparency=entry[4]
-end
-end
-end
-end
-
-local userCard=aw.UIElements.UserCard
-
-if userCard then
-if state then
-userCard.Visible=false
-else
-userCard.Visible=(aw.User and aw.User.Enabled)or false
-end
-end
-
-local narrow=aw.SideBarIconWidth or 56
-
-container.Size=UDim2.new(0,aw.SideBarWidth,1,container.Size.Y.Offset)
-
-ap(mainBar,0.22,{
-Size=UDim2.new(1,state and-narrow or-aw.SideBarWidth,1,-aw.Topbar.Height),
-},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
-
-if aw.UpdateBottomSearch then
-if state then
-task.delay(0.24,function()
-if aw.SideBarCollapsed and not aw.Destroyed then
-aw:UpdateBottomSearch()
-end
-end)
-else
-aw:UpdateBottomSearch()
-end
-end
-end
-
 function aw.ToggleSidebar(self,state)
 if state==nil then
 state=not aw.SideBarCollapsed
-end
-if aw.SidebarCollapseMode=="Text"then
-aw.__collapseTextOnly(state)
-return
 end
 aw.SideBarCollapsed=state
 aw.__sideBarAnimUntil=os.clock()+0.34
@@ -21886,10 +21786,6 @@ aw:ApplyForegroundContrast(aw.__contrastKind,false)
 end)
 end
 return L
-end
-
-function aw.SetSidebarMode(self,mode)
-aw.SidebarCollapseMode=(mode=="Text" or mode=="Icon Only")and"Text"or"All"
 end
 
 function aw.SelectTab(H,J)
