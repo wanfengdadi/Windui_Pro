@@ -5540,11 +5540,19 @@ Save=function(af)
 return{
 __type=af.__type,
 value=af.Value,
+color=typeof(af.Color)=="Color3"and af.Color:ToHex()or nil,
+colorTransparency=af.ColorTransparency,
 }
 end,
 Load=function(af,ag)
 if af and af.Set then
 af:Set(ag.value)
+end
+if af and ag.color and af.SetColor then
+local ok,c=pcall(Color3.fromHex,ag.color)
+if ok then
+af:SetColor(c,ag.colorTransparency)
+end
 end
 end
 },
@@ -7887,6 +7895,48 @@ Type=ah.Type or"Toggle",
 Callback=ah.Callback or function()end,
 UIElements={},
 }
+-- ===== 可选的颜色调节（开关左边一个小色块，点开就是 Colorpicker 的 UI）=====
+-- 用法：
+--   :Toggle{ Title="...", Colorpicker=true, Color=Color3.fromRGB(...), OnColorChange=function(c,t)end }
+-- 也支持传表：Colorpicker={ Value=Color3, Transparency=0, Title="描边颜色", Callback=function(c,t)end }
+local colorSetting=ah.Colorpicker
+-- Colorpicker=true / 传表 / 直接给 Color（Color3）/ 给了 OnColorChange，都会显示色块
+local colorEnabled=(colorSetting~=nil and colorSetting~=false)
+or typeof(ah.Color)=="Color3"
+or type(ah.OnColorChange)=="function"
+
+local colorValue=ah.Color
+local colorTransparency=ah.Transparency
+local colorTitle,colorCallback
+
+if type(colorSetting)=="table"then
+colorValue=colorSetting.Value or colorSetting.Default or colorValue
+colorTransparency=colorSetting.Transparency or colorTransparency
+colorTitle=colorSetting.Title
+colorCallback=colorSetting.Callback
+end
+
+if typeof(colorValue)~="Color3"then
+-- 没传颜色就跟主题主色走，避免每个开关都从纯白开始
+local primary=aa.GetThemeProperty("Primary",aa.Theme)
+if typeof(primary)=="table"and primary.Color then
+primary=aa.GetAverageColor(primary)
+end
+colorValue=typeof(primary)=="Color3"and primary or Color3.fromRGB(0,145,255)
+end
+
+colorTransparency=math.clamp(tonumber(colorTransparency)or 0,0,1)
+
+if colorEnabled then
+ai.Color=colorValue
+ai.ColorTransparency=colorTransparency
+end
+
+local hasKeybind=ah.Keybind~=nil and ah.Keybind~=false
+local switchWidth=(ai.Type=="Checkbox")and 26 or(ah.Window.NewElements and 52 or 40.8)
+local colorButtonSize=24
+local colorOffset=colorEnabled and(colorButtonSize+12)or 0
+
 ai.ToggleFrame=a.load'C'{
 Title=ai.Title,
 Desc=ai.Desc,
@@ -7896,7 +7946,7 @@ Desc=ai.Desc,
 
 Window=ah.Window,
 Parent=ah.Parent,
-TextOffset=(52)+((ah.Keybind~=nil and ah.Keybind~=false)and 64 or 0),
+TextOffset=(52)+((hasKeybind)and 64 or 0)+colorOffset,
 Hover=false,
 Tab=ah.Tab,
 Index=ah.Index,
@@ -7955,18 +8005,168 @@ end
 al.AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5)
 al.Position=UDim2.new(1,0,ah.Window.NewElements and 0 or 0.5,0)
 
+-- 颜色按钮：贴在开关左边（和 keybind 胶囊同一套摆法），点开复用 Colorpicker 的 UI
+local colorSwatch,applyColor,openPicker
+if colorEnabled then
+local colorBtn=ab("TextButton",{
+Name="Colorpicker",
+Size=UDim2.new(0,colorButtonSize,0,colorButtonSize),
+AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5),
+Position=UDim2.new(1,-(switchWidth+8),ah.Window.NewElements and 0 or 0.5,0),
+BackgroundTransparency=1,
+AutoButtonColor=false,
+Text="",
+ZIndex=12,
+})
+
+colorSwatch=aa.NewRoundFrame(8,"Squircle",{
+Name="Swatch",
+Size=UDim2.new(1,0,1,0),
+ImageColor3=colorValue,
+ImageTransparency=colorTransparency,
+})
+colorSwatch.Parent=colorBtn
+
+local colorOutline=aa.NewRoundFrame(8,"SquircleGlass",{
+Name="Outline",
+Size=UDim2.new(1,1,1,1),
+AnchorPoint=Vector2.new(0.5,0.5),
+Position=UDim2.new(0.5,0,0.5,0),
+ThemeTag={
+ImageColor3="White",
+},
+ImageTransparency=0.85,
+})
+colorOutline.Parent=colorBtn
+
+colorBtn.Parent=ai.ToggleFrame.UIElements.Main
+
+applyColor=function(c,t)
+if typeof(c)~="Color3"then
+return
+end
+
+colorValue=c
+if t~=nil then
+colorTransparency=math.clamp(tonumber(t)or 0,0,1)
+end
+
+ai.Color=colorValue
+ai.ColorTransparency=colorTransparency
+
+if colorSwatch and colorSwatch.Parent then
+colorSwatch.ImageColor3=colorValue
+colorSwatch.ImageTransparency=colorTransparency
+end
+
+if colorCallback then
+aa.SafeCallback(colorCallback,colorValue,colorTransparency)
+end
+if ah.OnColorChange then
+aa.SafeCallback(ah.OnColorChange,colorValue,colorTransparency)
+end
+end
+
+local pickerOpen=false
+
+openPicker=function()
+if not aj or pickerOpen then
+return
+end
+
+local window=ah.Window
+local windui=ah.WindUI
+if not window or not windui then
+return
+end
+
+pickerOpen=true
+
+local liveScale=(windui.UIScaleObj and windui.UIScaleObj.Scale)or windui.UIScale or 1
+
+local config={
+Title=colorTitle or(ai.Title.." · 颜色"),
+Value=colorValue,
+Transparency=colorTransparency,
+UIScale=liveScale,
+UIElements={},
+IsShowed=false,
+}
+
+local ok,picker=pcall(function()
+return a.load'S'.Colorpicker(ai,config,window,windui,applyColor)
+end)
+
+if ok and picker and picker.ColorpickerFrame then
+local pickerFrame=picker.ColorpickerFrame
+pickerFrame:Open()
+
+local container=pickerFrame.UIElements and pickerFrame.UIElements.MainContainer
+
+-- 窗口收起时把面板一起关掉，避免下次开窗还挂着一个旧面板
+local winMain=window.UIElements and window.UIElements.Main and window.UIElements.Main.Main
+local visibleConn
+if winMain then
+visibleConn=winMain:GetPropertyChangedSignal("Visible"):Connect(function()
+if not winMain.Visible then
+pcall(function()
+pickerFrame:Close()()
+end)
+end
+end)
+end
+
+if container then
+aa.AddSignal(container.Destroying,function()
+pickerOpen=false
+if visibleConn then
+visibleConn:Disconnect()
+visibleConn=nil
+end
+end)
+else
+pickerOpen=false
+if visibleConn then
+visibleConn:Disconnect()
+end
+end
+else
+pickerOpen=false
+warn("[ WindUI ] Toggle 颜色选择器打开失败: "..tostring(picker))
+end
+end
+
+aa.AddSignal(colorBtn.MouseButton1Click,openPicker)
+
+aa.AddSignal(colorBtn.MouseEnter,function()
+ac(colorOutline,0.12,{ImageTransparency=0.55}):Play()
+end)
+aa.AddSignal(colorBtn.MouseLeave,function()
+ac(colorOutline,0.12,{ImageTransparency=0.85}):Play()
+end)
+
+ai.UIElements.ColorButton=colorBtn
+ai.UIElements.ColorSwatch=colorSwatch
+end
+
+-- 外部也能直接打开这个开关的颜色面板（没开颜色功能时是无操作）
+function ai.OpenColorpicker(an)
+if openPicker then
+return openPicker()
+end
+end
+
 -- ===== 开关左侧的 keybind 胶囊：点它设键，按键切换开关 =====
-if ah.Keybind~=nil and ah.Keybind~=false then
+if hasKeybind then
 ai.Keybind=type(ah.Keybind)=="string"and ah.Keybind or""
 
 local uis=game:GetService"UserInputService"
-local switchWidth=(ai.Type=="Checkbox")and 26 or(ah.Window.NewElements and 52 or 40.8)
 
 local keyPill=ab("TextButton",{
 Name="Keybind",
 Size=UDim2.new(0,46,0,24),
 AnchorPoint=Vector2.new(1,ah.Window.NewElements and 0 or 0.5),
-Position=UDim2.new(1,-(switchWidth+8),ah.Window.NewElements and 0 or 0.5,0),
+Position=UDim2.new(1,-(switchWidth+8+colorOffset),ah.Window.NewElements and 0 or 0.5,0),
 BackgroundTransparency=1,
 AutoButtonColor=false,
 Text="",
@@ -8094,6 +8294,23 @@ am:Set(ao,ap,aq or false)
 ak=ao
 ai.Value=ao
 end
+end
+
+-- 外部改色：会同步色块并触发 Colorpicker 的 Callback / OnColorChange
+function ai.SetColor(an,color,transparency)
+if typeof(color)=="Color3"then
+if applyColor then
+applyColor(color,transparency)
+else
+ai.Color=color
+ai.ColorTransparency=tonumber(transparency)or ai.ColorTransparency or 0
+end
+end
+return ai
+end
+
+function ai.GetColor(an)
+return ai.Color,ai.ColorTransparency
 end
 
 ai:Set(ak,false,ah.Window.NewElements)
@@ -10940,6 +11157,9 @@ return ai end function a.S()
         local aA = {}
         local aB = az.Transparency ~= nil
 
+        -- 下面按窗口缩放反算设计尺寸时要除以它；调用方没传就按 1 处理，避免 nil 报错
+        av.UIScale = tonumber(av.UIScale) or 1
+
         function az.SetHSVFromRGB(b, d)
             local f, g, h = Color3.toHSV(d)
             az.Hue = f
@@ -10953,7 +11173,17 @@ return ai end function a.S()
         local d = b.Create(nil, "Dialog", aw, ax, aw.UIElements.Main.Main)
 
         az.ColorpickerFrame = d
-        d.UIElements.Main.Size = UDim2.new(1, 0, 0, 0)
+        -- 这个面板内部全是绝对定位：色板 160、色相条、透明度条，右边还有 4 个宽 150
+        -- 的输入框（最右到 x≈390）。默认 280 宽的对话框会把输入框和按钮裁掉，
+        -- 所以这里按内容算一个明确宽高（内容底边 y≈304，加左右/下内边距 12），
+        -- 不走 AutomaticSize，避免绝对定位的子项量不出高度。
+        local pickerWidth = tonumber(av.Width) or (aB and 440 or 410)
+        -- 有透明度滑块时输入框会多一行（5 个），按钮行要往下让开，否则会压住 Alpha 输入框
+        local pickerHeight = aB and 380 or 330
+        d.UIElements.Main.AutomaticSize = "None"
+        d.UIElements.Main.Size = UDim2.new(0, pickerWidth, 0, pickerHeight)
+        d.UIElements.MainContainer.AutomaticSize = "None"
+        d.UIElements.MainContainer.Size = UDim2.new(0, pickerWidth, 0, pickerHeight)
 
         local origClose = d.Close
         function d.Close(ak)
@@ -11249,7 +11479,7 @@ return ai end function a.S()
         local G = af("Frame", {
             Size = UDim2.new(0, 0, 0, 40),
             AutomaticSize = "Y",
-            Position = UDim2.new(0, 0, 0, 254 + az.TextPadding),
+            Position = UDim2.new(0, 0, 0, (aB and 300 or 254) + az.TextPadding),
             BackgroundTransparency = 1,
             Parent = d.UIElements.Main,
             LayoutOrder = 4,
@@ -11710,7 +11940,7 @@ return ai end function a.S()
         aa.AddSignal(aw.UIElements.Colorpicker.MouseButton1Click, function()
             if ax and not aw.IsShowed then
                 aw.IsShowed = true
-                as:Colorpicker(aw, av.Window, av.WindUI, function(ay, az)
+                as.Colorpicker(aw, aw, av.Window, av.WindUI, function(ay, az)
                     aw:Update(ay, az)
                     aw.Default = ay
                     aw.Transparency = az
@@ -19974,6 +20204,8 @@ PaddingBottom=UDim.new(0,aw.UIPadding),
 })
 
 aw.SideBarCollapsed=false
+aw.SidebarCollapseMode="All"
+aw.SideBarIconWidth=48
 
 local initialIcon=an.Icon("panel-left-close") and "panel-left-close" or "panel-left"
 local sidebarToggleIsMac=(aw.Topbar.ButtonsType=="Mac")
@@ -20120,9 +20352,107 @@ local navDivider=ao("Frame",{
 navDivider.Visible=aw.Topbar.NavButtons and true or false
 navDivider.Parent=aw.UIElements.Main.Main.Topbar
 
+function aw.__collapseTextOnly(state)
+aw.SideBarCollapsed=state
+aw.__sideBarAnimUntil=os.clock()+0.34
+
+local container=aw.UIElements.SideBarContainer
+local mainBar=aw.UIElements.MainBar
+local list=aw.UIElements.SideBar and aw.UIElements.SideBar.Frame
+
+if list then
+local recorded=aw.__sidebarTextLabels
+
+local function needsScan()
+if not recorded then
+return true
+end
+
+for _,entry in ipairs(recorded)do
+if not(entry[1]and entry[1].Parent)then
+return true
+end
+end
+
+return #recorded==0
+end
+
+if needsScan()then
+recorded={}
+
+for _,child in ipairs(list:GetChildren())do
+if child:IsA("GuiObject")then
+for _,desc in ipairs(child:GetDescendants())do
+if desc:IsA("TextLabel")or desc:IsA("TextButton")or desc:IsA("TextBox")then
+table.insert(recorded,{
+desc,
+desc.Text,
+desc.Visible,
+desc.TextTransparency,
+})
+end
+end
+end
+end
+
+aw.__sidebarTextLabels=recorded
+end
+
+for _,entry in ipairs(recorded)do
+local label=entry[1]
+
+if label and label.Parent then
+if state then
+label.Text=""
+label.Visible=false
+label.TextTransparency=1
+else
+label.Text=entry[2]
+label.Visible=entry[3]
+label.TextTransparency=entry[4]
+end
+end
+end
+end
+
+local userCard=aw.UIElements.UserCard
+
+if userCard then
+if state then
+userCard.Visible=false
+else
+userCard.Visible=(aw.User and aw.User.Enabled)or false
+end
+end
+
+local narrow=aw.SideBarIconWidth or 56
+
+container.Size=UDim2.new(0,aw.SideBarWidth,1,container.Size.Y.Offset)
+
+ap(mainBar,0.22,{
+Size=UDim2.new(1,state and-narrow or-aw.SideBarWidth,1,-aw.Topbar.Height),
+},Enum.EasingStyle.Quint,Enum.EasingDirection.Out):Play()
+
+if aw.UpdateBottomSearch then
+if state then
+task.delay(0.24,function()
+if aw.SideBarCollapsed and not aw.Destroyed then
+aw:UpdateBottomSearch()
+end
+end)
+else
+aw:UpdateBottomSearch()
+end
+end
+end
+
 function aw.ToggleSidebar(self,state)
 if state==nil then
 state=not aw.SideBarCollapsed
+end
+if aw.SidebarCollapseMode=="Text"then
+aw.__collapseTextOnly(state)
+return
 end
 aw.SideBarCollapsed=state
 aw.__sideBarAnimUntil=os.clock()+0.34
@@ -21786,6 +22116,10 @@ aw:ApplyForegroundContrast(aw.__contrastKind,false)
 end)
 end
 return L
+end
+
+function aw.SetSidebarMode(self,mode)
+aw.SidebarCollapseMode=(mode=="Text" or mode=="Icon Only")and"Text"or"All"
 end
 
 function aw.SelectTab(H,J)
