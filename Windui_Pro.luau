@@ -16556,7 +16556,22 @@ Parent=root,
 },{
 ab("UIListLayout",{
 FillDirection="Vertical",
-Padding=UDim.new(0,4),
+SortOrder="LayoutOrder",
+}),
+ab("UIPadding",{
+PaddingTop=UDim.new(0,6),
+}),
+})
+
+local metaRow=ab("Frame",{
+Size=UDim2.new(1,0,0,18),
+BackgroundTransparency=1,
+LayoutOrder=1,
+Parent=metaBox,
+},{
+ab("UIListLayout",{
+FillDirection="Horizontal",
+VerticalAlignment="Center",
 SortOrder="LayoutOrder",
 }),
 })
@@ -16564,16 +16579,16 @@ SortOrder="LayoutOrder",
 el.MetaRows={}
 
 for i,item in ipairs(header.Meta)do
-local row=ab("Frame",{
-Size=UDim2.new(1,0,0,16),
+local cell=ab("Frame",{
+Size=UDim2.new(0.5,0,1,0),
 BackgroundTransparency=1,
 LayoutOrder=i,
-Parent=metaBox,
+Parent=metaRow,
 },{
 ab("UIListLayout",{
 FillDirection="Horizontal",
 VerticalAlignment="Center",
-Padding=UDim.new(0,8),
+Padding=UDim.new(0,6),
 SortOrder="LayoutOrder",
 }),
 })
@@ -16583,7 +16598,7 @@ local metaIcon=aa.Image(item.Icon,item.Icon,0,folder,"CardBoard",true,nil,"Eleme
 if metaIcon then
 metaIcon.Size=UDim2.new(0,14,0,14)
 metaIcon.LayoutOrder=1
-metaIcon.Parent=row
+metaIcon.Parent=cell
 end
 end
 
@@ -16592,13 +16607,13 @@ Text=tostring(item.Text or""),
 TextSize=12,
 FontFace=Font.new(aa.Font,Enum.FontWeight.Medium),
 TextXAlignment="Left",
-AutomaticSize="X",
-Size=UDim2.new(0,0,1,0),
+TextTruncate="AtEnd",
+Size=UDim2.new(1,-20,1,0),
 BackgroundTransparency=1,
 TextTransparency=0.45,
 LayoutOrder=2,
 ThemeTag={TextColor3="ElementDesc"},
-Parent=row,
+Parent=cell,
 })
 
 el.MetaRows[i]=metaLabel
@@ -16606,7 +16621,7 @@ end
 end
 
 ab("Frame",{
-Size=UDim2.new(1,0,0,ah.Spacer or 6),
+Size=UDim2.new(1,0,0,(header.Meta and #header.Meta>0)and 0 or(ah.Spacer or 6)),
 BackgroundTransparency=1,
 LayoutOrder=3,
 Parent=root,
