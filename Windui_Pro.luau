@@ -17207,8 +17207,8 @@ end
 return af
 end
 
--- ===== Text：把 Desc 直接当标题显示的灰字容器 =====
--- 用法：Tab:Text{ Desc = "..." }，也支持 Text = / Title = 传入同一段文字
+-- ===== Text：把 Desc 直接当标题显示的灰字块（默认无背景）=====
+-- 用法：Tab:Text{ Desc = "..." }，也支持 Text = / Title = 传入同一段文字；Box=true 才会带底色
 function a.bg()
 
 local aa=a.load'd'
@@ -17249,6 +17249,12 @@ ai.TextSize=ah.TextSize
 ai.FontFace=Font.new(aa.Font,Enum.FontWeight.Medium)
 ai.TextTransparency=ah.TextTransparency
 aa.SetThemeTag(ai,{TextColor3=ah.TextColor},0)
+end
+
+-- 背景留空：元素自带的圆角底色直接做成全透明，只留文字
+local am=ah.TextFrame.UIElements.Main
+if am and af.Box~=true then
+aa.SetThemeTag(am,{ImageTransparency=1},0)
 end
 
 if ah.Locked then
